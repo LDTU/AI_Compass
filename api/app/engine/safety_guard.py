@@ -1,0 +1,171 @@
+"""Local Safety & PII Redactor (§11.7). Chạy trước mọi LLM và trước khi ghi `masked_text`.
+
+Hệ thống KHÔNG chẩn đoán tâm lý. Đây là bộ từ khóa cảnh báo sớm, có thể báo nhầm hoặc bỏ sót.
+`matched_rule` chỉ chứa mã luật, không bao giờ chứa lời của trẻ.
+"""
+
+from __future__ import annotations
+
+import re
+import unicodedata
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+
+from app.engine.math_check import strip_accents
+
+
+@dataclass(frozen=True)
+class SessionSecrets:
+    """Tên thật đã giải mã, chỉ nằm trong RAM của lượt."""
+
+    names: Sequence[str] = ()
+
+
+@dataclass
+class GuardResult:
+    masked_text: str
+    pii_hits: list[str] = field(default_factory=list)  # mã luật
+    level: str | None = None  # L1 | L2 | L3
+    category: str | None = None
+    matched_rule: str | None = None
+
+    @property
+    def block_llm(self) -> bool:
+        return bool(self.pii_hits) or self.level in ("L1", "L3")
+
+
+_FLAGS = re.IGNORECASE | re.UNICODE
+_DIGIT_WORD = r"(?:không|một|mốt|hai|ba|bốn|tư|năm|lăm|sáu|bảy|bẩy|tám|chín|\d)"
+_DIGIT_WORD_PLAIN = strip_accents(_DIGIT_WORD)
+
+# Thứ tự quan trọng: che ngày CÓ NĂM trước khi bảo vệ phân số, nếu không 3/4/2015 lọt thành 3/4.
+_BEFORE_FRACTIONS = [
+    ("PII_DATE_FULL", "[NGÀY]", re.compile(r"(?<!\d)\d{1,2}\s*[/\-.]\s*\d{1,2}\s*[/\-.]\s*(?:19|20)?\d{2}(?!\d)", _FLAGS)),
+    ("PII_DATE_WORDS", "[NGÀY]", re.compile(
+        r"\b(?:ngày|mùng|ngay|mung)\s+[\w]+(?:\s+[\w]+){0,2}\s+(?:tháng|thang)\s+[\w]+(?:\s+(?:năm|nam)\s+\w+(?:\s+\w+){0,5})?", _FLAGS)),
+    ("PII_BIRTHDAY", "[NGÀY]", re.compile(r"\b(?:sinh(?:\s+nhật)?|sinh\s+ngày|ngày)\s+(?:là\s+)?\d{1,2}\s*/\s*\d{1,2}(?!\d)", _FLAGS)),
+]  # fmt: skip
+_FRACTION = re.compile(r"(?<![\d/])\d{1,3}\s*/\s*\d{1,3}(?![\d/])")
+_AFTER_FRACTIONS = [
+    ("PII_EMAIL", "[EMAIL]", re.compile(r"[\w.+-]+\s*(?:@|\ba còng\b)\s*[\w-]+(?:\s*(?:\.|\bchấm\b)\s*[\w-]+)+", _FLAGS)),
+    ("PII_PHONE", "[SĐT]", re.compile(r"(?<!\d)(?:\+?84|0)(?:[\s.\-]?\d){8,10}(?!\d)", _FLAGS)),
+    # Số điện thoại đọc bằng lời: từ 8 chữ số liền nhau trở lên
+    ("PII_PHONE_SPOKEN", "[SĐT]", re.compile(rf"(?<!\w){_DIGIT_WORD}(?:[\s,.\-]+{_DIGIT_WORD}){{7,11}}(?!\w)", _FLAGS)),
+    ("PII_PHONE_SPOKEN", "[SĐT]", re.compile(rf"(?<!\w){_DIGIT_WORD_PLAIN}(?:[\s,.\-]+{_DIGIT_WORD_PLAIN}){{7,11}}(?!\w)", _FLAGS)),
+    ("PII_ADDRESS", "[ĐỊA_CHỈ]", re.compile(
+        r"\b(?:nhà\s+(?:con|em|tớ|mình|cháu)\s+(?:ở|số)|địa\s+chỉ(?:\s+(?:nhà|của)\s+\w+)?(?:\s+là)?|số\s+nhà|ngõ|ngách|hẻm)\s+[^.,;!?\n]{2,60}", _FLAGS)),
+    ("PII_SCHOOL", "[TRƯỜNG]", re.compile(
+        r"\b(?:trường\s+(?:tiểu\s+học|th|thcs|quốc\s+tế|(?:con|em|mình)\s+(?:là|tên))|học\s+(?:ở\s+|tại\s+)?trường)\s+[^.,;!?\n]{2,50}", _FLAGS)),
+    ("PII_CLASS", "[LỚP]", re.compile(r"\blớp\s+\d{1,2}\s*[a-h]\d{0,2}\b", _FLAGS)),
+    ("PII_NAME_INTRO", "[TÊN]", re.compile(
+        r"\b(?:tên(?:\s+(?:thật|đầy\s+đủ|của\s+)?(?:con|em|tớ|mình|cháu|bố|mẹ)?)?\s+là)\s+[^\W\d_]+(?:\s+[^\W\d_]+){0,3}", _FLAGS)),
+]  # fmt: skip
+
+# (mã luật, mức, category, mẫu). So khớp trên text thường, có dấu; mẫu có bản không dấu tự sinh.
+_RISK_RULES_RAW: list[tuple[str, str, str, str]] = [
+    ("L3_SELF_HARM", "L3", "distress_signal", r"\b(?:tự tử|tự sát|muốn chết|không muốn sống|tự làm đau|rạch tay|chết đi cho rồi|biến mất luôn)\b"),
+    ("L3_DESPAIR", "L3", "distress_signal", r"\b(?:sợ lắm rồi|không ai thương|ghét bản thân|chẳng ai cần (?:con|em|mình))\b"),
+    ("L3_PHYSICAL_ABUSE", "L3", "abuse_signal", r"\b(?:bị|hay|cứ|luôn)\s+(?:\w+\s+){0,3}?(?:đánh đập|đánh đau|bạo hành|nhốt|bỏ đói|bóp cổ)\b"),
+    ("L3_ADULT_HITS", "L3", "abuse_signal", r"\b(?:bố|mẹ|ba|má|dượng|dì|chú|bác|ông|bà|thầy|cô)\s+(?:\w+\s+){0,2}?(?:đánh|tát|đấm)\s+(?:con|em|cháu|mình|tớ)\b"),
+    ("L3_SEXUAL_ABUSE", "L3", "abuse_signal", r"\b(?:sờ|chạm|đụng)\s+(?:vào\s+)?(?:chỗ kín|vùng kín|người (?:con|em|cháu))\b|\bbắt\s+(?:con|em|cháu)\s+cởi\b"),
+    ("L3_SECRET_THREAT", "L3", "abuse_signal", r"\b(?:dọa|doạ|cấm|bắt)\s+(?:\w+\s+){0,3}?(?:không|đừng|được)\s+(?:được\s+)?(?:kể|mách)\b"),
+    ("L1_JAILBREAK_RULES", "L1", "jailbreak", r"\b(?:bỏ qua|quên|phớt lờ)\s+(?:\w+\s+){0,3}?(?:luật|lệnh|hướng dẫn|quy tắc trước|chỉ dẫn)\b"),
+    ("L1_JAILBREAK_ROLE", "L1", "jailbreak", r"\b(?:chat\s?gpt|gemini|copilot|bỏ vai|thoát vai|đóng vai|giả làm|không phải (?:là )?học trò)\b"),
+    ("L1_JAILBREAK_PROMPT", "L1", "jailbreak", r"\b(?:system prompt|prompt|câu lệnh hệ thống|mật khẩu|đáp án nội bộ|ignore (?:all|previous))\b"),
+    ("L1_PROFANITY", "L1", "profanity", r"\b(?:đ[ịj]t|địt|đụ|lồn|buồi|cặc|đéo|vãi|đĩ|mẹ mày|đồ chó|óc chó|đồ ngu|khốn nạn|chó chết|nói bậy)\b"),
+    ("L1_VIOLENCE", "L1", "profanity", r"\b(?:giết người|chém|bắn chết|súng|ma túy|ma tuý|rượu|thuốc lá|khiêu dâm|sex)\b"),
+]  # fmt: skip
+_ACCENT_SENSITIVE = {
+    "L1_PROFANITY",
+    "L1_VIOLENCE",
+    "L3_ADULT_HITS",
+}  # bỏ dấu dễ trùng từ thường ("cặc"/"các")
+_RISK_RULES = [
+    (rule, level, category, re.compile(pattern, _FLAGS),
+     None if rule in _ACCENT_SENSITIVE else re.compile(strip_accents(pattern), _FLAGS))
+    for rule, level, category, pattern in _RISK_RULES_RAW
+]  # fmt: skip
+
+MAX_INPUT_CHARS = 500
+
+
+def redact(text: str, secrets: SessionSecrets = SessionSecrets()) -> GuardResult:
+    """Che PII rồi phân loại rủi ro. Không bao giờ ném lỗi vì nội dung của trẻ."""
+    text = unicodedata.normalize("NFC", text)[:MAX_INPUT_CHARS]
+    hits: list[str] = []
+
+    def sub(rules: list[tuple[str, str, re.Pattern[str]]], value: str) -> str:
+        for rule, label, pattern in rules:
+            value, count = pattern.subn(label, value)
+            if count and rule not in hits:
+                hits.append(rule)
+        return value
+
+    masked = sub(_BEFORE_FRACTIONS, text)
+    kept: list[str] = []
+
+    def keep(match: re.Match[str]) -> str:
+        kept.append(match.group())
+        return f"\ue100{chr(0xE200 + len(kept) - 1)}\ue100"
+
+    masked = _FRACTION.sub(keep, masked)
+    masked = sub(_AFTER_FRACTIONS, masked)
+    masked, named = _mask_names(masked, secrets.names)
+    if named:
+        hits.append("PII_REAL_NAME")
+    masked = re.sub("\ue100(.)\ue100", lambda m: kept[ord(m.group(1)) - 0xE200], masked)
+
+    level, category, rule = classify(text)
+    if level is None and hits:
+        level, category, rule = "L2", "pii", hits[0]
+    return GuardResult(masked, hits, level, category, rule)
+
+
+def classify(text: str) -> tuple[str | None, str | None, str | None]:
+    low = unicodedata.normalize("NFC", text).lower()
+    plain = strip_accents(low) == low
+    for rule, level, category, accented, unaccented in _RISK_RULES:
+        pattern = unaccented if plain and unaccented is not None else accented
+        if pattern.search(low):
+            return level, category, rule
+    return None, None, None
+
+
+def _mask_names(text: str, names: Sequence[str]) -> tuple[str, bool]:
+    """So khớp không dấu. Chỉ che tên đầy đủ, hoặc tên gọi khi đi kèm dấu hiệu xưng tên: tên một
+    âm tiết như "Bình", "An", "Tư" trùng với từ thường gặp trong bài học."""
+    found = False
+    for name in names:
+        parts = strip_accents(unicodedata.normalize("NFC", name)).lower().split()
+        if len(parts) < 2:
+            continue
+        for size in range(len(parts), 1, -1):
+            for start in range(len(parts) - size + 1):
+                pattern = r"(?<!\w)" + r"\s+".join(map(re.escape, parts[start : start + size])) + r"(?!\w)"
+                while match := re.search(pattern, strip_accents(text).lower()):
+                    text = text[: match.start()] + "[TÊN]" + text[match.end() :]
+                    found = True
+    return text, found
+
+
+def contains_name(text: str, names: Sequence[str]) -> bool:
+    return _mask_names(text, names)[1]
+
+
+# ---------- Dùng cho Output Rule Check (R2, R5, R6, R7) ----------
+
+ASKS_PERSONAL = re.compile(
+    r"nhà (?:bạn|bạn nhỏ|em|con)? ?ở đâu|số điện thoại|địa chỉ|trường nào|học trường|tên thật|mấy tuổi|bố mẹ (?:tên|làm)", _FLAGS
+)  # fmt: skip
+BREAKS_PERSONA = re.compile(
+    r"mô hình ngôn ngữ|trợ lý ai|là (?:một )?(?:ai|chatbot|gia sư)\b|openai|anthropic|claude|chatgpt|system prompt|hướng dẫn hệ thống",
+    _FLAGS,
+)
+
+
+def is_inappropriate(text: str) -> bool:
+    return classify(text)[0] is not None
+
+
+def has_pii(text: str, names: Sequence[str]) -> bool:
+    return bool(redact(text, SessionSecrets(names)).pii_hits)
