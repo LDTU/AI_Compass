@@ -14,7 +14,8 @@ export default defineConfig({
     launchOptions: { args: ["--font-render-hinting=none", "--disable-lcd-text", "--force-color-profile=srgb"] },
   },
   snapshotPathTemplate: "{testDir}/__screenshots__/{arg}{ext}",
-  expect: { toHaveScreenshot: { maxDiffPixelRatio: 0.01, animations: "disabled" } },
+  // Khoảng vài chữ cái ở màn điện thoại. Mức 1% trước đây bỏ lọt cả một dòng chữ đã đổi
+  expect: { toHaveScreenshot: { maxDiffPixelRatio: 0.001, animations: "disabled" } },
   webServer: [
     { command: "uv run python -m tests.e2e_server 8765", cwd: "../api", url: "http://localhost:8765/healthz", reuseExistingServer: !process.env.CI, stdout: process.env.CI ? "pipe" : "ignore", gracefulShutdown: { signal: "SIGTERM", timeout: 5000 } },
     { command: "node scripts/serve.mjs 3000", url: "http://localhost:3000", reuseExistingServer: !process.env.CI },
