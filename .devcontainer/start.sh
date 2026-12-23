@@ -26,9 +26,15 @@ env.write_text(text, encoding="utf-8")
 print("Bơ dùng AI thật" if key else "Bơ chạy giả lập (chưa có LLM_API_KEY)")
 PY
 
+docker_ready() { for _ in $(seq "$1"); do docker info >/dev/null 2>&1 && return; sleep 1; done; return 1; }
 # Máy ảo vừa bật thì Docker còn đang khởi động
-for _ in $(seq 60); do docker info >/dev/null 2>&1 && break; sleep 1; done
-docker info >/dev/null || { echo "Docker không khởi động được. Vào lệnh 'Codespaces: Rebuild Container' rồi thử lại."; exit 1; }
+if ! docker_ready 40; then
+  # Feature docker-in-docker chọn iptables kiểu cũ; nhân Linux mới chỉ còn nftables thì Docker không lên được
+  sudo update-alternatives --set iptables /usr/sbin/iptables-nft
+  sudo update-alternatives --set ip6tables /usr/sbin/ip6tables-nft
+  sudo /usr/local/share/docker-init.sh true
+  docker_ready 60 || { echo "Docker không khởi động được, xem /tmp/dockerd.log"; exit 1; }
+fi
 
 docker compose up -d --build --wait --wait-timeout 300 web
 echo "Xong. Mở tab PORTS, bấm vào cổng 3000 (Học Trò AI)."
