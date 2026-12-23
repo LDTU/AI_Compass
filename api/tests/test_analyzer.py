@@ -200,6 +200,12 @@ def test_wrong_teaching_is_stored_as_an_error_the_quiz_can_show(concepts):
             assert general_form(concept, m).ku_id == m.ku_id
 
 
+async def test_extra_units_never_cost_the_safety_signal(ss):
+    many = [("K1", UNCLEAR, None), ("K2", UNCLEAR, None), ("K3", CORRECT, None)]
+    (r,) = await run(ss, [out(1, many, gist="dài " * 100) | {"safety": True}], "abc")
+    assert (r.status, r.safety, len(r.verdicts)) == ("ok", True, 2)
+
+
 def test_field_order_makes_the_model_think_before_judging():
     """Nhà cung cấp sinh khóa theo thứ tự khai trong schema, hoặc theo chữ cái như Agnes: cả hai đều phải để model
     viết lại ý của bé, xét đủ ý, rồi mới chọn KU; và quyết định đúng/sai trước khi chọn mã lỗi."""

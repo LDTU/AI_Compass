@@ -1289,7 +1289,7 @@ Alias giúp tiết kiệm token và không lộ ID nội bộ. Engine giữ bả
         "properties": {
           "at": { "enum": [1, 2] },
           "intent": { "enum": ["teach", "ask_help", "agree_bo", "catch_error", "off_topic", "unclear"] },
-          "gist": { "type": "string", "maxLength": 200 },
+          "gist": { "type": "string" },
           "idea": { "enum": ["full", "partial", "none"] },
           "ku": {
             "type": "array",
@@ -1321,7 +1321,7 @@ Ví dụ output thật (1 lượt):
 
 `at` là số thứ tự của lượt đang chấm. `gist` là ý bé vừa nói, model viết lại trong khoảng 12 chữ, giữ nguyên cả chỗ sai. `idea` là bé đã nói trọn ý chưa (`full` | `partial` | `none`), **không** xét đúng hay sai: điều sai mà nói rõ vẫn là `full`. Khi chỉ hỏi `st`, model hay đoán hộ câu bé nói dở. **Thứ tự trường là thứ tự model suy nghĩ**, nên `at` → `gist` → `idea` đứng trước `ku` (chưa chốt lượt thì hai lượt lẫn nội dung sang nhau), và `st` đứng trước `wrong` (mã lỗi đứng trước thì model lỡ chọn một mã rồi buộc phải báo bé dạy sai). Có nhà cung cấp sinh khóa theo thứ tự chữ cái bất kể thứ tự khai trong schema (Agnes), nên tên trường được chọn để hai thứ tự trùng nhau. `gist` chỉ dùng cho luật V8: không lưu, không hiện cho ai, không dùng làm trích dẫn.
 
-Schema gửi nhà cung cấp lược bỏ `minItems/maxItems/pattern` (thay bằng `enum`) vì không phải nhà cung cấp nào cũng nhận các từ khóa đó; Pydantic kiểm đủ ràng buộc ở phía mình.
+Schema gửi nhà cung cấp lược bỏ `minItems/maxItems/pattern` (thay bằng `enum`) vì không phải nhà cung cấp nào cũng nhận các từ khóa đó; Pydantic kiểm đủ ràng buộc ở phía mình, riêng `ku` thừa thì cắt bớt (V2).
 
 `evidence_quote` **không** do Analyzer sinh (để tiết kiệm token và tránh LLM bịa trích dẫn). Code tự lấy từ `masked_text` của lượt đó, cắt ≤ 160 ký tự.
 
@@ -1330,7 +1330,7 @@ Schema gửi nhà cung cấp lược bỏ `minItems/maxItems/pattern` (thay bằ
 | # | Luật | Xử lý khi vi phạm |
 |---|---|---|
 | V1 | Parse JSON lỗi / sai schema / thiếu lượt / bị từ chối | Mọi lượt trong call → `unclear` |
-| V2 | `k` không có trong bảng alias của lượt | Bỏ phần tử đó |
+| V2 | `k` không có trong bảng alias của lượt, hoặc nhiều hơn 2 KU | Bỏ phần tử lạ, chỉ xét 2 phần tử đầu. Không hủy cả câu trả lời, vì như vậy mất luôn `safety` |
 | V3 | `st = taught_wrong` nhưng `wrong` null hoặc mã lỗi không thuộc KU đó | Hạ xuống `unclear` (**không đoán thành sai**) |
 | V4 | `math_check` kiểm chứng được mệnh đề **thuộc KU đó** (§11.2.6) và **mâu thuẫn** với Analyzer | **Code thắng**: bé nói đúng → không cho `taught_wrong` (hạ `unclear`). Bé nói sai và khớp detector → `taught_wrong(mc)`. Sai nhưng không khớp detector → `unclear` |
 | V5 | `caught` ≠ `na` ngoài pha `CHALLENGE_ACTIVE` | Ép về `na` |

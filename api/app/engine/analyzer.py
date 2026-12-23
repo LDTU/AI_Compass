@@ -25,6 +25,7 @@ Intent = Literal["teach", "ask_help", "agree_bo", "catch_error", "off_topic", "u
 Caught = Literal["caught_and_explained", "suspected_only", "missed", "na"]
 # Bé đã nói trọn một ý chưa, chưa xét đúng hay sai. Khi chỉ hỏi `st`, model hay đoán hộ câu bé nói dở.
 Idea = Literal["full", "partial", "none"]
+MAX_KUS = 2  # mỗi lượt
 
 
 class _Out(BaseModel):
@@ -40,9 +41,9 @@ class KuOut(_Out):
 class TurnOut(_Out):
     at: int = Field(ge=1, le=2)  # đang chấm lượt nào
     intent: Intent
-    gist: str = Field(max_length=200)
+    gist: str
     idea: Idea
-    ku: list[KuOut] = Field(max_length=2)
+    ku: list[KuOut]  # thừa thì `postprocess` cắt: đừng để một KU thừa làm mất cả tín hiệu `safety`
     caught: Caught
     safety: bool
 
@@ -244,7 +245,7 @@ def postprocess(
     aliases = aliases or Aliases(concept)
     named = named_kinds(turn.say) & {kind for ku in concept.kus for kind in ku.claim_kinds}
     verdicts: list[KuVerdict] = []
-    for item in out.ku:
+    for item in out.ku[:MAX_KUS]:
         ku = aliases.ku.get(item.k)
         if ku is None:
             continue  # V2
