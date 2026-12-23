@@ -28,6 +28,7 @@ export function LearnScreen() {
     addEventListener("pagehide", pauseOnLeave);
     return () => {
       removeEventListener("pagehide", pauseOnLeave);
+      stopSpeaking();
       leavingPage = setTimeout(() => { pauseOnLeave(); resetLearn(); }); // nút Quay lại của máy cũng là nghỉ
     };
   }, []);

@@ -297,7 +297,5 @@ export function pauseOnLeave(): void {
   }).catch(() => {});
 }
 
-export const resetLearn = () => {
-  stopSpeaking();
-  set(EMPTY, true);
-};
+/** Không dừng tiếng ở đây: màn kế tiếp (Tổng kết) có thể đã bắt đầu nói. */
+export const resetLearn = () => set(EMPTY, true);

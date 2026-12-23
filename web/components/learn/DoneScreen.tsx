@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useSyncExternalStore } from "react";
 import { vi } from "@/copy/vi";
-import { speak, stopSpeaking } from "@/lib/audio";
+import { speak, stopSpeaking, useTalk } from "@/lib/audio";
 import { readFinished, resetLearn, type Finished } from "@/lib/learn-store";
 import { Bo } from "../bo/Bo";
 import { Button, Frac, MathText } from "../ui/ui";
@@ -14,6 +14,7 @@ const snapshot = () => (cached === undefined ? (cached = readFinished()) : cache
 
 export function DoneScreen() {
   const router = useRouter();
+  const level = useTalk((s) => s.level);
   const done = useSyncExternalStore(() => () => { cached = undefined; }, snapshot, () => null);
   useEffect(() => {
     const finished = readFinished();
@@ -30,7 +31,7 @@ export function DoneScreen() {
     <main className="paper-grid min-h-dvh px-4 py-6">
       <div className="mx-auto flex max-w-2xl flex-col gap-6 text-kid">
         <header className="flex flex-col items-center gap-3 text-center">
-          <Bo mood="happy" className="h-56" />
+          <Bo mood="happy" talk={level} className="h-56" />
           <h1 className="text-3xl">{t.title}</h1>
           <p className="max-w-prose"><MathText>{summary.text}</MathText></p>
         </header>

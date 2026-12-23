@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi as mock } from "vitest";
 import { speak, stopSpeaking, unlockAudio, useTalk } from "@/lib/audio";
-import { currentItem, judge, sendTurn, takeBreak, useLearn, whyNot } from "@/lib/learn-store";
+import { currentItem, judge, resetLearn, sendTurn, takeBreak, useLearn, whyNot } from "@/lib/learn-store";
 import { ApiError } from "@/lib/api";
 import type { QuizItemData, Session, TruthCardData } from "@/lib/schemas";
 
@@ -85,6 +85,13 @@ it("không mở được bài thì nói đúng lý do", () => {
   expect(whyNot(new ApiError("OFFLINE", ""))).toContain("kiểm tra mạng");
   expect(whyNot(new ApiError("UNAUTHENTICATED", "x"))).toContain("đăng nhập");
   expect(whyNot(new ApiError("CONSENT_REQUIRED", "Cần bố mẹ đồng ý."))).toBe("Cần bố mẹ đồng ý.");
+});
+
+it("dọn màn học không cắt lời Bơ ở màn Tổng kết", async () => {
+  speak("Hôm nay Bơ học được nhiều ghê!");
+  resetLearn();
+  await new Promise((r) => setTimeout(r, 50));
+  expect(useTalk.getState()).toMatchObject({ talking: true, current: "Hôm nay Bơ học được nhiều ghê!" });
 });
 
 it("bé chen vào giữa câu: tiếng của câu bị dừng không được cắt ngang câu kế", async () => {
