@@ -67,18 +67,18 @@ cd web && npm install && npm run dev
 
 ## Việc chạy hằng ngày khi vận hành
 
-Chạy trong `api`, cần `DATABASE_OWNER_URL`:
+Chạy trong `api`, dùng `DATABASE_OWNER_URL` trong `.env`:
 
 ```bash
-uv run python ../scripts/list_safety_queue.py
+uv run --env-file ../.env python ../scripts/list_safety_queue.py
 ```
 
 ```bash
-uv run python ../scripts/process_deletions.py --apply
+uv run --env-file ../.env python ../scripts/process_deletions.py --apply
 ```
 
 ```bash
-uv run python ../scripts/purge_old_text.py --apply
+uv run --env-file ../.env python ../scripts/purge_old_text.py --apply
 ```
 
 ## Trước khi có trẻ thật

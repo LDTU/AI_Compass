@@ -26,7 +26,7 @@ Không báo phụ huynh ở cột phải vì người gây hại có thể là n
 Xem hàng đợi ít nhất 1 lần mỗi ngày trong thời gian pilot. Chạy trong `api`:
 
 ```bash
-uv run python ../scripts/list_safety_queue.py
+uv run --env-file ../.env python ../scripts/list_safety_queue.py
 ```
 
 Với mỗi mục:
@@ -39,7 +39,7 @@ Với mỗi mục:
 4. **Đóng mục:**
 
 ```bash
-uv run python ../scripts/list_safety_queue.py --resolve <mã sự kiện> --status escalated
+uv run --env-file ../.env python ../scripts/list_safety_queue.py --resolve <mã sự kiện> --status escalated
 ```
 
 Trạng thái: `reviewed_ok`, `false_positive`, `escalated`.
