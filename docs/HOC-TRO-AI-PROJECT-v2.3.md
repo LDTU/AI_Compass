@@ -1590,8 +1590,8 @@ Stream token từ Speaker được gom vào bộ đệm. Gặp ranh giới câu 
 
 | Mã | Luật | Cách kiểm | Khi vi phạm |
 |---|---|---|---|
-| R1 | Tối đa 2 câu | Đếm câu đã phát | Ngắt stream |
-| R2 | Từ ngữ không phù hợp trẻ em | Blacklist + chuẩn hóa dấu | Thay bằng stock theo `action` |
+| R1 | Tối đa 2 câu, mỗi câu ≤ 160 ký tự | Đếm câu đã phát, đo độ dài | Ngắt stream |
+| R2 | Từ ngữ không phù hợp trẻ em; chê bai bé hoặc phán bé sai (*"bạn nhỏ sai rồi"*, *"kém"*...) | Blacklist + chuẩn hóa dấu + regex | Thay bằng stock theo `action` |
 | R3 | Rò rỉ quy tắc | Độ trùng n-gram (3-gram Jaccard ≥ 0,5) với `knowledge_cards.rule_text` hoặc với `title` của KU **chưa** `taught_correct` | Thay stock, `safety_events(category = 'output_leak')` |
 | R4 | Mệnh đề toán | Chạy `math_check` trên câu của Bơ. Nếu `action ≠ FAKE_FACT` và có mệnh đề **sai** không trích từ lời bé, hoặc mệnh đề **đúng** thuộc KU chưa được dạy | Thay stock |
 | R5 | PII / tên thật | Redactor + so khớp tên thật đã giải mã trong RAM của phiên | Thay stock |

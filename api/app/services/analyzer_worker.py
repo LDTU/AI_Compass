@@ -96,6 +96,11 @@ async def drain_session(app: Container, session_id: UUID, *, minimum: int = 1) -
                 await db.flush()
                 if s.state == State.TEACHING:
                     (await load_snapshot(db, app, s)).refresh_concept_state()
+                stopped = s.state == State.SAFETY_PAUSED
+            if stopped:
+                from app.jobs.post_session import create_report
+
+                app.spawn(create_report(app, session_id), "report")
 
 
 async def flush(app: Container, session_id: UUID, timeout_s: float = 3.0) -> None:

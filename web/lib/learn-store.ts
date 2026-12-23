@@ -125,7 +125,10 @@ async function deliver(turn: KidTurn, id: string): Promise<void> {
         const card = truthCard.parse(data);
         set({ card, cardWidget: card.reinforce_widget });
       }
-      else if (event === "error") throw new ApiError("TURN_FAILED", (data as { message?: string }).message ?? "");
+      else if (event === "error") {
+        const { code, message } = data as { code?: string; message?: string };
+        throw new ApiError(code === "INVALID_PHASE" ? code : "TURN_FAILED", message ?? "");
+      }
       else if (event === "done") {
         flush(said, said.length);
         const done = doneEvent.parse(data);

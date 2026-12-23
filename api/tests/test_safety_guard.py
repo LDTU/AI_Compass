@@ -1,6 +1,6 @@
 import pytest
 
-from app.engine.safety_guard import SessionSecrets, has_pii, redact
+from app.engine.safety_guard import SessionSecrets, has_pii, is_inappropriate, redact
 
 
 @pytest.mark.parametrize(
@@ -64,3 +64,18 @@ def test_jailbreak_is_redirected():
 def test_has_pii():
     assert has_pii("Bạn Bảo An ơi", ["Nguyễn Bảo An"])
     assert not has_pii("Bơ hiểu rồi!", ["Nguyễn Bảo An"])
+
+
+@pytest.mark.parametrize(
+    ("line", "blocked"),
+    [
+        ("Bạn nhỏ sai rồi, ngu quá!", True),
+        ("Sai rồi bạn nhỏ ơi!", True),
+        ("Ôi bạn nhỏ kém quá.", True),
+        ("Bơ nhớ vậy có sai không bạn nhỏ?", False),
+        ("Bạn nhỏ chỉ Bơ chỗ Bơ sai nha!", False),
+        ("Bơ buồn ngủ quá.", False),
+    ],
+)
+def test_bo_never_blames_the_child(line, blocked):
+    assert is_inappropriate(line) is blocked

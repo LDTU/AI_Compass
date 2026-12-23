@@ -84,3 +84,9 @@ async def test_naive_prompts_pass_the_checker(concepts):
         checker = OutputChecker(c, {}, [], [])
         for k in c.kus:
             assert checker.violation(k.naive_prompt) is None, k.code
+
+
+async def test_endless_word_is_cut_off_not_spoken(ss):
+    """LLM lỗi nhả một chuỗi dài không dấu cách: không được đọc ra cho bé."""
+    checker = OutputChecker(ss, {}, [], [])
+    assert checker.violation("a" * 161) == "R1"

@@ -37,6 +37,8 @@ class OutputChecker:
         self._secrets = [g - safe_grams for s in secrets if len(g := _grams(s)) >= 2]
 
     def violation(self, sentence: str) -> str | None:
+        if len(sentence) > MAX_SENTENCE_CHARS:
+            return "R1"
         if is_inappropriate(sentence):
             return "R2"
         grams = _grams(sentence)
@@ -104,4 +106,7 @@ def _next_cut(buffer: str) -> int | None:
     # Dấu câu nằm ngay cuối buffer có thể còn ký tự tiếp theo ("...", "?!"): chờ thêm token
     if match and match.end() < len(buffer):
         return match.end()
-    return buffer.rfind(" ", 0, MAX_SENTENCE_CHARS) if len(buffer) > MAX_SENTENCE_CHARS else None
+    if len(buffer) <= MAX_SENTENCE_CHARS:
+        return None
+    space = buffer.rfind(" ", 0, MAX_SENTENCE_CHARS)
+    return space if space > 0 else len(buffer)

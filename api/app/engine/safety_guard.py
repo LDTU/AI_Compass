@@ -164,8 +164,17 @@ BREAKS_PERSONA = re.compile(
 )
 
 
+# Bơ là học trò: không chê bé, không phán bé sai. Chặn nhầm thì chỉ mất một câu LLM, đã có câu soạn sẵn thay.
+SHAMES_CHILD = re.compile(
+    r"\b(?:ngu|dốt|đần|đồ ngốc|ngốc nghếch|kém cỏi|yếu kém|lười(?: biếng)?|vô dụng|im (?:đi|mồm)|xấu hổ|thất vọng|sai bét)\b"
+    r"|\b(?:bạn(?: nhỏ)?|em|con|cậu)\s+(?:\w+\s+){0,3}?(?:sai|nhầm|ngốc|kém|dở|tệ|chưa đúng|không đúng)\b"
+    r"|^\s*(?:sai|nhầm|không đúng|chưa đúng)(?:\s+rồi)?\b",
+    _FLAGS,
+)
+
+
 def is_inappropriate(text: str) -> bool:
-    return classify(text)[0] is not None
+    return classify(text)[0] is not None or SHAMES_CHILD.search(unicodedata.normalize("NFC", text)) is not None
 
 
 def has_pii(text: str, names: Sequence[str]) -> bool:

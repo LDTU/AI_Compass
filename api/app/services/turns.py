@@ -80,7 +80,8 @@ Event = tuple[str, dict[str, Any]]
 async def open_turn(app: Container, student_id: UUID, session_id: UUID, turn: TurnInput) -> AsyncIterator[Event]:
     """Kiểm điều kiện (ném ApiError trước khi mở stream) rồi trả về luồng sự kiện."""
     async with app.sessionmaker.begin() as db:
-        s = await owned_session(db, session_id, student_id)
+        # Khóa dòng phiên: lượt trước đang ghi thì chờ nó xong rồi mới đọc trạng thái, không quyết định trên bước cũ
+        s = await owned_session(db, session_id, student_id, lock=True)
         scopes = await active_scopes(db, student_id)
         for scope in ["app_use", *(["voice_stt"] if turn.audio is not None else [])]:
             if scope not in scopes:
@@ -125,10 +126,12 @@ async def _run(app: Container, session_id: UUID, turn: TurnInput, queue: asyncio
     try:
         await _Processor(app, session_id, turn, queue).run()
     except Exception as exc:
-        log.exception("turn_failed", session_id=session_id)
-        retryable = isinstance(exc, VoiceError)
+        if isinstance(exc, ApiError):
+            code = exc.code
+        else:
+            log.exception("turn_failed", session_id=session_id)
+            code = "PROVIDER_UNAVAILABLE" if isinstance(exc, VoiceError) else "INTERNAL"
         line = app.stock.pick("error_sorry", turn.client_turn_id.int)
-        code = "PROVIDER_UNAVAILABLE" if retryable else "INTERNAL"
         await queue.put(("error", {"code": code, "message": line.text, "retryable": True}))
         async with app.sessionmaker.begin() as db:
             await db.execute(update(LearningSession).where(LearningSession.id == session_id).values(turn_lock_at=None))
@@ -158,6 +161,8 @@ class _Processor:
         app = self.app
         async with app.sessionmaker() as db:
             s = await db.get_one(LearningSession, self.session_id)
+            if (s.state, s.phase_step) not in te.TURN_STEPS:  # bé vừa bấm nghỉ ngay sau khi gửi
+                raise ApiError("INVALID_PHASE")
             snap = await load_snapshot(db, app, s)
             self.family_id = await worker.family_of(db, s.student_id)
             self.budget = Budget(app.settings, float(s.cost_vnd_accum), await family_spent(db, self.family_id))

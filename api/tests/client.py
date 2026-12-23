@@ -64,6 +64,10 @@ class Kid:
         await self.api.app.drain()  # cho Analyzer nền chạy xong để test tất định
         return Turned(parse_sse(response.text)) if status == 200 else Turned([("error", response.json())])
 
+    async def turn_raw(self, text: str, client_turn_id: str | None = None) -> Any:
+        body = {"client_turn_id": client_turn_id or str(uuid4()), "kind": "utterance", "text": text}
+        return await self.api.http.post(f"{self.path}/turn", json=body, headers=self.headers)
+
     async def event(self, name: str, status: int = 200) -> dict[str, Any]:
         return await self.call("POST", f"{self.path}/event", {"event": name}, status)
 

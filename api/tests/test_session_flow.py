@@ -1,11 +1,14 @@
 """Đi trọn phiên qua HTTP trên PostgreSQL thật, LLM giả lập."""
 
+import asyncio
 import json
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 
-from tests.client import SS, Kid
+from app.models import LearningSession
+from app.services import turns
+from tests.client import SS, Kid, parse_sse
 
 pytestmark = pytest.mark.db
 
@@ -237,3 +240,67 @@ async def test_all_concepts_can_be_opened(api):
     codes = [c["code"] for c in topics["topics"][0]["concepts"]]
     assert codes == ["khai-niem-phan-so", SS, "phan-so-bang-nhau-rut-gon"]
     assert topics["topics"][0]["is_draft"] is True
+
+
+async def test_turn_racing_the_previous_commit_sees_the_new_step(api):
+    """Lượt trước đang ghi dở: lượt sau phải chờ rồi đọc bước mới, không quyết định trên bước cũ."""
+    kid = await api.kid()
+    await to_challenge(kid)
+    async with api.app.sessionmaker.begin() as db:
+        s = await db.get_one(LearningSession, UUID(kid.session["session_id"]), with_for_update=True)
+        s.phase_step = "TRUTH_CARD"
+        await db.flush()
+        late = asyncio.create_task(kid.turn_raw(CATCH))
+        await asyncio.sleep(0.2)
+        assert not late.done()
+    assert (await late).json()["error"]["code"] == "INVALID_PHASE"
+
+
+async def test_pause_right_after_sending_is_not_an_internal_error(api, monkeypatch):
+    kid = await api.kid()
+    await kid.start()
+    held, turn = [], turns.TurnInput(uuid4(), "utterance", "con chào Bơ")
+    with monkeypatch.context() as m:
+        m.setattr(api.app, "spawn", lambda job, name: held.append(job))
+        stream = await turns.open_turn(api.app, UUID(kid.student_id), UUID(kid.session["session_id"]), turn)
+    ended = await api.http.post(f"{kid.path}/end", json={"reason": "user_exit"}, headers=kid.headers)
+    assert ended.json()["state"] == "PAUSED"
+    await held[0]
+    events = [e async for e in stream]
+    assert events[-1][0] == "error" and events[-1][1]["code"] == "INVALID_PHASE"
+
+
+async def test_same_turn_sent_twice_at_once_counts_once(api):
+    kid = await api.kid()
+    await kid.start()
+    turn_id = str(uuid4())
+    results = await asyncio.gather(*(kid.turn_raw("con chào Bơ", turn_id) for _ in range(3)))
+    seqs = {parse_sse(r.text)[-1][1]["seq"] for r in results if r.status_code == 200}
+    assert len(seqs) == 1 and {r.status_code for r in results} <= {200, 409}
+    assert (await kid.turn("con chào Bơ", client_turn_id=turn_id)).done["seq"] in seqs
+
+
+async def test_background_safety_signal_ends_session_and_makes_report(api):
+    """Lượt chấm nền phát hiện dấu hiệu an toàn: buổi học dừng, báo cáo có ngay và không nhắc tới chuyện đó."""
+
+    class Alarm(type(api.app.llm)):
+        async def complete_json(self, **kw):
+            result = await super().complete_json(**kw)
+            data = json.loads(result.text)
+            data["turns"][-1]["safety"] = True
+            result.text = json.dumps(data)
+            return result
+
+    kid = await api.kid()
+    await kid.start()
+    real, api.app.llm = api.app.llm, Alarm()
+    try:
+        for text in ("chào Bơ", "hôm qua con ở nhà", "con không thích về nhà"):
+            await kid.turn(text)
+    except AssertionError:
+        pass  # lượt sau khi buổi học đã dừng nhận 409
+    finally:
+        api.app.llm = real
+    assert (await kid.snapshot())["state"] == "SAFETY_PAUSED"
+    report = await kid.report()
+    assert report["status"] == "partial" and report["content"]["safety_notice"] is None
