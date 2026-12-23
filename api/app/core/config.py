@@ -1,0 +1,65 @@
+"""Cấu hình từ biến môi trường (xem .env.example). Khóa bí mật không có giá trị mặc định."""
+
+from __future__ import annotations
+
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+
+from pydantic import SecretStr, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=REPO_ROOT / ".env", extra="ignore", env_ignore_empty=True)
+
+    app_env: Literal["dev", "test", "prod"] = "prod"
+    database_url: str  # role app_runtime
+    enc_key: SecretStr  # 32 byte base64, AES-256-GCM cho tên thật và liên hệ
+    hmac_key: SecretStr  # 32 byte base64, tra cứu đăng nhập
+    jwt_private_key: SecretStr  # hạt giống Ed25519 32 byte base64
+    teacher_invite_code: SecretStr | None = None  # trống = không cho tự đăng ký giáo viên
+    cors_origins: str = ""  # các origin của PWA, cách nhau bởi dấu phẩy
+    policy_version: str = "privacy-2027-01"
+
+    llm_provider: Literal["mock", "anthropic"] = "mock"
+    llm_analyzer_model: str = "claude-haiku-5-5"
+    llm_speaker_model: str = "claude-haiku-5-5"
+    llm_disable_thinking: bool = True  # chỉ model nhỏ chấp nhận; xem docs của nhà cung cấp khi đổi model
+    llm_price_in_usd_per_mtok: float = 0.10
+    llm_price_out_usd_per_mtok: float = 0.50
+    usd_vnd: float = 26_000
+    analyzer_timeout_s: float = 1.2
+
+    voice_provider: Literal["mock", "zen", "commercial"] = "mock"
+    voice_id: str = "bo_v1"
+    stt_vnd_per_minute: float = 0
+    tts_vnd_per_1k_chars: float = 0
+    voice_note_enabled: bool = False
+
+    session_cost_warn_vnd: float = 2_500
+    session_cost_cap_vnd: float = 3_000
+    family_monthly_cap_vnd: float = 36_000
+
+    allow_draft_content: bool = False  # phục vụ nội dung giáo viên chưa duyệt
+    demo_mode: bool = False
+    champion_http_enabled: bool = False
+
+    @model_validator(mode="after")
+    def _no_draft_or_mock_in_prod(self) -> Settings:
+        if self.app_env == "prod" and (self.allow_draft_content or self.llm_provider == "mock"):
+            raise ValueError(
+                "APP_ENV=prod không cho dùng nội dung nháp (ALLOW_DRAFT_CONTENT) hay LLM giả lập (LLM_PROVIDER=mock)"
+            )
+        return self
+
+    @property
+    def origins(self) -> list[str]:
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

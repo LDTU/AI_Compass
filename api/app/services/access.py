@@ -1,0 +1,33 @@
+"""Quan hệ gia đình và đồng ý. Đồng ý được kiểm lại ở mỗi request (§13.1)."""
+
+from __future__ import annotations
+
+from uuid import UUID
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.errors import ApiError
+from app.models import Consent, Family, User
+
+
+async def active_consents(db: AsyncSession, student_id: UUID) -> list[Consent]:
+    query = select(Consent).where(
+        Consent.student_id == student_id, Consent.revoked_at.is_(None), Consent.child_assent_revoked_at.is_(None)
+    )
+    return list(await db.scalars(query.order_by(Consent.scope, Consent.created_at)))
+
+
+async def active_scopes(db: AsyncSession, student_id: UUID) -> set[str]:
+    return {c.scope for c in await active_consents(db, student_id)}
+
+
+async def require_consent(db: AsyncSession, student_id: UUID, scope: str = "app_use") -> None:
+    if scope not in await active_scopes(db, student_id):
+        raise ApiError("CONSENT_REQUIRED", {"scope": scope, "reason": "missing"})
+
+
+async def require_guardian(db: AsyncSession, parent_id: UUID, student_id: UUID) -> User:
+    if await db.get(Family, (parent_id, student_id)) is None:
+        raise ApiError("NOT_GUARDIAN")
+    return await db.get_one(User, student_id)

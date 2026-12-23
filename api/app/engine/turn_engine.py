@@ -226,7 +226,8 @@ def _turn_kind(s: SessionView) -> str:
 
 
 def _safety_pause(ctx: TurnContext) -> Decision:
-    category = "safety_abuse" if ctx.kid.guard_category == "abuse_signal" else "safety_distress"
+    # Không chắc là tín hiệu gì thì dùng câu của `abuse`: câu đó không bảo bé về nói với bố mẹ
+    category = "safety_distress" if ctx.kid.guard_category == "distress_signal" else "safety_abuse"
     d = _stay(ctx, "SAFETY_REPLY", [_stock(category)], state=State.SAFETY_PAUSED, ui="safety_pause")
     d.phase_step = Step.NONE
     return _with_counters(ctx, d)
