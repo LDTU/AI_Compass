@@ -1,0 +1,51 @@
+import { cleanup, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi as mock } from "vitest";
+import { FractionBar } from "@/components/learn/FractionBar";
+import { QuizSheet } from "@/components/learn/QuizPanel";
+import { fractionsIn, MathText } from "@/components/ui/ui";
+import type { QuizItemData } from "@/lib/schemas";
+
+afterEach(cleanup);
+
+describe("MathText", () => {
+  it("vẽ phân số chồng và đọc được bằng trình đọc màn hình", () => {
+    const { container } = render(<MathText>1/3 bé hơn 1/2.</MathText>);
+    expect(container.textContent).toContain("1 phần 3");
+    expect(container.textContent).toContain("bé hơn");
+  });
+  it("trong bong bóng thoại giữ một dòng", () => {
+    const { container } = render(<MathText inline>Bơ nghĩ 1/3 lớn hơn 1/2.</MathText>);
+    expect(container.textContent).toBe("Bơ nghĩ 1/3 lớn hơn 1/2.");
+  });
+  it("chỉ vẽ thanh cho phân số hợp lệ, không trùng", () => {
+    expect(fractionsIn("1/3 < 1/2 vì 1/3, 5/4 và 7/20")).toEqual([[1, 3], [1, 2]]);
+  });
+});
+
+it("thanh phân số gửi đúng số phần đã tô, kể cả khi bớt phần", async () => {
+  const user = userEvent.setup();
+  const send = mock.fn();
+  render(<FractionBar parts={4} onSend={send} />);
+  for (const i of [1, 3, 4]) await user.click(screen.getByRole("button", { name: new RegExp(`^Phần ${i},`) }));
+  await user.click(screen.getByRole("button", { name: "Bớt một phần" }));
+  await user.click(screen.getByRole("button", { name: "Cho Bơ xem hình" }));
+  expect(send).toHaveBeenCalledWith({ parts: 3, shaded: 2 });
+});
+
+describe("QuizSheet", () => {
+  const item: QuizItemData = {
+    item_id: "q", position: 1, is_review: false, question_text: "Dấu nào đúng giữa 1/3 và 1/2?",
+    options: [{ id: "A", text: "1/3 > 1/2" }, { id: "B", text: "1/3 < 1/2" }],
+    bo_answer: { option_id: "A", explanation: "" }, verify_mode: "judge", signal: null, resolved: false, correct_option_id: null,
+  };
+  it("không lộ đáp án khi server chưa gửi", () => {
+    render(<QuizSheet item={item} total={3} />);
+    expect(screen.queryByText("Đáp án đúng")).toBeNull();
+    expect(screen.getByText("Bơ chọn")).toBeTruthy();
+  });
+  it("Bơ chưa được dạy thì không đánh dấu lựa chọn nào", () => {
+    render(<QuizSheet item={{ ...item, verify_mode: "teach_now" }} total={3} />);
+    expect(screen.queryByText("Bơ chọn")).toBeNull();
+  });
+});

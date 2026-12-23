@@ -1,0 +1,51 @@
+import { expect, test } from "@playwright/test";
+import { button, enter, family } from "./helpers";
+
+test.use({ launchOptions: { args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] } });
+
+const open = async (page: import("@playwright/test").Page) => {
+  await enter(page, (await family(["app_use", "voice_stt"])).kid);
+  await button(page, /So sánh phân số/).click();
+  await page.waitForURL("**/learn/");
+};
+
+test("giữ nút để nói: gửi một đoạn ghi âm, chạm quá nhanh thì nhắc giữ lâu hơn", async ({ page, context }) => {
+  await context.grantPermissions(["microphone"]);
+  await open(page);
+  await button(page, /Giữ/).hover();
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(page.getByText("Giữ lâu hơn chút nha")).toBeVisible();
+
+  await page.mouse.down();
+  await expect(page.getByText("Bơ đang nghe…")).toBeVisible();
+  await expect(page.getByRole("img", { name: "Bơ đang lắng nghe" })).toBeVisible();
+  await page.waitForTimeout(900);
+  const sent = page.waitForRequest("**/turn");
+  await page.mouse.up();
+  const request = await sent;
+  expect(request.headers()["content-type"]).toContain("multipart/form-data");
+  expect((await request.response())!.status()).toBe(200);
+});
+
+test("từ chối micro: chuyển sang gõ chữ, không hỏi lại", async ({ page }) => {
+  await page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException("no", "NotAllowedError"));
+    navigator.permissions.query = () => Promise.resolve({ state: "prompt" } as PermissionStatus);
+  });
+  await open(page);
+  await button(page, "Bật micro").click();
+  await expect(page.locator("textarea")).toBeVisible();
+  await expect(page.getByText("Micro đang tắt")).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test.describe("mở trong Zalo", () => {
+  test.use({ userAgent: "Mozilla/5.0 (Linux; Android 14) Chrome/120 Mobile Safari/537.36 Zalo android/12091234" });
+  test("chỉ cách mở bằng trình duyệt, vẫn học được bằng chữ", async ({ page }) => {
+    await open(page);
+    await expect(page.getByText("Zalo không cho trang này dùng micro.")).toBeVisible();
+    await button(page, "Học bằng gõ chữ ngay").click();
+    await expect(page.locator("textarea")).toBeVisible();
+  });
+});

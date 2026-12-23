@@ -1,0 +1,101 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { vi } from "@/copy/vi";
+import { ApiError, get } from "@/lib/api";
+import { unlockAudio } from "@/lib/audio";
+import { setAuth } from "@/lib/auth";
+import { openSession, resetLearn, type OpenOptions } from "@/lib/learn-store";
+import { rememberOpen } from "@/lib/open-options";
+import { topics as topicsSchema } from "@/lib/schemas";
+import { useRole } from "@/lib/use-auth";
+import { Bo } from "../bo/Bo";
+import { Button, Notice, Sheet } from "../ui/ui";
+import { StaticBar } from "./FractionBar";
+import { NoteBadge } from "./Notebook";
+
+const t = vi.pick;
+const DEMO = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
+/** Hình nhỏ gợi nội dung từng bài: đọc là hiểu ngay bài nói về gì. */
+const PICTURE: Record<string, [number, number][]> = {
+  "khai-niem-phan-so": [[3, 4]],
+  "so-sanh-phan-so": [[1, 2], [1, 3]],
+  "phan-so-bang-nhau-rut-gon": [[1, 2], [2, 4]],
+};
+
+export function PickScreen() {
+  const auth = useRole("student");
+  const router = useRouter();
+  const [problem, setProblem] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [conflict, setConflict] = useState<{ wanted: OpenOptions; code: string; name: string } | null>(null);
+  const { data, isError, refetch } = useQuery({ queryKey: ["topics", auth?.profile.user_id], queryFn: () => get(topicsSchema, "/topics?grade=4"), enabled: !!auth, staleTime: 0 });
+  if (!auth) return null;
+  const voice = auth.consents_active?.includes("voice_stt") ?? false;
+
+  async function open(options: OpenOptions) {
+    unlockAudio(); // đang ở trong cú chạm của bé
+    setBusy(true);
+    setProblem("");
+    resetLearn();
+    try {
+      await openSession(options);
+      rememberOpen({ ...options, replace_paused: undefined });
+      router.push("/learn/");
+    } catch (error) {
+      setBusy(false);
+      if (error instanceof ApiError && ["PAUSED_CONFLICT", "SESSION_OPEN_OTHER_CONCEPT"].includes(error.code)) {
+        setConflict({ wanted: options, code: String(error.details.concept_code), name: String(error.details.concept_name) });
+      } else setProblem(error instanceof ApiError ? error.message : vi.problem.oops!);
+    }
+  }
+  const input_mode = voice ? "voice_ptt" : "text";
+  const topic = data?.topics[0];
+
+  return (
+    <main className="paper-grid min-h-dvh px-4 py-6">
+      <div className="mx-auto flex max-w-3xl flex-col gap-6">
+        <header className="flex items-end gap-4">
+          <Bo mood="talking" className="h-32 shrink-0 sm:h-44" />
+          <div className="mb-3 rounded-bubble rounded-bl-sm bg-bo-100 px-5 py-3">
+            <p className="text-kid font-semibold">{t.hello(auth.profile.nickname)}</p>
+            <h1 className="text-2xl sm:text-3xl">{t.title}</h1>
+          </div>
+        </header>
+        {topic?.is_draft && <Notice>{t.draft}</Notice>}
+        {(problem || isError) && (
+          <Notice tone="warn">
+            {problem || vi.problem.offline} {isError && <Button tone="quiet" onPress={() => void refetch()}>{vi.problem.retry}</Button>}
+          </Notice>
+        )}
+        <ul className="flex flex-col gap-4">
+          {topic?.concepts.map((c) => (
+            <li key={c.code}>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void open({ concept_code: c.code, input_mode })}
+                className="grid w-full grid-cols-[5rem_1fr] items-center gap-4 rounded-card border-[3px] border-ink bg-white p-4 text-left shadow-press active:translate-y-1 active:shadow-none disabled:opacity-60 sm:grid-cols-[9rem_1fr_auto]"
+              >
+                <span className="flex flex-col gap-2">
+                  {(PICTURE[c.code] ?? [[1, 2]]).map(([n, d]) => <StaticBar key={`${n}/${d}`} n={n} d={d} tone="bg-bo-600" />)}
+                </span>
+                <span className="font-display text-2xl font-bold leading-tight">{c.name}</span>
+                {c.practice_level && <span className="col-start-2 sm:col-start-3"><NoteBadge display={c.practice_level} /></span>}
+              </button>
+            </li>
+          ))}
+        </ul>
+        {DEMO && <Button tone="detective" icon="search" isDisabled={busy} onPress={() => void open({ concept_code: "so-sanh-phan-so", input_mode, demo: true })}>{t.demo}</Button>}
+        <Button tone="quiet" className="self-center" onPress={() => { setAuth(null); router.push("/login/"); }}>{t.leave}</Button>
+      </div>
+      <Sheet open={!!conflict} title={conflict ? t.paused(conflict.name) : ""} onClose={() => setConflict(null)}>
+        <p className="text-kid">{t.pausedBody}</p>
+        <Button onPress={() => { setConflict(null); if (conflict) void open({ concept_code: conflict.code, input_mode }); }}>{t.continue}</Button>
+        <Button tone="paper" onPress={() => { setConflict(null); if (conflict) void open({ ...conflict.wanted, replace_paused: true }); }}>{t.replace}</Button>
+      </Sheet>
+    </main>
+  );
+}

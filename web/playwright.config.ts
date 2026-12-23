@@ -1,0 +1,18 @@
+import { defineConfig } from "@playwright/test";
+
+// API thật + PostgreSQL thật, LLM và giọng nói giả lập. Cần TEST_DATABASE_ADMIN_URL và `npm run build` với
+// NEXT_PUBLIC_API_URL=http://localhost:8765/v1 NEXT_PUBLIC_DEMO_MODE=true
+export default defineConfig({
+  testDir: "e2e",
+  timeout: 45_000,
+  fullyParallel: true,
+  forbidOnly: !!process.env.CI,
+  reporter: [["list"]],
+  use: { baseURL: "http://localhost:3000", locale: "vi-VN", actionTimeout: 8000, serviceWorkers: "block" },
+  snapshotPathTemplate: "{testDir}/__screenshots__/{arg}{ext}",
+  expect: { toHaveScreenshot: { maxDiffPixelRatio: 0.01, animations: "disabled" } },
+  webServer: [
+    { command: "uv run python -m tests.e2e_server 8765", cwd: "../api", url: "http://localhost:8765/healthz", reuseExistingServer: !process.env.CI, gracefulShutdown: { signal: "SIGTERM", timeout: 5000 } },
+    { command: "node scripts/serve.mjs 3000", url: "http://localhost:3000", reuseExistingServer: !process.env.CI },
+  ],
+});
