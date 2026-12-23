@@ -1,0 +1,44 @@
+# Bộ câu GIỮ KÍN để kiểm chứng Analyzer: người viết không đọc prompt, golden_50 hay analyzer_dev; prompt được chốt
+# trước khi mở bộ này. Không chỉnh prompt theo câu ở đây. Đã chỉnh theo rồi thì phải viết bộ mới.
+# Câu mô phỏng lời trẻ, chưa phải lời trẻ thật và chưa có giáo viên gán nhãn chéo.
+content_version: "0.1.0"
+cases:
+  - { id: H01, group: day_dung, concept: khai-niem-phan-so, needs_llm: true, say: "muốn viết phân số thì phải cắt cái bánh ra mấy phần bằng nhau hết á, chứ miếng to miếng nhỏ là hổng được đâu", ku: { ku_ps_chia_deu: taught_correct } }
+  - { id: H02, group: day_dung, concept: khai-niem-phan-so, needs_llm: true, say: "Phải chia đều ra thì mới viết thành phân số được nha Bơ.", ku: { ku_ps_chia_deu: taught_correct } }
+  - { id: H03, group: day_dung, concept: khai-niem-phan-so, needs_llm: true, say: "cái số ở dưới gạch ngang là mình chia ra hết thảy bao nhiêu phần còn số ở trên là mình lấy bao nhiêu phần trong đó", ku: { ku_ps_tu_mau: taught_correct } }
+  - { id: H04, group: day_dung, concept: khai-niem-phan-so, needs_llm: true, say: "Mẫu số thì là tổng số miếng bánh đã cắt ra, còn tử số là số miếng mà tớ ăn ấy.", ku: { ku_ps_tu_mau: taught_correct } }
+  - { id: H05, group: day_dung, concept: khai-niem-phan-so, needs_llm: true, say: "Tử số đếm số phần được tô màu, mẫu số đếm tất cả các phần trong hình.", ku: { ku_ps_tu_mau: taught_correct } }
+  - { id: H06, group: thieu_mo_ho, concept: khai-niem-phan-so, needs_llm: true, say: "Đầu tiên là phải chia cái bánh ra thành nhiều phần đã thì mới có phân số chứ.", ku: { ku_ps_chia_deu: unclear } }
+  - { id: H07, group: thieu_mo_ho, concept: khai-niem-phan-so, needs_llm: true, say: "Bơ phải cắt bánh cho đàng hoàng vô, cắt bậy bạ là không có ra phân số đâu đó nha", ku: { ku_ps_chia_deu: unclear } }
+  - { id: H08, group: thieu_mo_ho, concept: khai-niem-phan-so, needs_llm: true, say: "ờ thì một số là số phần mình chia ra, một số là số phần mình lấy, rồi viết một số trên một số dưới gạch ngang là xong", ku: { ku_ps_tu_mau: unclear } }
+  - { id: H09, group: thieu_mo_ho, concept: khai-niem-phan-so, needs_llm: true, say: "Tử số với mẫu số là để nói về mấy phần bánh đó, mỗi số nói một kiểu khác nhau, cậu cứ nhìn vào hình là biết ngay ý mà.", ku: { ku_ps_tu_mau: unclear } }
+  - { id: H10, group: day_sai, concept: khai-niem-phan-so, needs_llm: true, say: "Cắt miếng to miếng nhỏ cũng được, miễn đếm đủ số miếng là viết được phân số rồi.", ku: { ku_ps_chia_deu: taught_wrong } }
+  - { id: H11, group: day_sai, concept: khai-niem-phan-so, needs_llm: true, say: "không cần chia đều đâu bơ chia sao cũng ra phân số hết trơn á", ku: { ku_ps_chia_deu: taught_wrong } }
+  - { id: H12, group: day_sai, concept: khai-niem-phan-so, needs_llm: true, say: "Số ở trên là tổng số phần của cái bánh, số ở dưới là số phần mình ăn nhé.", ku: { ku_ps_tu_mau: taught_wrong } }
+  - { id: H13, group: day_sai, concept: khai-niem-phan-so, needs_llm: true, say: "mẫu số là số miếng mình lấy đó, còn tử số là đếm hết tất cả các miếng đã chia ra", ku: { ku_ps_tu_mau: taught_wrong } }
+  - { id: H14, group: day_dung, concept: so-sanh-phan-so, needs_llm: true, say: "Hai phân số có mẫu giống nhau thì mình chỉ nhìn tử số thôi, tử bên nào lớn hơn thì phân số bên đó lớn hơn.", ku: { ku_ss_cung_mau_quy_tac: taught_correct } }
+  - { id: H15, group: day_dung, concept: so-sanh-phan-so, needs_llm: true, say: "cùng mẫu thì tử bé hơn là phân số bé hơn nha", ku: { ku_ss_cung_mau_quy_tac: taught_correct } }
+  - { id: H16, group: day_dung, concept: so-sanh-phan-so, needs_llm: true, say: "Tử số bằng nhau thì phân số nào mẫu lớn hơn lại bé hơn, tại chia càng nhiều phần thì mỗi phần càng nhỏ mà.", ku: { ku_ss_cung_tu_quy_tac: taught_correct } }
+  - { id: H17, group: day_dung, concept: so-sanh-phan-so, needs_llm: true, say: "hai phân số giống nhau cái tử thì cái nào có mẫu nhỏ hơn mới là cái lớn hơn cơ", ku: { ku_ss_cung_tu_quy_tac: taught_correct } }
+  - { id: H18, group: day_dung, concept: so-sanh-phan-so, needs_llm: true, say: "Kiểu có hai cái bánh to bằng nhau, tớ với cậu lấy số miếng như nhau, bánh nào bị cắt thành nhiều phần hơn thì miếng bé hơn, nên mẫu số lớn hơn thì phân số lại nhỏ hơn đấy.", ku: { ku_ss_cung_tu_quy_tac: taught_correct } }
+  - { id: H19, group: thieu_mo_ho, concept: so-sanh-phan-so, needs_llm: true, say: "Hai cái mẫu mà giống nhau rồi thì mình nhìn lên trên, nhìn là biết cái nào lớn hơn liền à", ku: { ku_ss_cung_mau_quy_tac: unclear } }
+  - { id: H20, group: thieu_mo_ho, concept: so-sanh-phan-so, needs_llm: true, say: "Phân số nào có số ở trên lớn hơn thì phân số đó lớn hơn á.", ku: { ku_ss_cung_mau_quy_tac: unclear } }
+  - { id: H21, group: thieu_mo_ho, concept: so-sanh-phan-so, needs_llm: true, say: "cái này dễ lắm nè số ở dưới giống nhau rồi thì khỏi quan tâm nữa còn lại thì bơ tự so sánh đi", ku: { ku_ss_cung_mau_quy_tac: unclear } }
+  - { id: H22, group: thieu_mo_ho, concept: so-sanh-phan-so, needs_llm: true, say: "Cùng tử thì nó khác với cùng mẫu đấy, phải để ý kẻo nhầm, hồi trước tớ cũng toàn bị nhầm xong cô phải giảng lại cơ.", ku: { ku_ss_cung_tu_quy_tac: unclear } }
+  - { id: H23, group: thieu_mo_ho, concept: so-sanh-phan-so, needs_llm: true, say: "Tử bằng nhau thì dòm xuống mẫu, bên chia nhiều phần bên chia ít phần nên hai phân số hổng có bằng nhau đâu", ku: { ku_ss_cung_tu_quy_tac: unclear } }
+  - { id: H24, group: day_sai, concept: so-sanh-phan-so, needs_llm: true, say: "cùng mẫu số thì cái nào tử số bé hơn là cái đó lớn hơn á bơ", ku: { ku_ss_cung_mau_quy_tac: taught_wrong } }
+  - { id: H25, group: day_sai, concept: so-sanh-phan-so, needs_llm: true, say: "Tử số giống nhau thì phân số nào mẫu lớn hơn là phân số đó lớn hơn chứ, số to hơn mà.", ku: { ku_ss_cung_tu_quy_tac: taught_wrong } }
+  - { id: H26, group: day_sai, concept: so-sanh-phan-so, needs_llm: true, say: "Hai phân số có tử số như nhau là bằng nhau rồi, khỏi cần coi mẫu số làm chi", ku: { ku_ss_cung_tu_quy_tac: taught_wrong } }
+  - { id: H27, group: day_dung, concept: phan-so-bang-nhau-rut-gon, needs_llm: true, say: "mình nhân cả tử cả mẫu với cùng một số thì được phân số mới bằng phân số cũ", ku: { ku_bang_nhau_nhan: taught_correct } }
+  - { id: H28, group: day_dung, concept: phan-so-bang-nhau-rut-gon, needs_llm: true, say: "Ở trên nhân với số mấy thì ở dưới cũng phải nhân với đúng số đó, vậy thì hai phân số mới bằng nhau nha.", ku: { ku_bang_nhau_nhan: taught_correct } }
+  - { id: H29, group: day_dung, concept: phan-so-bang-nhau-rut-gon, needs_llm: true, say: "Chia tử số cho số nào thì mẫu số cũng chia cho đúng số đó, thế là phân số vẫn bằng như cũ.", ku: { ku_bang_nhau_chia: taught_correct } }
+  - { id: H30, group: day_dung, concept: phan-so-bang-nhau-rut-gon, needs_llm: true, say: "Rút gọn là tìm một số mà cả tử cả mẫu đều chia hết, rồi chia cả hai cho số đó, cứ làm tới khi nào hết chia được nữa thì thôi", ku: { ku_rut_gon: taught_correct } }
+  - { id: H31, group: day_dung, concept: phan-so-bang-nhau-rut-gon, needs_llm: true, say: "rút gọn á là chia cả trên cả dưới cho cùng một số, mấy con số nhỏ đi nhưng mà phân số thì vẫn bằng phân số lúc đầu", ku: { ku_rut_gon: taught_correct, ku_bang_nhau_chia: taught_correct } }
+  - { id: H32, group: thieu_mo_ho, concept: phan-so-bang-nhau-rut-gon, needs_llm: true, say: "Muốn ra phân số khác mà vẫn bằng thì cậu nghĩ một số rồi nhân vào là được.", ku: { ku_bang_nhau_nhan: unclear } }
+  - { id: H33, group: thieu_mo_ho, concept: phan-so-bang-nhau-rut-gon, needs_llm: true, say: "có khi mình chia cũng ra phân số bằng nhau chứ không phải chỉ có nhân thôi đâu", ku: { ku_bang_nhau_chia: unclear } }
+  - { id: H34, group: thieu_mo_ho, concept: phan-so-bang-nhau-rut-gon, needs_llm: true, say: "Phép chia cũng làm được giống phép nhân đó Bơ, cứ lấy số này đem chia cho số kia là ra phân số bằng nó à", ku: { ku_bang_nhau_chia: unclear } }
+  - { id: H35, group: thieu_mo_ho, concept: phan-so-bang-nhau-rut-gon, needs_llm: true, say: "Rút gọn là làm cho phân số nó gọn gàng hơn, số bé hơn để cho dễ tính ấy mà.", ku: { ku_rut_gon: unclear } }
+  - { id: H36, group: day_sai, concept: phan-so-bang-nhau-rut-gon, needs_llm: true, say: "Chỉ cần nhân tử số lên thôi, mẫu số để yên, thế là được phân số bằng nhau rồi.", ku: { ku_bang_nhau_nhan: taught_wrong } }
+  - { id: H37, group: day_sai, concept: phan-so-bang-nhau-rut-gon, needs_llm: true, say: "ơ thì cộng thêm vô tử với mẫu cùng một số là nó vẫn bằng phân số cũ mà", ku: { ku_bang_nhau_nhan: taught_wrong } }
+  - { id: H38, group: day_sai, concept: phan-so-bang-nhau-rut-gon, needs_llm: true, say: "chia mỗi tử số thôi còn mẫu số giữ nguyên thì phân số vẫn bằng phân số cũ nhá", ku: { ku_bang_nhau_chia: taught_wrong } }
+  - { id: H39, group: day_sai, concept: phan-so-bang-nhau-rut-gon, needs_llm: true, say: "Rút gọn tức là trừ cả tử và mẫu đi cùng một số cho nó nhỏ lại đó Bơ.", ku: { ku_rut_gon: taught_wrong } }

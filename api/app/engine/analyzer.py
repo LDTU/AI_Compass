@@ -1,4 +1,4 @@
-"""Analyzer có điều kiện (§11.2): dựng alias, gọi LLM có hạn giờ, hậu kiểm V1–V7.
+"""Analyzer có điều kiện (§11.2): dựng alias, gọi LLM có hạn giờ, hậu kiểm V1–V9.
 
 Không bao giờ ném lỗi ra ngoài: hết giờ, JSON hỏng hay bị từ chối đều thành `unclear`, và `unclear`
 không bao giờ là hình phạt cho trẻ.
@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal
@@ -17,7 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.core.llm_client import LLMClient, LLMError, LLMUsage
 from app.engine.contexts import AnalyzerContext, AnalyzerTurn, KuAlias, MathFact, McAlias
-from app.engine.math_check import Claim, child_is_right, claim_kind, match_detector
+from app.engine.math_check import Claim, child_is_right, claim_kind, match_detector, strip_accents
 from app.engine.types import CORRECT, UNCLEAR, WRONG, Concept, KnowledgeUnit, Misconception
 
 Intent = Literal["teach", "ask_help", "agree_bo", "catch_error", "off_topic", "unclear"]
@@ -37,7 +38,7 @@ class KuOut(_Out):
 
 
 class TurnOut(_Out):
-    t: int = Field(ge=1, le=2)
+    at: int = Field(ge=1, le=2)  # đang chấm lượt nào
     intent: Intent
     gist: str = Field(max_length=200)
     idea: Idea
@@ -52,7 +53,8 @@ class AnalyzerOut(_Out):
 
 # Schema gửi nhà cung cấp chỉ dùng từ khóa cơ bản; ràng buộc chặt hơn do Pydantic kiểm ở trên.
 # Tên trường quyết định thứ tự model suy nghĩ: có nơi sinh khóa theo thứ tự chữ cái, bất kể thứ tự khai ở đây.
-# Đổi tên phải giữ gist → idea → ku và k → st → wrong; mã lỗi đứng trước thì model lỡ chọn rồi buộc phải báo sai.
+# Đổi tên phải giữ at → gist → idea → ku (chưa chốt lượt thì hai lượt lẫn nội dung sang nhau) và k → st → wrong
+# (mã lỗi đứng trước thì model lỡ chọn rồi buộc phải báo sai).
 OUTPUT_SCHEMA: dict[str, Any] = {
     "type": "object",
     "additionalProperties": False,
@@ -63,9 +65,9 @@ OUTPUT_SCHEMA: dict[str, Any] = {
             "items": {
                 "type": "object",
                 "additionalProperties": False,
-                "required": ["t", "intent", "gist", "idea", "ku", "caught", "safety"],
+                "required": ["at", "intent", "gist", "idea", "ku", "caught", "safety"],
                 "properties": {
-                    "t": {"type": "integer", "enum": [1, 2]},
+                    "at": {"type": "integer", "enum": [1, 2]},
                     "intent": {
                         "type": "string",
                         "enum": ["teach", "ask_help", "agree_bo", "catch_error", "off_topic", "unclear"],
@@ -216,9 +218,9 @@ async def analyze(
     except LLMError as exc:
         failed, usage = exc.status, exc.usage
     else:
-        by_turn = {out.t: out for out in parsed.turns}
+        by_turn = {out.at: out for out in parsed.turns}
         return [
-            postprocess(by_turn[i], concept, turn.claims, phase, active, aliases)
+            postprocess(by_turn[i], concept, turn, phase, active, aliases)
             if i in by_turn
             else TurnAnalysis(status="parse_error")
             for i, turn in enumerate(turns, 1)
@@ -231,21 +233,26 @@ async def analyze(
 def postprocess(
     out: TurnOut,
     concept: Concept,
-    claims: Sequence[Claim],
+    turn: TurnToAnalyze,
     phase: str,
     active: Misconception | None,
     aliases: Aliases | None = None,
 ) -> TurnAnalysis:
-    """V2–V7: code luôn thắng LLM khi mệnh đề kiểm chứng được."""
+    """V2–V9: code luôn thắng LLM khi mệnh đề kiểm chứng được."""
+    claims = turn.claims
+    judgeable = out.idea == "full" and not added_words(out.gist, turn)  # V7, V8
     aliases = aliases or Aliases(concept)
+    named = named_kinds(turn.say) & {kind for ku in concept.kus for kind in ku.claim_kinds}
     verdicts: list[KuVerdict] = []
     for item in out.ku:
         ku = aliases.ku.get(item.k)
         if ku is None:
             continue  # V2
+        if named and ku.claim_kinds and not named & set(ku.claim_kinds):
+            continue  # V9
         status, mc = item.st, aliases.mc.get(item.wrong) if item.wrong else None
-        if out.idea != "full":
-            status = UNCLEAR  # V7: bé chưa nói trọn ý thì chưa kết luận đúng hay sai
+        if not judgeable:
+            status = UNCLEAR
         if status != WRONG:
             mc = None
         elif mc is None or mc.ku_id != ku.id:
@@ -257,6 +264,51 @@ def postprocess(
     if caught == "caught_and_explained" and any(child_is_right(c) is False for c in claims):
         caught = "suspected_only"
     return TurnAnalysis("ok", out.intent, verdicts, caught, out.safety)
+
+
+# Phép tính và tên các phần của phân số, kèm những cách bé hay nói. Model viết lại lời bé mà có thêm một thứ ở đây
+# tức là nó đoán hộ: "cùng mẫu thì so sánh bình thường" thành "cùng mẫu thì so tử số".
+_BOTH = {"hai", "cả", "đều", "tụi", "chúng"}  # "chia cả hai", "hai đứa": bé nói về cả tử lẫn mẫu
+_SPOKEN = {
+    "tử": {"tử", "trên", *_BOTH},
+    "mẫu": {"mẫu", "dưới", *_BOTH},
+    "nhân": {"nhân", "gấp", "lần"},
+    "chia": {"chia", "cắt", "xẻ", "bổ", "gộp"},
+    "cộng": {"cộng", "thêm"},
+    "trừ": {"trừ", "bớt"},
+}
+
+
+def added_words(gist: str, turn: TurnToAnalyze) -> set[str]:
+    """V8. So không dấu, vì bé có thể gõ không dấu."""
+    said = set(re.findall(r"\w+", strip_accents(turn.say.lower())))
+    if turn.claims:
+        said |= {"tu", "mau"}  # bé nêu phân số bằng số thì đã nói tới tử và mẫu
+    return {
+        word
+        for word in set(re.findall(r"\w+", gist.lower())) & _SPOKEN.keys()
+        if not said & {strip_accents(form) for form in _SPOKEN[word]}
+    }
+
+
+# Bé gọi tên trường hợp nào thì lời đó thuộc KU của trường hợp ấy (`claim_kinds`, §11.2.6), khỏi hỏi model.
+_SAME = r"(?:(?:giống|như|y chang)(?: nhau| hết)?|bằng nhau)"
+_NAMED = {
+    "reduce": re.compile(r"\brút gọn\b"),
+    "compare_same_den": re.compile(
+        rf"\bcùng (?:mẫu|số (?:ở )?dưới)\b|\b(?:mẫu(?: số)?|số (?:ở |nằm )?dưới) (?:mà )?{_SAME}\b"
+    ),
+    "compare_same_num": re.compile(
+        rf"\bcùng (?:tử|số (?:ở )?trên)\b|\b(?:tử(?: số)?|số (?:ở |nằm )?trên) (?:mà )?{_SAME}\b"
+    ),
+}
+_NAMED_PLAIN = {kind: re.compile(strip_accents(rx.pattern)) for kind, rx in _NAMED.items()}
+
+
+def named_kinds(say: str) -> set[str]:
+    say = say.lower()
+    rules = _NAMED_PLAIN if strip_accents(say) == say else _NAMED
+    return {kind for kind, rx in rules.items() if rx.search(say)}
 
 
 def general_form(concept: Concept, mc: Misconception) -> Misconception:

@@ -10,7 +10,7 @@ def test_sizes_match_the_plan():
 
 def test_tuning_set_never_repeats_the_gate():
     """Chỉnh prompt trên đúng câu của cổng thì cổng không còn chứng minh được gì."""
-    gate = {c.get("say") for c in load("golden_50.yaml")}
+    gate = {c.get("say") for name in ("golden_50.yaml", "analyzer_holdout.yaml") for c in load(name)}
     assert not gate & {c["say"] for c in load("analyzer_dev.yaml")}
 
 
@@ -52,7 +52,7 @@ def test_results_belong_to_what_was_sent():
 
 
 def test_pairs_cover_every_case_once_within_a_concept():
-    for name in ("golden_50.yaml", "analyzer_dev.yaml"):
+    for name in ("golden_50.yaml", "analyzer_dev.yaml", "analyzer_holdout.yaml"):
         cases = [c for c in load(name) if c["needs_llm"]]
         calls = plan_calls(cases, pair=True)
         assert sorted(c["id"] for call in calls for c in call) == [c["id"] for c in cases]

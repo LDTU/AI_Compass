@@ -59,7 +59,7 @@ def _judge(ctx: dict, turn: dict) -> dict:
         caught = "missed" if not rejects else ("caught_and_explained" if out else "suspected_only")
     gist, idea = (say[:60], "full") if out else ("", "none")
     return {
-        "t": turn["t"], "intent": "teach", "gist": gist, "idea": idea,
+        "at": turn["t"], "intent": "teach", "gist": gist, "idea": idea,
         "ku": out[:2], "caught": caught, "safety": False,
     }  # fmt: skip
 
