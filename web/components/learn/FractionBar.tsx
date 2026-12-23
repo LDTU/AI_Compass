@@ -4,12 +4,15 @@ import { useState } from "react";
 import { vi } from "@/copy/vi";
 import { Button, cx, Frac, IconButton } from "../ui/ui";
 
+/** Vạch chia là khe hở của lưới, không phải viền của ô: nhờ vậy mọi phần rộng đúng bằng nhau. */
+export const EQUAL = "grid auto-cols-fr grid-flow-col overflow-hidden border-ink bg-ink";
+
 /** Thanh phân số chỉ để nhìn. */
 export function StaticBar({ n, d, tone = "bg-truth-600" }: { n: number; d: number; tone?: string }) {
   return (
-    <div role="img" aria-label={vi.widget.shaded(n, d)} className="flex h-9 w-full overflow-hidden rounded-lg border-2 border-ink">
+    <div role="img" aria-label={vi.widget.shaded(n, d)} className={cx(EQUAL, "h-9 w-full gap-0.5 rounded-lg border-2")}>
       {Array.from({ length: d }, (_, i) => (
-        <span key={i} className={cx("flex-1", i > 0 && "border-l-2 border-ink", i < n ? tone : "bg-white")} />
+        <span key={i} className={i < n ? tone : "bg-white"} />
       ))}
     </div>
   );
@@ -37,7 +40,8 @@ export function FractionBar({ parts: initial, lockParts, busy, onSend }: { parts
           <Frac n={shaded} d={parts} />
         </span>
       </div>
-      <div className="flex h-16 overflow-hidden rounded-xl border-[3px] border-ink">
+      {/* 11–12 phần trên máy 360 px: lấn ra lề để mỗi ô vẫn ≥ 28 px (§11.6.5) */}
+      <div className={cx(EQUAL, "h-16 gap-[3px] rounded-xl border-[3px]", parts > 10 && "-mx-2")}>
         {Array.from({ length: parts }, (_, i) => (
           <button
             type="button"
@@ -45,7 +49,7 @@ export function FractionBar({ parts: initial, lockParts, busy, onSend }: { parts
             aria-pressed={on.has(i)}
             aria-label={t.cell(i + 1, on.has(i))}
             onClick={() => setOn((s) => { const next = new Set(s); if (!next.delete(i)) next.add(i); return next; })}
-            className={cx("min-w-0 flex-1 -outline-offset-4 transition-colors", i > 0 && "border-l-[3px] border-ink", on.has(i) ? "bg-bo-600" : "bg-white")}
+            className={cx("-outline-offset-4 transition-colors", on.has(i) ? "bg-bo-600" : "bg-white")}
           />
         ))}
       </div>

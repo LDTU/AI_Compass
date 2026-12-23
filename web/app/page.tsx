@@ -21,7 +21,7 @@ export default function Home() {
 
       <section className="mx-auto grid max-w-6xl items-center gap-8 px-4 pt-4 pb-14 lg:grid-cols-[5fr_6fr] lg:gap-14 lg:pt-10">
         <div className="flex flex-col items-start gap-5">
-          <h1 className="text-4xl leading-[1.12] sm:text-5xl xl:text-6xl">Bơ nói rất chắc chắn. Bơ có đúng không?</h1>
+          <h1 className="text-4xl leading-[1.12] sm:text-5xl xl:text-6xl">Bơ nói rất chắc&nbsp;chắn. Bơ có đúng không?</h1>
           <p className="max-w-prose text-xl leading-relaxed">
             Bơ là học trò của con. Con lớp 4 dạy Bơ phân số, bắt lỗi khi Bơ nói sai và chấm bài cho Bơ. Mỗi buổi 5 đến 8 phút.
           </p>
@@ -55,15 +55,15 @@ export default function Home() {
           </p>
         </div>
         <div>
-          <h2 className="text-3xl">Đúng sai không do AI quyết định</h2>
+          <h2 className="text-3xl">Kiến thức đúng không do AI viết ra</h2>
           <p className="mt-3 max-w-prose">
-            Phép so sánh phân số do chương trình tính. Lời giải thích đúng nằm trong Thẻ Sự Thật soạn theo sách giáo khoa. AI chỉ giúp Bơ hiểu lời con và nói chuyện tự nhiên.
+            Phép tính phân số do chương trình kiểm tra. Lời giải thích đúng nằm trong Thẻ Sự Thật soạn theo sách giáo khoa. AI giúp Bơ hiểu lời con và nói chuyện tự nhiên, nên đôi khi có thể hiểu nhầm con.
           </p>
         </div>
         <div>
           <h2 className="text-3xl">Giọng nói của con không bị lưu</h2>
           <p className="mt-3 max-w-prose">
-            Tiếng nói được đổi thành chữ rồi bỏ ngay. Số điện thoại, địa chỉ và tên thật được che trước khi gửi tới dịch vụ AI.{" "}
+            Tiếng nói được đổi thành chữ rồi bỏ ngay. Số điện thoại, địa chỉ và tên thật được tự động che trước khi gửi tới dịch vụ AI.{" "}
             <Link href="/privacy/" className="font-bold underline underline-offset-4">Xem chi tiết</Link>
           </p>
         </div>
