@@ -33,6 +33,7 @@ services:
     environment:
       DATABASE_URL: postgresql+asyncpg://app_runtime:${APP_RUNTIME_PASSWORD}@db:5432/hoctroai
       DATABASE_OWNER_URL: ""   # tiến trình phục vụ không giữ quyền app_owner
+      FORWARDED_ALLOW_IPS: "*"   # chỉ nginx và máy này gọi tới được; cần IP thật để giới hạn tần suất
     ports: ["127.0.0.1:8000:8000"]
     depends_on:
       migrate: { condition: service_completed_successfully }
@@ -41,10 +42,11 @@ services:
     build:
       context: ./web
       args:
-        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000/v1}
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-/v1}   # nginx chuyển /v1 sang api
         NEXT_PUBLIC_DEMO_MODE: ${DEMO_MODE:-false}
     ports: ["127.0.0.1:3000:80"]
-    depends_on: [api]
+    depends_on:
+      api: { condition: service_healthy }
 
 volumes:
   db:

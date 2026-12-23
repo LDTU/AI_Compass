@@ -1,0 +1,22 @@
+# Dựng đúng cấu hình mà GitHub Codespaces dùng, rồi thử qua cổng 3000.
+name: Codespaces
+on:
+  push:
+    branches: [demo]
+    paths: [".devcontainer/**", ".github/workflows/devcontainer.yml", docker-compose.yml, "**/Dockerfile", web/nginx.conf, .env.example, scripts/gen_env.py]
+permissions:
+  contents: read
+jobs:
+  up:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - run: npx --yes @devcontainers/cli@0 up --workspace-folder .
+      - name: Đăng ký tài khoản qua cổng 3000
+        run: |
+          npx --yes @devcontainers/cli@0 exec --workspace-folder . bash -euc '
+            curl -fsS http://localhost:3000/learn/ | grep -q "Học Trò AI"
+            curl -fsS -X POST http://localhost:3000/v1/auth/register -H "Content-Type: application/json" \
+              -d "{\"role\":\"teacher\",\"login_id\":\"thu@example.com\",\"password\":\"mat-khau-1\",\"nickname\":\"Thử\",\"teacher_invite_code\":\"GIAOVIEN\"}" | grep -q access_token
+            bash .devcontainer/start.sh'

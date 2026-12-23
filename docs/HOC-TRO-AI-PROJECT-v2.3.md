@@ -3233,9 +3233,10 @@ v2.2 không nói tài khoản, hồ sơ bé và lớp được tạo ở đâu, 
 ```text
 AI_Compass/
 ├── README.md · CLAUDE.md            # cách chạy · quy ước cho người và công cụ sửa code
-├── docker-compose.yml               # db → migrate (tạo bảng, nạp nội dung) → api → web
+├── docker-compose.yml               # db → migrate (tạo bảng, nạp nội dung) → api → web (nginx chuyển /v1 sang api)
 ├── .env.example                     # scripts/gen_env.py sinh .env với khóa ngẫu nhiên
-├── .github/workflows/ci.yml
+├── .devcontainer/                   # dùng thử trên GitHub Codespaces
+├── .github/workflows/               # ci.yml · devcontainer.yml
 ├── infra/db/init/                   # tạo role app_owner / app_runtime
 ├── api/                             # FastAPI, Python 3.12 (uv)
 │   ├── app/

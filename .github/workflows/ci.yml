@@ -92,6 +92,7 @@ jobs:
           docker compose up -d --wait --wait-timeout 120 api web
           curl -fsS http://localhost:8000/healthz
           curl -fsS http://localhost:3000/learn/ | grep -q "Học Trò AI"
+          curl -sS http://localhost:3000/v1/students | grep -q UNAUTHENTICATED  # web chuyển /v1 sang api
       - if: failure()
         run: docker compose logs
 

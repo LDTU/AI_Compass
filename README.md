@@ -6,6 +6,14 @@ Nguồn sự thật của dự án: [docs/HOC-TRO-AI-PROJECT-v2.3.md](docs/HOC-T
 
 > **Chưa được dùng với trẻ thật.** Nội dung bài học là bản nháp chưa có giáo viên duyệt. Bộ phân loại lời nói (Analyzer) chưa đạt cổng chính xác ([số đo](docs/reviews/v2.3-changes.md)), và mới đo bằng câu tự soạn. Chưa chọn nhà cung cấp giọng nói. Các việc phải xong trước nằm ở [cuối trang](#trước-khi-có-trẻ-thật).
 
+## Dùng thử trên trình duyệt, không cài gì
+
+1. Mở [trang tạo Codespace cho branch demo](https://codespaces.new/LDTU/AI_Compass/tree/demo), bấm **Create codespace**. Muốn Bơ dùng AI thật thì dán key Agnes vào ô `LLM_API_KEY`; bỏ trống thì Bơ chạy giả lập.
+2. Đợi lần đầu khoảng 5–10 phút, tới khi trình duyệt tự mở trang (hoặc vào tab **PORTS**, bấm cổng 3000).
+3. Tạo tài khoản phụ huynh với email bất kỳ, thêm hồ sơ con, đồng ý, rồi vào học. Mã cho tài khoản giáo viên là `GIAOVIEN`.
+
+Chỉ bạn vào được địa chỉ này; đừng chuyển cổng sang Public. Dùng xong thì dừng hoặc xóa ở <https://github.com/codespaces> để khỏi tốn giờ miễn phí. Đừng nhập thông tin trẻ thật.
+
 ## Chạy thử bằng Docker
 
 ```bash
