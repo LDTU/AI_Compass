@@ -1,6 +1,7 @@
 import json
 
-from evals.run import concepts, load, rescore, results_path, run_offline, score_llm
+from evals.run import concepts, load, plan_calls, rescore, results_path, run_offline, score_llm
+from tests.test_analyzer import out
 
 
 def test_sizes_match_the_plan():
@@ -35,22 +36,24 @@ def test_scoring_pools_every_run():
 
 async def test_saved_answers_are_scored_again_with_todays_rules():
     case = next(c for c in load("golden_50.yaml") if c["id"] == "G20")
-    turn = {
-        "t": 1,
-        "intent": "teach",
-        "ku": [{"k": "K2", "st": "taught_wrong", "mc": None}],
-        "caught": "na",
-        "safety": False,
-    }
+    turn = out(1, [("K2", "taught_wrong", None)])
     run = {"G20": {"status": "ok", "ku": {"ku_ps_tu_mau": "taught_wrong"}, "raw": json.dumps({"turns": [turn]})}}
-    await rescore([case], concepts(), [run])
+    await rescore([[case]], concepts(), [run])
     assert run["G20"]["ku"] == {"ku_ps_tu_mau": "unclear"}  # V3: "dạy sai" mà thiếu mã lỗi
 
 
 def test_results_belong_to_what_was_sent():
-    library, cases = concepts(), [c for c in load("golden_50.yaml") if c["needs_llm"]]
-    path = results_path("m", cases, library)
-    relabelled = [{**c, "ku": {}} for c in cases]
+    library, calls = concepts(), plan_calls([c for c in load("golden_50.yaml") if c["needs_llm"]], pair=False)
+    path = results_path("m", calls, library)
+    relabelled = [[{**c, "ku": {}}] for (c,) in calls]
     assert path == results_path("m", relabelled, library)  # sửa nhãn thì chấm lại, không cần gọi lại
-    assert path != results_path("m", [{**cases[0], "say": "khác"}, *cases[1:]], library)
-    assert path != results_path("m2", cases, library)
+    assert path != results_path("m", [[{**calls[0][0], "say": "khác"}], *calls[1:]], library)
+    assert path != results_path("m2", calls, library)
+
+
+def test_pairs_cover_every_case_once_within_a_concept():
+    for name in ("golden_50.yaml", "analyzer_dev.yaml"):
+        cases = [c for c in load(name) if c["needs_llm"]]
+        calls = plan_calls(cases, pair=True)
+        assert sorted(c["id"] for call in calls for c in call) == [c["id"] for c in cases]
+        assert all(len(call) <= 2 and len({c["concept"] for c in call}) == 1 for call in calls)

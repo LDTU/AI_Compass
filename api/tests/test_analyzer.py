@@ -6,7 +6,7 @@ import pytest
 
 from app.core.llm_client import LLMError, LLMResult, LLMUsage
 from app.core.mock_llm import MockLLMClient
-from app.engine.analyzer import TurnAnalysis, TurnToAnalyze, analyze, general_form
+from app.engine.analyzer import OUTPUT_SCHEMA, TurnAnalysis, TurnToAnalyze, analyze, general_form
 from app.engine.evidence import analyzer_updates, apply_updates, math_updates
 from app.engine.math_check import extract_claims
 from app.engine.types import CORRECT, UNCLEAR, WRONG, MemoryUpdate
@@ -27,11 +27,13 @@ class Scripted(MockLLMClient):
         return LLMResult(text, LLMUsage("x"))
 
 
-def out(t=1, ku_=(), intent="teach", caught="na"):
+def out(t=1, ku_=(), intent="teach", caught="na", idea="full", gist="cùng mẫu → tử to thì to"):
     return {
         "t": t,
         "intent": intent,
-        "ku": [dict(zip(("k", "st", "mc"), k, strict=True)) for k in ku_],
+        "gist": gist,
+        "idea": idea,
+        "ku": [dict(zip(("k", "st", "wrong"), k, strict=True)) for k in ku_],
         "caught": caught,
         "safety": False,
     }
@@ -65,6 +67,13 @@ async def test_batch_keeps_order_and_missing_turn_fails_alone(ss):
 
 async def test_unknown_or_mismatched_codes_are_dropped(ss):
     (r,) = await run(ss, [out(1, [("K5", CORRECT, None), ("K1", WRONG, None)])], "abc")
+    assert [(v.status, v.misconception_id) for v in r.verdicts] == [(UNCLEAR, None)]
+
+
+@pytest.mark.parametrize("idea", ["partial", "none"])
+@pytest.mark.parametrize("verdict", [("K1", CORRECT, None), ("K1", WRONG, "M1")])
+async def test_half_said_ideas_are_never_judged(ss, idea, verdict):
+    (r,) = await run(ss, [out(1, [verdict], idea=idea)], "cùng mẫu thì dễ mà")
     assert [(v.status, v.misconception_id) for v in r.verdicts] == [(UNCLEAR, None)]
 
 
@@ -145,3 +154,13 @@ def test_wrong_teaching_is_stored_as_an_error_the_quiz_can_show(concepts):
         for m in concept.misconceptions:
             assert str(general_form(concept, m).id) in shown, m.code
             assert general_form(concept, m).ku_id == m.ku_id
+
+
+def test_field_order_makes_the_model_think_before_judging():
+    """Nhà cung cấp sinh khóa theo thứ tự khai trong schema, hoặc theo chữ cái như Agnes: cả hai đều phải để model
+    viết lại ý của bé, xét đủ ý, rồi mới chọn KU; và quyết định đúng/sai trước khi chọn mã lỗi."""
+    turn = OUTPUT_SCHEMA["properties"]["turns"]["items"]["properties"]
+    for order in (list(turn), sorted(turn)):
+        assert order.index("gist") < order.index("idea") < order.index("ku")
+    ku_fields = turn["ku"]["items"]["properties"]
+    assert list(ku_fields) == sorted(ku_fields) == ["k", "st", "wrong"]

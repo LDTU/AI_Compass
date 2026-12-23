@@ -1,4 +1,4 @@
-"""Analyzer có điều kiện (§11.2): dựng alias, gọi LLM có hạn giờ, hậu kiểm V1–V6.
+"""Analyzer có điều kiện (§11.2): dựng alias, gọi LLM có hạn giờ, hậu kiểm V1–V7.
 
 Không bao giờ ném lỗi ra ngoài: hết giờ, JSON hỏng hay bị từ chối đều thành `unclear`, và `unclear`
 không bao giờ là hình phạt cho trẻ.
@@ -22,6 +22,8 @@ from app.engine.types import CORRECT, UNCLEAR, WRONG, Concept, KnowledgeUnit, Mi
 
 Intent = Literal["teach", "ask_help", "agree_bo", "catch_error", "off_topic", "unclear"]
 Caught = Literal["caught_and_explained", "suspected_only", "missed", "na"]
+# Bé đã nói trọn một ý chưa, chưa xét đúng hay sai. Khi chỉ hỏi `st`, model hay đoán hộ câu bé nói dở.
+Idea = Literal["full", "partial", "none"]
 
 
 class _Out(BaseModel):
@@ -31,12 +33,14 @@ class _Out(BaseModel):
 class KuOut(_Out):
     k: str = Field(pattern=r"^K[1-5]$")
     st: Literal["taught_correct", "taught_wrong", "unclear"]
-    mc: str | None = Field(default=None, pattern=r"^M[1-9]$")
+    wrong: str | None = Field(default=None, pattern=r"^M[1-9]$")  # mã lỗi khi `taught_wrong`
 
 
 class TurnOut(_Out):
     t: int = Field(ge=1, le=2)
     intent: Intent
+    gist: str = Field(max_length=200)
+    idea: Idea
     ku: list[KuOut] = Field(max_length=2)
     caught: Caught
     safety: bool
@@ -47,6 +51,8 @@ class AnalyzerOut(_Out):
 
 
 # Schema gửi nhà cung cấp chỉ dùng từ khóa cơ bản; ràng buộc chặt hơn do Pydantic kiểm ở trên.
+# Tên trường quyết định thứ tự model suy nghĩ: có nơi sinh khóa theo thứ tự chữ cái, bất kể thứ tự khai ở đây.
+# Đổi tên phải giữ gist → idea → ku và k → st → wrong; mã lỗi đứng trước thì model lỡ chọn rồi buộc phải báo sai.
 OUTPUT_SCHEMA: dict[str, Any] = {
     "type": "object",
     "additionalProperties": False,
@@ -57,23 +63,25 @@ OUTPUT_SCHEMA: dict[str, Any] = {
             "items": {
                 "type": "object",
                 "additionalProperties": False,
-                "required": ["t", "intent", "ku", "caught", "safety"],
+                "required": ["t", "intent", "gist", "idea", "ku", "caught", "safety"],
                 "properties": {
                     "t": {"type": "integer", "enum": [1, 2]},
                     "intent": {
                         "type": "string",
                         "enum": ["teach", "ask_help", "agree_bo", "catch_error", "off_topic", "unclear"],
                     },
+                    "gist": {"type": "string"},
+                    "idea": {"type": "string", "enum": ["full", "partial", "none"]},
                     "ku": {
                         "type": "array",
                         "items": {
                             "type": "object",
                             "additionalProperties": False,
-                            "required": ["k", "st", "mc"],
+                            "required": ["k", "st", "wrong"],
                             "properties": {
                                 "k": {"type": "string", "enum": [f"K{i}" for i in range(1, 6)]},
                                 "st": {"type": "string", "enum": [CORRECT, WRONG, UNCLEAR]},
-                                "mc": {
+                                "wrong": {
                                     "anyOf": [
                                         {"type": "string", "enum": [f"M{i}" for i in range(1, 10)]},
                                         {"type": "null"},
@@ -158,7 +166,10 @@ def build_context(
 ) -> AnalyzerContext:
     return AnalyzerContext(
         phase=phase,
-        ku=[KuAlias(k=a, title=k.title, evidence_type=k.evidence_type) for a, k in aliases.ku.items()],
+        ku=[
+            KuAlias(k=a, title=k.title, question=k.naive_prompt, evidence_type=k.evidence_type)
+            for a, k in aliases.ku.items()
+        ],
         mc=[McAlias(m=a, k=aliases.k_alias(m.ku_id), statement=m.statement) for a, m in aliases.mc.items()],
         active_mc=aliases.m_alias(active),
         turns=[
@@ -179,7 +190,7 @@ async def analyze(
     turns: Sequence[TurnToAnalyze],
     active: Misconception | None = None,
     timeout_s: float = 1.2,
-    max_tokens: int = 200,
+    max_tokens: int = 300,
 ) -> tuple[list[TurnAnalysis], LLMUsage | None]:
     """Chấm 1–2 lượt trong một call. Trả đúng `len(turns)` kết quả, theo thứ tự đầu vào."""
     aliases = Aliases(concept)
@@ -225,14 +236,16 @@ def postprocess(
     active: Misconception | None,
     aliases: Aliases | None = None,
 ) -> TurnAnalysis:
-    """V2–V6: code luôn thắng LLM khi mệnh đề kiểm chứng được."""
+    """V2–V7: code luôn thắng LLM khi mệnh đề kiểm chứng được."""
     aliases = aliases or Aliases(concept)
     verdicts: list[KuVerdict] = []
     for item in out.ku:
         ku = aliases.ku.get(item.k)
         if ku is None:
             continue  # V2
-        status, mc = item.st, aliases.mc.get(item.mc) if item.mc else None
+        status, mc = item.st, aliases.mc.get(item.wrong) if item.wrong else None
+        if out.idea != "full":
+            status = UNCLEAR  # V7: bé chưa nói trọn ý thì chưa kết luận đúng hay sai
         if status != WRONG:
             mc = None
         elif mc is None or mc.ku_id != ku.id:
