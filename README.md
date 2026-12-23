@@ -47,7 +47,7 @@ LLM_ANALYZER_MODEL=agnes-3.0-flash
 LLM_SPEAKER_MODEL=agnes-3.0-flash
 ```
 
-Đổi model thì phải chạy lại `evals.run --live`, và đặt `LLM_PRICE_IN_USD_PER_MTOK`, `LLM_PRICE_OUT_USD_PER_MTOK` đúng giá của model đó, nếu không cầu dao chi phí tính sai.
+Đổi model thì phải đo lại bằng `evals.run --live` (lệnh ở bảng dưới), và đặt `LLM_PRICE_IN_USD_PER_MTOK`, `LLM_PRICE_OUT_USD_PER_MTOK` đúng giá của model đó, nếu không cầu dao chi phí tính sai.
 
 Mỗi buổi học bị chặn ở 3.000đ (`SESSION_COST_CAP_VND`); chạm trần thì Bơ chuyển sang câu soạn sẵn, buổi học vẫn đi hết.
 
@@ -71,10 +71,10 @@ cd web && npm install && npm run dev
 |---|---|
 | Test backend | `api`: `uv run pytest -q`. Phần cần DB chỉ chạy khi có `TEST_DATABASE_ADMIN_URL=postgresql://postgres:<mật khẩu>@localhost:5432/postgres` |
 | Kiểm toán nội dung | `api`: `PYTHONPATH=.:.. uv run python -m content.audit` |
-| Eval 50 + Red-team 20 | `api`: `uv run python -m evals.run`, thêm `--live --runs 3` để gọi LLM thật, `--rpm 15` nếu tài khoản bị giới hạn tần suất |
+| Eval 50 + Red-team 20 | `api`: `uv run python -m evals.run`. Gọi LLM thật: `uv run --env-file ../.env python -m evals.run --live --runs 3`, thêm `--rpm 15` nếu tài khoản bị giới hạn tần suất |
 | Plan khớp code | `api`: `uv run python ../scripts/check_plan_sync.py` |
 | Test giao diện | `web`: `npm test`, `npm run lint`, `npm run typecheck` |
-| Trọn luồng trên trình duyệt | `web`: `NEXT_PUBLIC_DEMO_MODE=true NEXT_PUBLIC_API_URL=http://localhost:8765/v1 npm run build` rồi `npx playwright test` |
+| Trọn luồng trên trình duyệt | `web`: `NEXT_PUBLIC_DEMO_MODE=true NEXT_PUBLIC_API_URL=http://localhost:8765/v1 npm run build` rồi `npx playwright test`. Cũng cần `TEST_DATABASE_ADMIN_URL` |
 | Xem từng thành phần giao diện | `web`: `npm run storybook` |
 
 ## Có gì ở đâu
@@ -106,9 +106,11 @@ uv run --env-file ../.env python ../scripts/purge_old_text.py --apply
 
 ## Trước khi có trẻ thật
 
-- [ ] Giáo viên duyệt nội dung 3 khái niệm và 123 câu soạn sẵn, điền số trang SGK; đổi `teacher_approved: true` và tăng `content_version`.
+- [ ] Giáo viên duyệt nội dung 3 khái niệm và 126 câu soạn sẵn, điền số trang SGK; đổi `teacher_approved: true`, tăng `content_version`, rồi đặt `SEED_ARGS=--approver <login giáo viên>` trong `.env`.
 - [ ] `evals.run --live --runs 3` đạt precision ≥ 90%, độ phủ ≥ 70% với model sẽ dùng (hiện `agnes-3.0-flash`: 87%, 96%).
 - [ ] Chỉ định người phụ trách an toàn trẻ em và điền vào [safeguarding-runbook](docs/safeguarding-runbook.md).
 - [ ] Hoàn tất [DPIA](docs/privacy-dpia.md), rà bản gốc các văn bản pháp luật ở plan §15.1 cùng cố vấn.
 - [ ] Đo và chọn nhà cung cấp giọng nói (`scripts/voice_spike_eval.py`), viết adapter trong `api/app/voice`, dựng audio bằng `scripts/build_stock_tts.py`.
-- [ ] `APP_ENV=prod`. Ở chế độ này server từ chối khởi động nếu còn dùng nội dung nháp hoặc LLM giả lập.
+- [ ] `APP_ENV=prod`, `ALLOW_DRAFT_CONTENT=false`. Ở chế độ này server từ chối khởi động nếu còn bật nội dung nháp hoặc LLM giả lập, và `seed_content.py` không nhận bản nháp.
+- [ ] Đặt proxy TLS trước cổng 3000 và để nó gửi `X-Forwarded-For`; không mở thẳng cổng 3000 hay 8000 ra Internet.
+- [ ] Hẹn giờ sao lưu cơ sở dữ liệu và **thử khôi phục một lần** ([cách làm](docs/incident-runbook.md#sao-lưu-và-khôi-phục)).

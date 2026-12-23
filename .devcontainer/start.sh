@@ -28,7 +28,7 @@ import os
 import pathlib
 import re
 
-want = {"DEMO_MODE": "true", "TEACHER_INVITE_CODE": "GIAOVIEN"}
+want = {"DEMO_MODE": "true", "TEACHER_INVITE_CODE": "GIAOVIEN", "LLM_PROVIDER": "mock", "LLM_API_KEY": ""}
 if key := os.environ.get("LLM_API_KEY"):
     want |= {
         "LLM_PROVIDER": "openai_compatible",

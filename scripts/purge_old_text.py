@@ -3,7 +3,7 @@
     uv run python ../scripts/purge_old_text.py                        # xem trước, mặc định quá 365 ngày
     uv run python ../scripts/purge_old_text.py --days 90 --apply      # khi kết thúc pilot
 
-Xóa lời của bé và lời Bơ trong các buổi cũ, câu trích trong Sổ tay và trong báo cáo của các buổi đó.
+Xóa lời của bé và lời Bơ trong các buổi cũ, câu trích trong Sổ tay, trong bài thi của Bơ và trong báo cáo.
 Giữ lại tín hiệu luyện tập (đã dạy đúng/sai) vì không chứa lời của bé.
 """
 
@@ -18,7 +18,7 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import func, or_, select, update
 
-from app.models import LearningSession, MemoryRow, Report, Turn
+from app.models import LearningSession, MemoryRow, QuizAttempt, Report, Turn
 
 
 async def main(days: int, apply: bool) -> None:
@@ -31,6 +31,11 @@ async def main(days: int, apply: bool) -> None:
                 update(Turn).where(Turn.session_id.in_(old), has_text).values(masked_text=None, reply_json=None)
             )
             await db.execute(update(MemoryRow).where(MemoryRow.last_session_id.in_(old)).values(evidence_quote=None))
+            await db.execute(
+                update(QuizAttempt)
+                .where(QuizAttempt.session_id.in_(old), QuizAttempt.explanation_source == "quote")
+                .values(explanation_text=None, explanation_source="template")
+            )
             await db.execute(
                 update(Report)
                 .where(Report.session_id.in_(old))

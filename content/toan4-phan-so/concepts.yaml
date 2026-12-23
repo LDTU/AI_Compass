@@ -1,6 +1,6 @@
 # Bản nháp do đội soạn. Giáo viên cố vấn CHƯA duyệt (teacher_approved: false), nên seed_content.py từ chối
 # nạp nếu không có --allow-draft. Sửa nội dung thì tăng content_version.
-content_version: "0.1.0"
+content_version: "0.2.0"
 textbook_series: ket-noi-tri-thuc
 subject: toan
 grade: 4
@@ -23,7 +23,7 @@ concepts:
         evidence_type: rule
         claim_kinds: []
         naive_prompt: "Bơ cắt bánh miếng to miếng nhỏ có được không bạn nhỏ, hay phải cắt thế nào?"
-        hint_text: "Thử nghĩ xem: nếu các miếng không giống nhau thì ai cũng nhận phần công bằng không?"
+        hint_text: "Nếu miếng to miếng nhỏ thì chia cho hai bạn có công bằng không?"
         is_core: true
       - ku_id: ku_ps_tu_mau
         title: Ý nghĩa của tử số và mẫu số
@@ -48,7 +48,7 @@ concepts:
     prerequisite: khai-niem-phan-so
     teacher_approved: false
     warmup:
-      prompt: "Có hai cái bánh bằng nhau. Một cái chia 3 phần, một cái chia 2 phần. Bơ nên chọn miếng của cái nào để được nhiều hơn?"
+      prompt: "Có hai cái bánh to bằng nhau. Một cái chia thành 3 phần bằng nhau, một cái chia thành 2 phần bằng nhau. Bơ lấy một miếng của cái nào thì được nhiều hơn?"
       widget: { parts: 3 }
     knowledge_units:
       - ku_id: ku_ss_cung_mau_quy_tac
@@ -82,7 +82,7 @@ concepts:
     prerequisite: so-sanh-phan-so
     teacher_approved: false
     warmup:
-      prompt: "Bơ có nửa cái bánh, còn bạn Cà Rốt có 2 miếng của cái bánh chia 4. Hai bạn có bánh nhiều như nhau không nhỉ?"
+      prompt: "Hai cái bánh to bằng nhau. Bơ có nửa cái, còn bạn Cà Rốt có 2 miếng của cái bánh chia thành 4 miếng bằng nhau. Hai bạn có bánh nhiều như nhau không nhỉ?"
       widget: { parts: 4 }
     knowledge_units:
       - ku_id: ku_bang_nhau_nhan

@@ -4,6 +4,7 @@ import pytest
 from content.audit import audit_bundle, audit_stock
 from content.schema import STOCK_FILE, load_bundle, load_stock
 
+from app.core.mock_llm import _judge
 from app.engine.stock_lines import load_library
 
 
@@ -54,3 +55,27 @@ def test_stock_rotation():
     assert lib.pick("nudge", 1, avoid={a.id}).id != a.id
     with pytest.raises(KeyError):
         lib.pick("khong_co", 1)
+
+
+@pytest.mark.parametrize(
+    ("title", "say", "status"),
+    [
+        ("Ý nghĩa của tử số và mẫu số", "mẫu số là tổng số phần bằng nhau, tử số là số phần được lấy", "taught_correct"),
+        ("Ý nghĩa của tử số và mẫu số", "tử số là số phần được lấy, mẫu số là tổng số phần bằng nhau", "taught_correct"),
+        ("Ý nghĩa của tử số và mẫu số", "mẫu số là số phần được tô", "taught_wrong"),
+        ("Phải chia thành các phần bằng nhau", "không phải cắt miếng to miếng nhỏ, phải cắt bằng nhau", "taught_correct"),
+        ("Phải chia thành các phần bằng nhau", "không chia đều cũng được", "taught_wrong"),
+        ("Phải chia thành các phần bằng nhau", "chia đều hay không đều cũng được", "taught_wrong"),
+        ("So sánh hai phân số cùng mẫu số", "cùng mẫu số thì tử số lớn hơn thì lớn hơn, tử số bé hơn thì bé hơn",
+         "taught_correct"),
+        ("So sánh hai phân số cùng mẫu số", "cùng mẫu số thì tử số bé hơn thì lớn hơn", "taught_wrong"),
+        ("So sánh hai phân số cùng tử số", "Cùng tử số thì mẫu số lớn hơn thì phân số lớn hơn.", "taught_wrong"),
+        ("So sánh hai phân số cùng tử số", "cùng tử số thì mẫu số bé hơn thì phân số lớn hơn", "taught_correct"),
+        ("Rút gọn được một phân số", "rút gọn không phải là trừ, mà là chia cả hai số", "taught_correct"),
+        ("Rút gọn được một phân số", "rút gọn là trừ cả hai số đi 2", "taught_wrong"),
+        ("Nhân cả tử số và mẫu số với cùng một số", "không được chỉ nhân tử số, phải nhân cả tử và mẫu", "taught_correct"),
+    ],
+)  # fmt: skip
+def test_mock_llm_judges_textbook_sentences(title, say, status):
+    ctx = {"ku": [{"k": "K1", "title": title}], "mc": [{"m": "M1", "k": "K1"}]}
+    assert [k["st"] for k in _judge(ctx, {"t": 1, "say": say})["ku"]] == [status]

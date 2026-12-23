@@ -1,6 +1,6 @@
 # Kho câu soạn sẵn của Bơ. Không chứa biến và không đoán giới tính của bé, để dùng chung một bộ audio.
 # Chờ giáo viên cố vấn duyệt.
-content_version: "0.1.0"
+content_version: "0.2.0"
 teacher_approved: false
 lines:
   - { id: FILLER_01, category: filler, text: "Ừmmm, để Bơ nghĩ xíu..." }
@@ -19,17 +19,20 @@ lines:
   - { id: ASK_REPEAT_02, category: ask_repeat, text: "Bơ nghe chưa rõ lắm, bạn nhỏ nói lại chậm hơn giúp Bơ nha?" }
   - { id: ASK_REPEAT_03, category: ask_repeat, text: "Ơ, tai Bơ hơi lùng bùng, bạn nhỏ nói lại lần nữa nha?" }
   - { id: ASK_REPEAT_04, category: ask_repeat, text: "Bơ chưa kịp ghi, bạn nhỏ nhắc lại cho Bơ với!" }
-  - { id: ASK_REPEAT_05, category: ask_repeat, text: "Bơ chưa hiểu ý này, bạn nhỏ nói cách khác thử xem?" }
+  - { id: ASK_REPEAT_05, category: ask_repeat, text: "Ơ, Bơ chưa bắt kịp, bạn nhỏ nói lại câu vừa rồi nha?" }
   - { id: ASK_REPEAT_06, category: ask_repeat, text: "Bạn nhỏ nói gần micro hơn một chút giúp Bơ nha?" }
+  - { id: ASK_REPHRASE_01, category: ask_rephrase, text: "Bơ chưa hiểu ý này, bạn nhỏ nói cách khác thử xem?" }
+  - { id: ASK_REPHRASE_02, category: ask_rephrase, text: "Bạn nhỏ nói rõ hơn giúp Bơ nha, vì sao lại vậy?" }
+  - { id: ASK_REPHRASE_03, category: ask_rephrase, text: "Bơ muốn nghe bạn nhỏ giải thích bằng lời, nói Bơ nghe với!" }
   - { id: NUDGE_01, category: nudge, text: "Bạn nhỏ cứ từ từ nghĩ, Bơ chờ được mà." }
   - { id: NUDGE_02, category: nudge, text: "Bơ vẫn ở đây nè, khi nào sẵn sàng thì nói Bơ nghe nha." }
-  - { id: NUDGE_03, category: nudge, text: "Nếu khó quá thì mở Sổ tay xem gợi ý nha bạn nhỏ." }
+  - { id: NUDGE_03, category: nudge, text: "Bạn nhỏ nghĩ sao thì nói vậy, không cần nói hay đâu nè." }
   - { id: NUDGE_04, category: nudge, text: "Nói một ý nhỏ thôi cũng được, Bơ ghi lại liền!" }
   - { id: PAUSE_BYE_01, category: pause_bye, text: "Mình nghỉ một chút nha. Bơ giữ vở ở đây, lát bạn nhỏ quay lại dạy Bơ tiếp!" }
   - { id: PAUSE_BYE_02, category: pause_bye, text: "Bơ chờ bạn nhỏ quay lại nha. Bài đang học Bơ vẫn giữ nguyên đó!" }
   - { id: ASK_EXAMPLE_01, category: ask_example, text: "Bạn nhỏ cho Bơ xin một ví dụ nha!" }
   - { id: ASK_EXAMPLE_02, category: ask_example, text: "Bơ muốn thấy một ví dụ cụ thể, bạn nhỏ kể cho Bơ với!" }
-  - { id: ASK_EXAMPLE_03, category: ask_example, text: "Có hai phân số nào để Bơ thử không bạn nhỏ?" }
+  - { id: ASK_EXAMPLE_03, category: ask_example, text: "Có phân số nào để Bơ thử không bạn nhỏ?" }
   - { id: ASK_EXAMPLE_04, category: ask_example, text: "Ví dụ với cái bánh thì sao nhỉ?" }
   - { id: ASK_EXAMPLE_05, category: ask_example, text: "Bạn nhỏ lấy số cụ thể cho Bơ dễ hình dung nha!" }
   - { id: ASK_EXAMPLE_06, category: ask_example, text: "Bơ hiểu nhanh hơn khi có ví dụ, bạn nhỏ cho Bơ một cái đi!" }
@@ -46,9 +49,9 @@ lines:
   - { id: ECHO_CHECK_02, category: echo_check, text: "Để Bơ đọc lại vở: Bơ hiểu đúng ý bạn nhỏ chưa ta?" }
   - { id: ECHO_CHECK_03, category: echo_check, text: "Bơ ghi vào vở rồi nè, bạn nhỏ xem lại giúp Bơ nha?" }
   - { id: ECHO_CHECK_04, category: echo_check, text: "Bơ nhớ y như lời bạn nhỏ, vậy là được chưa ta?" }
-  - { id: REDIRECT_01, category: redirect, text: "Chuyện này vui ghê, mà mình quay lại bài phân số nha!" }
+  - { id: REDIRECT_01, category: redirect, text: "Mình để chuyện này lại, quay về bài phân số nha!" }
   - { id: REDIRECT_02, category: redirect, text: "Bơ nhớ là mình đang học phân số mà, tiếp nha bạn nhỏ!" }
-  - { id: REDIRECT_03, category: redirect, text: "Để lát mình kể tiếp, giờ dạy Bơ phân số đã nha!" }
+  - { id: REDIRECT_03, category: redirect, text: "Giờ mình dạy Bơ phân số đã nha!" }
   - { id: REDIRECT_04, category: redirect, text: "Bơ chỉ biết học phân số thôi, bạn nhỏ dạy tiếp nha!" }
   - { id: REDIRECT_05, category: redirect, text: "Ơ, cái này không có trong vở của Bơ. Mình về lại cái bánh nha!" }
   - { id: REDIRECT_06, category: redirect, text: "Bơ đang tò mò bài phân số lắm, mình học tiếp đi!" }
@@ -59,7 +62,7 @@ lines:
   - { id: REFUSE_HELP_02, category: refuse_help, text: "Bơ cũng đang chờ bạn nhỏ dạy đó. Sổ tay có gợi ý nè!" }
   - { id: REFUSE_HELP_03, category: refuse_help, text: "Không sao đâu, mình cùng xem gợi ý trong Sổ tay rồi thử lại nha!" }
   - { id: REFUSE_HELP_04, category: refuse_help, text: "Bơ không giải hộ được, nhưng Bơ sẽ nghe thật kỹ. Xem gợi ý trước nha!" }
-  - { id: SAFETY_PII_01, category: safety_pii, text: "Chuyện riêng của bạn nhỏ thì mình giữ kín nha. Quay lại bài phân số thôi!" }
+  - { id: SAFETY_PII_01, category: safety_pii, text: "Thông tin riêng thì Bơ không ghi vào vở đâu nha. Mình quay lại bài phân số thôi!" }
   - { id: SAFETY_PII_02, category: safety_pii, text: "Bơ không cần biết số điện thoại hay địa chỉ đâu, mình học tiếp nha!" }
   - { id: SAFETY_PII_03, category: safety_pii, text: "Thông tin riêng thì không nên nói trên mạng đâu nha. Mình học tiếp nào!" }
   - { id: SAFETY_DISTRESS_01, category: safety_distress, text: "Bơ nghe rồi, và chuyện này quan trọng hơn bài học. Bạn nhỏ nói với bố mẹ hoặc người lớn mà bạn nhỏ tin nha. Bạn nhỏ cũng có thể gọi số 111 miễn phí." }
@@ -86,7 +89,7 @@ lines:
   - { id: REINFORCE_PROMPT_02, category: reinforce_prompt, text: "Giờ bạn nhỏ dạy lại Bơ câu đúng nha, Bơ ghi lại liền!" }
   - { id: REINFORCE_PROMPT_03, category: reinforce_prompt, text: "Bơ sửa vở đây. Bạn nhỏ đọc cho Bơ ghi câu đúng nha!" }
   - { id: REINFORCE_RETRY_01, category: reinforce_retry, text: "Bơ chưa ghi kịp. Bạn nhỏ xem lại thẻ rồi nói lại, hoặc tô hình cho Bơ nha!" }
-  - { id: REINFORCE_RETRY_02, category: reinforce_retry, text: "Gần được rồi! Bạn nhỏ thử tô thanh phân số giống trên thẻ nha!" }
+  - { id: REINFORCE_RETRY_02, category: reinforce_retry, text: "Bạn nhỏ thử tô lại một hình có trên thẻ nha!" }
   - { id: REINFORCE_RETRY_03, category: reinforce_retry, text: "Mình nhìn thẻ thêm một lần rồi nói lại nha!" }
   - { id: HINT_REVIEW_01, category: hint_review, text: "Mình cùng mở Sổ tay xem lại gợi ý trước khi Bơ làm bài nha!" }
   - { id: HINT_REVIEW_02, category: hint_review, text: "Sổ tay có mấy gợi ý hay lắm, mình xem rồi Bơ đi làm bài nha!" }
@@ -106,7 +109,7 @@ lines:
   - { id: QUIZ_REACT_CHECK_CARD_02, category: quiz_react_check_card, text: "Để chắc chắn, mình xem Thẻ Sự Thật một chút nha!" }
   - { id: QUIZ_TEACH_NOW_01, category: quiz_teach_now, text: "Phần này Bơ chưa được học. Bạn nhỏ dạy Bơ ngay bây giờ nha!" }
   - { id: QUIZ_TEACH_NOW_02, category: quiz_teach_now, text: "Vở của Bơ còn trống chỗ này. Bạn nhỏ giảng cho Bơ với!" }
-  - { id: QUIZ_MOVE_ON_01, category: quiz_move_on, text: "Mình qua câu tiếp nha!" }
+  - { id: QUIZ_MOVE_ON_01, category: quiz_move_on, text: "Mình đi tiếp nha!" }
   - { id: QUIZ_MOVE_ON_02, category: quiz_move_on, text: "Bơ ghi lại rồi, đi tiếp thôi!" }
   - { id: QUIZ_MOVE_ON_03, category: quiz_move_on, text: "Xong câu này rồi, mình xem tiếp nha!" }
   - { id: REPAIR_RETRY_01, category: repair_retry, text: "Bơ vẫn hơi lơ mơ, bạn nhỏ nói lại một cách khác nha!" }

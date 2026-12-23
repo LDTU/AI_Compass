@@ -15,6 +15,7 @@ import argparse
 import asyncio
 import hashlib
 import json
+import os
 
 from content.schema import load_bundle, load_stock
 
@@ -62,12 +63,13 @@ async def main(args: argparse.Namespace) -> None:
         path.write_bytes(audio)
         manifest[ref] = digest
         built += 1
-    manifest_path.write_text(json.dumps(dict(sorted(manifest.items())), indent=1) + "\n")
+        # Ghi sau mỗi file: đứt giữa chừng thì lần sau không phải trả tiền dựng lại từ đầu
+        manifest_path.write_text(json.dumps(dict(sorted(manifest.items())), indent=1) + "\n")
     print(f"Đã dựng {built} file")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--dry-run", action="store_true")
-    parser.add_argument("--provider", default="mock")
+    parser.add_argument("--provider", default=os.environ.get("VOICE_PROVIDER", "mock"))
     asyncio.run(main(parser.parse_args()))

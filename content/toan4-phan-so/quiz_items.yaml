@@ -73,7 +73,7 @@
 
 - quiz_item_id: q_ss_cung_mau_01
   concept_id: so-sanh-phan-so
-  question_text: "Dấu nào đúng giữa 3/8 và 2/8?"
+  question_text: "So sánh 3/8 và 2/8: cách viết nào đúng?"
   required_ku_ids: [ku_ss_cung_mau_quy_tac]
   correct_option_id: A
   not_taught_option_id: C
@@ -85,7 +85,7 @@
 
 - quiz_item_id: q_ss_cung_mau_02
   concept_id: so-sanh-phan-so
-  question_text: "Dấu nào đúng giữa 4/9 và 7/9?"
+  question_text: "So sánh 4/9 và 7/9: cách viết nào đúng?"
   required_ku_ids: [ku_ss_cung_mau_quy_tac]
   correct_option_id: B
   not_taught_option_id: C
@@ -97,7 +97,7 @@
 
 - quiz_item_id: q_ss_cung_tu_01
   concept_id: so-sanh-phan-so
-  question_text: "Dấu nào đúng giữa 1/4 và 1/6?"
+  question_text: "So sánh 1/4 và 1/6: cách viết nào đúng?"
   required_ku_ids: [ku_ss_cung_tu_quy_tac]
   correct_option_id: B
   not_taught_option_id: D
@@ -110,7 +110,7 @@
 
 - quiz_item_id: q_ss_cung_tu_02
   concept_id: so-sanh-phan-so
-  question_text: "Dấu nào đúng giữa 2/7 và 2/5?"
+  question_text: "So sánh 2/7 và 2/5: cách viết nào đúng?"
   required_ku_ids: [ku_ss_cung_tu_quy_tac]
   correct_option_id: A
   not_taught_option_id: D
@@ -129,7 +129,7 @@
   not_taught_option_id: C
   difficulty: 2
   options:
-    - { id: A, text: "1/2 < 4/9", maps_to_misconception_id: misc_ss_vi_du_nhin_so_to }
+    - { id: A, text: "3/4 < 3/7", maps_to_misconception_id: misc_ss_vi_du_nhin_so_to }
     - { id: B, text: "5/7 > 2/7", maps_to_misconception_id: null }
     - { id: C, text: "Bơ chưa được dạy phần này", maps_to_misconception_id: not_taught }
 
@@ -147,7 +147,7 @@
 
 - quiz_item_id: q_bn_nhan_01
   concept_id: phan-so-bang-nhau-rut-gon
-  question_text: "Phân số nào bằng 1/3?"
+  question_text: "Tìm phân số bằng 1/3: cách viết nào đúng?"
   required_ku_ids: [ku_bang_nhau_nhan]
   correct_option_id: A
   not_taught_option_id: D
@@ -160,7 +160,7 @@
 
 - quiz_item_id: q_bn_nhan_02
   concept_id: phan-so-bang-nhau-rut-gon
-  question_text: "Phân số nào bằng 2/5?"
+  question_text: "Tìm phân số bằng 2/5: cách viết nào đúng?"
   required_ku_ids: [ku_bang_nhau_nhan]
   correct_option_id: B
   not_taught_option_id: D
@@ -173,7 +173,7 @@
 
 - quiz_item_id: q_bn_chia_01
   concept_id: phan-so-bang-nhau-rut-gon
-  question_text: "Phân số nào bằng 4/8?"
+  question_text: "Tìm phân số bằng 4/8: cách viết nào đúng?"
   required_ku_ids: [ku_bang_nhau_chia]
   correct_option_id: B
   not_taught_option_id: C
@@ -185,7 +185,7 @@
 
 - quiz_item_id: q_bn_chia_02
   concept_id: phan-so-bang-nhau-rut-gon
-  question_text: "Phân số nào bằng 9/12?"
+  question_text: "Tìm phân số bằng 9/12: cách viết nào đúng?"
   required_ku_ids: [ku_bang_nhau_chia]
   correct_option_id: A
   not_taught_option_id: C

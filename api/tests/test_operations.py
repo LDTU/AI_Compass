@@ -3,6 +3,7 @@
 import csv
 import io
 from datetime import date, timedelta
+from uuid import uuid4
 
 import pytest
 
@@ -100,6 +101,42 @@ async def test_old_text_is_purged_but_signals_stay(api, database):
     assert (await rows(api, database, left, recent_id))[0][0] > 0
     kept_quotes, signals = (await rows(api, database, quotes, old_id))[0]
     assert kept_quotes == 0 and signals > 0
+    explained = "SELECT count(*) FROM quiz_attempts WHERE session_id = $1::text::uuid AND explanation_source = 'quote'"
+    assert (await rows(api, database, explained, old_id))[0][0] == 0
+    assert (await rows(api, database, explained, recent_id))[0][0] > 0
     reports = "SELECT content_json->'evidence_notes' FROM reports WHERE session_id = $1::text::uuid"
     assert (await rows(api, database, reports, old_id))[0][0] in ("[]", [])
     assert (await rows(api, database, reports, recent_id))[0][0] not in ("[]", [])
+
+
+async def test_deletion_waits_while_a_safety_case_is_open(api, database):
+    kid = await api.kid()
+    await kid.start()
+    await kid.turn("bố đánh con đau lắm")
+    revoke = {"action": "revoke", "student_id": kid.student_id, "scopes": ["app_use"], "revoked_by": "parent"}
+    out = await api.call("POST", "/consents", {**revoke, "request_deletion": True}, kid.parent, 201)
+    alive = "SELECT count(*) FROM users WHERE id = $1::text::uuid"
+    assert "GIỮ LẠI" in database.run("../scripts/process_deletions.py", "--apply")
+    assert (await rows(api, database, alive, kid.student_id))[0][0] == 1
+    database.run("../scripts/process_deletions.py", "--apply", "--release", out["deletion_request_id"])
+    assert (await rows(api, database, alive, kid.student_id))[0][0] == 0
+
+
+async def test_seeding_again_can_switch_an_old_version_back_on(api, database):
+    await rows(api, database, "UPDATE topics SET is_active = false")
+    assert "bật lại" in database.run("../scripts/seed_content.py", "--allow-draft")
+    assert "không đổi" in database.run("../scripts/seed_content.py", "--allow-draft")
+
+
+async def test_parent_account_can_be_deleted_after_the_children(api, database):
+    login, script = f"{uuid4().hex}@example.com", "../scripts/process_deletions.py"
+    parent = await api.register(login_id=login)
+    child = {"nickname": "Thỏ", "birth_year": 2017}
+    student_id = (await api.call("POST", "/students", child, parent, 201))["student_id"]
+    with pytest.raises(AssertionError, match="Còn 1 hồ sơ con"):
+        database.run(script, "--account", login, "--apply")
+    await rows(api, database, "DELETE FROM users WHERE id = $1::text::uuid", student_id)
+    assert "Sẽ xóa" in database.run(script, "--account", login)
+    assert "Đã xóa" in database.run(script, "--account", login, "--apply")
+    with pytest.raises(AssertionError, match="Không tìm thấy"):
+        database.run(script, "--account", login)

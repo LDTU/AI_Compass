@@ -10,7 +10,7 @@ Hai đề có cùng cấu trúc và độ khó dự kiến như nhau. **Nửa s�
 | 2 | Cùng mẫu số | Điền dấu và viết vì sao: 5/9 … 2/9 | > | Điền dấu và viết vì sao: 8/11 … 3/11 | > |
 | 3 | Cùng tử số | Điền dấu và viết vì sao: 1/5 … 1/8 | > | Điền dấu và viết vì sao: 2/7 … 2/9 | > |
 | 4 | Phân số bằng nhau | Điền số: 1/4 = …/12 | 3 | Điền số: 3/5 = …/15 | 9 |
-| 5 | Rút gọn | Rút gọn 6/8 về phân số tối giản | 3/4 | Rút gọn 10/15 về phân số tối giản | 2/3 |
+| 5 | Rút gọn | Rút gọn 15/20 về phân số tối giản | 3/4 | Rút gọn 10/15 về phân số tối giản | 2/3 |
 
 ## Chấm
 - Mỗi câu 1 điểm. Câu 2 và 3: 0,5 cho dấu đúng, 0,5 cho lý do đúng. Dấu đúng mà lý do sai (ví dụ "vì 5 bé hơn 8" ở câu 3 mà không nói gì thêm) thì chỉ được 0,5.

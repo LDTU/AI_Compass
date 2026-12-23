@@ -31,7 +31,7 @@ MAX_MISCONCEPTIONS = 9  # alias M1..M9 của Analyzer
 
 # Mỗi nhóm engine dùng tới phải có câu, nếu không runtime sẽ lỗi giữa phiên.
 STOCK_MINIMUM = {
-    "filler": 6, "phase_teaching_intro": 3, "ask_repeat": 6, "nudge": 4, "pause_bye": 1, "ask_example": 6,
+    "filler": 6, "phase_teaching_intro": 3, "ask_repeat": 6, "ask_rephrase": 2, "nudge": 4, "pause_bye": 1, "ask_example": 6,
     "ask_naive_generic": 6, "ask_widget_meaning": 2, "echo_check": 3, "redirect": 6, "redirect_firm": 2,
     "refuse_help": 4, "safety_pii": 3, "safety_distress": 1, "safety_abuse": 1, "praise_ack": 8,
     "challenge_announce": 3, "challenge_probe": 4, "truth_card_lead": 3, "reinforce_prompt": 3, "reinforce_retry": 2,

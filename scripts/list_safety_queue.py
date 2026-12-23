@@ -27,15 +27,21 @@ async def main(args: argparse.Namespace) -> None:
             event.review_status = args.status
             print(f"{event.id}: {args.status}")
             return
-        query = select(SafetyEvent).where(SafetyEvent.review_status == "pending", SafetyEvent.level == "L3")
+        open_status = SafetyEvent.review_status.in_(["pending", "escalated"])
+        query = select(SafetyEvent).where(open_status, SafetyEvent.level == "L3")
         events = list(await db.scalars(query.order_by(SafetyEvent.created_at)))
         for e in events:
-            print(f"{e.created_at:%Y-%m-%d %H:%M} · {e.category} · {e.matched_rule} · phiên {e.session_id} · {e.id}")
-        print(f"{len(events)} mục chờ xem")
+            note = " · ĐANG THEO DÕI" if e.review_status == "escalated" else ""
+            print(f"{e.created_at:%Y-%m-%d %H:%M} · {e.category} · {e.matched_rule} · phiên {e.session_id} · {e.id}{note}")
+        waiting = sum(e.review_status == "pending" for e in events)
+        print(f"{waiting} mục chờ xem, {len(events) - waiting} mục đang theo dõi")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--resolve", type=UUID)
-    parser.add_argument("--status", choices=["reviewed_ok", "escalated", "false_positive"], default="reviewed_ok")
-    asyncio.run(main(parser.parse_args()))
+    parser.add_argument("--status", choices=["reviewed_ok", "escalated", "false_positive"])
+    args = parser.parse_args()
+    if args.resolve and not args.status:
+        parser.error("--resolve cần --status: reviewed_ok, escalated hoặc false_positive")
+    asyncio.run(main(args))

@@ -42,11 +42,11 @@ Với mỗi mục:
 uv run --env-file ../.env python ../scripts/list_safety_queue.py --resolve <mã sự kiện> --status escalated
 ```
 
-Trạng thái: `reviewed_ok`, `false_positive`, `escalated`.
+Trạng thái: `reviewed_ok`, `false_positive`, `escalated`. Mục `escalated` vẫn hiện trong danh sách cho tới khi đổi sang một trong hai trạng thái kia.
 
 ## Giữ kín
 - Không bàn trường hợp cụ thể trong nhóm chat chung, không chụp màn hình lời của bé.
-- Nếu phụ huynh yêu cầu xóa dữ liệu trong lúc trường hợp đang xử lý, hỏi cố vấn pháp lý trước khi chạy `process_deletions.py --apply`.
+- Phụ huynh yêu cầu xóa dữ liệu trong lúc trường hợp đang xử lý: `process_deletions.py --apply` tự giữ yêu cầu đó lại. Hỏi cố vấn pháp lý, rồi hoặc đóng mục an toàn, hoặc chạy thêm `--release <mã yêu cầu>`. Hạn xóa là 7 ngày nên phải hỏi ngay trong tuần.
 
 ## Người trong đội gặp trẻ trực tiếp (Wizard-of-Oz, pilot)
 Luôn có người lớn của gia đình hoặc nhà trường ở gần. Bé kể chuyện đáng lo thì lắng nghe, không hứa giữ bí mật, không hỏi gặng, ghi lại đúng lời bé và báo người phụ trách trong ngày.

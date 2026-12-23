@@ -54,6 +54,7 @@ class TestDb:
 async def create() -> TestDb:
     name = f"hta_test_{uuid4().hex[:10]}"
     admin = await asyncpg.connect(ADMIN_URL)
+    await admin.execute("SELECT pg_advisory_lock(20415)")  # hai lượt pytest chạy song song cùng sửa role
     for role in ("app_owner", "app_runtime"):
         if not await admin.fetchval("SELECT 1 FROM pg_roles WHERE rolname = $1", role):
             await admin.execute(f"CREATE ROLE {role} LOGIN")

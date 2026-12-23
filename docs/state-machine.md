@@ -35,7 +35,7 @@ Từ mọi trạng thái đang mở:
 
 | Khi nào | Đi đâu |
 |---|---|
-| Bé bấm Nghỉ, đóng tab, hoặc im lặng 3 lượt liền | `PAUSED`, quay lại trong 24 giờ là tiếp đúng chỗ. Nghỉ lúc Bơ đang nói sai thì Thẻ Sự Thật hiện trước |
+| Bé bấm Nghỉ, đóng tab, hoặc im lặng 3 lượt liền | `PAUSED`, quay lại trong 24 giờ là tiếp đúng chỗ. Nghỉ lúc Bơ đang nói sai (ở Bắt lỗi hoặc ở câu quiz) thì Thẻ Sự Thật hiện trước |
 | Tín hiệu an toàn mức L3 | `SAFETY_PAUSED`, kết thúc buổi, không tiếp tục được |
 | 30 lượt hoặc 12 phút | Pha kế tiếp, luôn qua Thẻ Sự Thật nếu Bơ còn câu sai chưa đính chính |
 | Chi phí sắp vượt 3.000đ | Giữ nguyên pha, chỉ còn câu soạn sẵn và kiểm toán bằng code |

@@ -43,20 +43,22 @@ class SeedError(SystemExit):
     pass
 
 
-async def seed(db: AsyncSession, bundle: Bundle, approver_id, *, draft: bool) -> str:
+async def seed(db: AsyncSession, bundle: Bundle, security: Security, login: str | None, *, draft: bool) -> str:
     t = bundle.topic
+    same_topic = (Topic.code == t.topic, Topic.grade == t.grade, Topic.textbook_series == t.textbook_series)
     digest = hashlib.sha256(bundle.model_dump_json().encode()).hexdigest()
     topic_id = content_id(bundle, "topic")
     existing = await db.get(Topic, topic_id)
     if existing:
         if existing.content_sha256 != digest:
             raise SeedError(f"Phiên bản {t.content_version} đã phát hành với nội dung khác. Hãy tăng content_version.")
-        return "đã có sẵn, không đổi"
-    await db.execute(
-        update(Topic)
-        .where(Topic.code == t.topic, Topic.grade == t.grade, Topic.textbook_series == t.textbook_series)
-        .values(is_active=False)
-    )
+        if existing.is_active:
+            return "đã có sẵn, không đổi"
+        await db.execute(update(Topic).where(*same_topic).values(is_active=False))
+        existing.is_active = True
+        return "đã có sẵn, bật lại"
+    approver_id = await approver(db, security, login, draft=draft)
+    await db.execute(update(Topic).where(*same_topic).values(is_active=False))
     db.add(
         Topic(
             id=topic_id,
@@ -155,11 +157,13 @@ async def main() -> int:
     draft = bundle.is_draft or not stock.teacher_approved
     if draft and not args.allow_draft:
         raise SeedError("Có nội dung giáo viên chưa duyệt (teacher_approved: false). Môi trường thử: thêm --allow-draft.")
+    settings = get_settings()
+    if draft and settings.app_env == "prod":
+        raise SeedError("APP_ENV=prod không nhận bản nháp: nạp vào thì bài đang chạy bị tắt và bé không còn bài nào.")
 
     engine = create_async_engine(os.environ["DATABASE_OWNER_URL"])
     async with AsyncSession(engine, expire_on_commit=False) as db, db.begin():
-        owner = await approver(db, Security(get_settings()), args.approver, draft=draft)
-        result = await seed(db, bundle, owner, draft=draft)
+        result = await seed(db, bundle, Security(settings), args.approver, draft=draft)
     await engine.dispose()
     print(f"{bundle.topic.topic} {bundle.topic.content_version}{' (bản nháp)' if draft else ''}: {result}")
     return 0

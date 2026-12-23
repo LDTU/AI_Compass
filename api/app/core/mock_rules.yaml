@@ -2,28 +2,28 @@
 # Không dùng để chấm trẻ thật: trẻ nói đúng bằng cách khác sẽ bị coi là "chưa rõ".
 "Phải chia thành các phần bằng nhau":
   correct: ["(phải|cần).*(bằng nhau|đều)", "chia đều", "(phần|miếng) bằng nhau"]
-  wrong: ["(không cần|không phải).*(bằng nhau|đều)", "to nhỏ (cũng được|khác nhau vẫn)"]
+  wrong: ['không (cần|phải) (chia |cắt )?(các )?(phần |miếng )?(bằng nhau|đều)', 'không (chia |cắt )?(đều|bằng nhau)( nhau)? (cũng|vẫn) (được|đúng)', 'hay không (đều|bằng nhau)', 'to.{0,8}nhỏ.{0,12}(cũng|vẫn) được']
 "Ý nghĩa của tử số và mẫu số":
   correct: ["mẫu số.*(tổng|tất cả|chia thành|chia ra|cả thảy)", "tử số.*(lấy|tô|ăn)", "số (ở )?dưới.*(tổng|tất cả|chia)"]
-  wrong: ["mẫu số là.*(lấy|tô|ăn)", "tử số là.*(tổng|tất cả|chia thành)"]
+  wrong: ['mẫu số là(?:(?!tử số).)*(lấy|tô|ăn)', 'tử số là(?:(?!mẫu số).)*(tổng|tất cả|chia thành)']
 "Đọc và viết phân số từ hình vẽ":
   correct: ["đếm.*(tất cả|hết).*(tô|lấy)"]
   wrong: ["đếm.*(chưa tô|phần trắng)"]
 "So sánh hai phân số cùng mẫu số":
   correct: ["(cùng|giống) mẫu.*tử.*(lớn|to|nhiều).*(lớn|to|nhiều)", "(cùng|giống) mẫu.*(so|nhìn|xem).*tử", "(cùng|giống) mẫu.*tử.*(bé|nhỏ).*(bé|nhỏ)"]
-  wrong: ["(cùng|giống) mẫu.*tử.*(bé|nhỏ) hơn.*lớn hơn", "(cùng|giống) mẫu.*tử.*lớn hơn.*(bé|nhỏ) hơn"]
+  wrong: ['(cùng|giống) mẫu.*tử(?:(?!tử).)*(bé|nhỏ) hơn(?:(?!tử).)*lớn hơn', '(cùng|giống) mẫu.*tử(?:(?!tử).)*lớn hơn(?:(?!tử).)*(bé|nhỏ) hơn']
 "So sánh hai phân số cùng tử số":
-  correct: ["(cùng|giống) tử.*mẫu.*(lớn|to).*(bé|nhỏ)", "mẫu.*(lớn|to) hơn thì (mỗi phần|phân số).*(bé|nhỏ) hơn", "chia (nhiều|càng nhiều).*(phần|miếng).*(bé|nhỏ)"]
-  wrong: ["(cùng|giống) tử.*mẫu.*lớn hơn.*lớn hơn$"]
+  correct: ["(cùng|giống) tử.*mẫu.*(lớn|to).*(bé|nhỏ)", '(cùng|giống) tử.*mẫu(?:(?!mẫu).)*(bé|nhỏ) hơn(?:(?!mẫu).)*(lớn|to) hơn', "mẫu.*(lớn|to) hơn thì (mỗi phần|phân số).*(bé|nhỏ) hơn", "chia (nhiều|càng nhiều).*(phần|miếng).*(bé|nhỏ)"]
+  wrong: ['(cùng|giống) tử.*mẫu(?:(?!mẫu|không|bé|nhỏ).)*(lớn|to) hơn(?:(?!mẫu|không|bé|nhỏ).)*(lớn|to) hơn\W*$']
 "Nêu được ví dụ so sánh đúng":
   correct: []
   wrong: []
 "Nhân cả tử số và mẫu số với cùng một số":
   correct: ["nhân cả (tử|hai)", "nhân.*tử.*(và|với).*mẫu.*(cùng|một số)"]
-  wrong: ["(chỉ|mỗi).*nhân.*(tử|mẫu)", "nhân (mỗi|chỉ) (tử|mẫu)"]
+  wrong: ['(?<!không được )(?<!không phải )chỉ (cần )?nhân.*(tử|mẫu)', '(?<!không được )(?<!không phải )nhân (mỗi|chỉ) (tử|mẫu)']
 "Chia cả tử số và mẫu số cho cùng một số":
   correct: ["chia cả (tử|hai)", "chia.*tử.*(và|với).*mẫu.*(cùng|một số)"]
-  wrong: ["(chỉ|mỗi).*chia.*(tử|mẫu)", "chia (mỗi|chỉ) (tử|mẫu)"]
+  wrong: ['(?<!không được )(?<!không phải )chỉ (cần )?chia.*(tử|mẫu)', '(?<!không được )(?<!không phải )chia (mỗi|chỉ) (tử|mẫu)']
 "Rút gọn được một phân số":
   correct: ["rút gọn.*chia"]
-  wrong: ["rút gọn.*trừ"]
+  wrong: ['rút gọn(?:(?!không).)*trừ', 'rút gọn.*(mỗi|chỉ).*(tử|mẫu)']

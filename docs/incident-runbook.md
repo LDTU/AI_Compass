@@ -33,3 +33,28 @@ Dùng khi nghi dữ liệu của trẻ hoặc gia đình bị lộ, mất, gửi
 
 ## Sau đó
 Viết biên bản không đổ lỗi: nguyên nhân, vì sao không phát hiện sớm hơn, thay đổi gì. Cập nhật [DPIA](./privacy-dpia.md) và thêm test chặn lỗi đó.
+
+## Sao lưu và khôi phục
+Sao lưu mỗi ngày, chạy ở thư mục gốc của dự án:
+
+```bash
+docker compose exec -T db pg_dump -U postgres -Fc hoctroai > hoctroai-$(date +%F).dump
+```
+
+Bản sao chứa lời thoại và liên hệ của gia đình: để ở nơi mã hóa, chỉ người vận hành đọc được, **xóa sau 7 ngày** để yêu cầu xóa dữ liệu của phụ huynh có hiệu lực cả với bản sao. File `.env` (có `ENC_KEY`) cất riêng, không để chung với bản sao; mất `ENC_KEY` thì tên thật và liên hệ không giải mã được nữa.
+
+Khôi phục (ghi đè dữ liệu đang có):
+
+```bash
+docker compose stop api
+```
+
+```bash
+docker compose exec -T db pg_restore -U postgres -d hoctroai --clean --if-exists < hoctroai-2027-01-15.dump
+```
+
+```bash
+docker compose start api
+```
+
+Khôi phục xong, chạy lại `process_deletions.py --apply`: bản sao có thể còn hồ sơ đã được xóa sau thời điểm sao lưu. Yêu cầu xóa gửi sau thời điểm đó cũng mất theo, phải tra trong email hoặc sổ theo dõi.

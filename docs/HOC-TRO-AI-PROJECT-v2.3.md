@@ -1158,8 +1158,8 @@ sequenceDiagram
 | S13 | `QUIZ_VERIFY` / `QUIZ_REPAIR` / `QUIZ_CARD` | Câu hiện tại đã khép (`resolved`), còn câu chưa làm | `QUIZ_VERIFY` của câu kế | — |
 | S14 | `QUIZ_*` | Hết câu | `SUMMARY` | Template tổng kết |
 | S15 | `SUMMARY` | Phát xong / `POST /end` | (đóng) | `ended_at`, `end_reason = 'completed'`, chạy Post-session Job |
-| S16 | Bất kỳ trạng thái mở | 3 lượt im lặng liên tiếp **hoặc** `POST /end` với `reason = user_exit` | `PAUSED` | Lưu `resume_state`, memory đã lưu từng lượt. Nếu đang ở `CHALLENGE_ACTIVE`, response kèm `truth_card` để bé không ra về với câu sai của Bơ |
-| S16b | Bất kỳ trạng thái mở | Client biến mất, không báo gì | Giữ nguyên 2 giờ, rồi `ABORTED` | Trong 2 giờ, mở lại bài là vào đúng chỗ cũ. Quá hạn: job quét đóng phiên, báo cáo `partial` |
+| S16 | Bất kỳ trạng thái mở | 3 lượt im lặng liên tiếp **hoặc** `POST /end` với `reason = user_exit` | `PAUSED` | Lưu `resume_state`, memory đã lưu từng lượt. Nếu Bơ còn câu sai chưa đính chính (đang ở `CHALLENGE_ACTIVE`, hoặc câu quiz Bơ làm sai mà thẻ chưa hiện) thì response kèm `truth_card` để bé không ra về với câu sai của Bơ. Câu quiz bé chưa chấm chỉ được đính chính khi client gửi `quiz_item_id` (bé đang nhìn câu đó); đóng trang nhầm rồi mở lại vẫn được tự chấm. Rời đi ở `SUMMARY` thì tính là `completed` |
+| S16b | Bất kỳ trạng thái mở | Client biến mất, không báo gì | Giữ nguyên 2 giờ, rồi `ABORTED` | Trong 2 giờ, mở lại bài là vào đúng chỗ cũ, quãng vắng mặt trên 2 phút không tính vào trần 12 phút. Quá hạn: job quét đóng phiên, báo cáo `partial` |
 | S17 | `PAUSED` | `POST /sessions` cùng concept trước `resume_expires_at` (kiểm tra trong cùng transaction không có phiên mở nào khác) | `resume_state` | Hiện lại câu Bơ nói gần nhất; dời `started_at` thêm đúng quãng nghỉ để trần 12 phút không tính lúc bé vắng mặt |
 | S18 | `PAUSED` | Quá 24h (`resume_expires_at`) | `ABORTED` | `end_reason = 'idle_timeout'`, báo cáo `partial` nếu đã có ≥ 1 lượt `TEACHING` |
 | S19 | Bất kỳ | `safety_level = L3` | `SAFETY_PAUSED` | Stock `SAFETY_DISTRESS_*` hoặc `SAFETY_ABUSE_*`, `end_reason = 'safety_pause'`, không cho resume. Ai được báo tin: §11.7.2 |
@@ -1376,7 +1376,9 @@ def parse_vn_int(tokens: list[str]) -> int | None:
     if len(tokens) >= 2 and tokens[0] in UNITS and tokens[1] == "mươi":
         tail = UNITS.get(tokens[2], None) if len(tokens) == 3 else 0
         return None if tail is None else UNITS[tokens[0]] * 10 + tail
-    if len(tokens) == 2 and tokens[0] in ("hai","ba","bốn","năm","sáu","bảy","bẩy","tám","chín") and tokens[1] in UNITS:
+    if tokens[-1] == "không":
+        return None                                          # "ba không lớn hơn…": phủ định, không phải số 0
+    if len(tokens) == 2 and tokens[0] in ("hai","ba","bốn","năm","sáu","bảy","bẩy","tám","chín") and tokens[1] in UNITS and tokens[1] != "một":
         return UNITS[tokens[0]] * 10 + UNITS[tokens[1]]      # dạng tắt: "hai mốt", "hai tư", "ba lăm"
     if len(tokens) == 1 and tokens[0] in UNITS:
         return UNITS[tokens[0]]
@@ -1479,6 +1481,9 @@ def verify(c: Claim) -> bool | str | None:
 | `"Bơ bảo 1/3 lớn hơn 1/2 là sai"` | bé **bác bỏ** (`stance = DENIED`) → bé đúng | Không được tính thành bé dạy sai |
 | `"1/3 không lớn hơn 1/2"` | bé bác bỏ → bé đúng | |
 | `"1/3 có lớn hơn 1/2 không?"` | câu hỏi → không phải khẳng định | Không cập nhật bộ nhớ |
+| `"một phần ba không lớn hơn một phần hai"` | `1/3`, `1/2`, bé bác bỏ → bé đúng | "không" đứng sau số là phủ định, không bao giờ là chữ số 0 của "ba không" |
+| `"1/4 + 1/4 = 2/4"`, `"một và một phần hai bằng ba phần hai"` | không có mệnh đề so sánh | Số hạng của phép tính và phần lẻ của hỗn số không phải vế so sánh |
+| `"1/3 bé hơn 1/2, Bơ sai rồi"` và `"1/3 lớn hơn 1/2, Bơ sai rồi"` | bé đúng ở cả hai câu | Câu hiểu được hai cách (khẳng định, hoặc nhắc lại để bác) thì chọn cách mà bé đúng |
 
 **Thái độ của câu nói (`Claim.stance`):** mỗi mệnh đề mang một trong năm thái độ: khẳng định, bác bỏ, trích lời Bơ, hỏi, giả định. Chỉ hai loại đầu được dùng làm bằng chứng. Thiếu bước này, pha Bắt lỗi AI sẽ phạt đúng em bé bắt lỗi giỏi nhất, vì em nhắc lại câu sai của Bơ để bác nó.
 
@@ -1567,7 +1572,7 @@ Với mọi loại KU: mệnh đề **sai** khớp detector → `taught_wrong(mc
 |---|---:|---|
 | `filler` (tiếng đệm phía client) | 8 | Mọi lượt có PTT |
 | `phase_teaching_intro`, `quiz_intro`, `hint_review` | 4 + 3 + 3 | Chuyển pha |
-| `ask_repeat`, `nudge`, `ask_widget_meaning` | 6 + 4 + 3 | `unclear`, im lặng, Widget chưa kèm lời |
+| `ask_repeat`, `ask_rephrase`, `nudge`, `ask_widget_meaning` | 6 + 3 + 4 + 3 | Nghe không rõ, nghe rõ mà chưa hiểu (kể cả khi gõ hay tô hình), im lặng, Widget chưa kèm lời |
 | `ask_example`, `ask_naive_generic`, `echo_check` | 6 + 6 + 4 | `TEACHING` |
 | `redirect`, `redirect_firm`, `refuse_help` | 6 + 3 + 4 | Ngoại lệ |
 | `safety_pii`, `safety_distress`, `safety_abuse` | 3 + 1 + 1 | An toàn (§11.7.2) |
@@ -1576,7 +1581,7 @@ Với mọi loại KU: mệnh đề **sai** khớp detector → `taught_wrong(mc
 | `quiz_react_*`, `quiz_teach_now`, `quiz_move_on`, `repair_*` | 10 + 2 + 3 + 4 | `QUIZ` |
 | `summary_frame`, `ai_lesson_1…3` | 3 + 2 × 3 | `SUMMARY` (chọn tất định theo khoảnh khắc trong phiên, §1.5.4) |
 | `notebook_forgot`, `pause_bye`, `error_sorry` | 2 + 2 + 2 | Sổ tay, tạm dừng, lỗi mạng |
-| **Tổng** | **123 câu** | 37 nhóm; câu mở bài, câu hỏi ngây ngô và Thẻ Sự Thật nằm trong nội dung từng khái niệm, dựng thêm 30 file |
+| **Tổng** | **126 câu** | 38 nhóm; câu mở bài, câu hỏi ngây ngô và Thẻ Sự Thật nằm trong nội dung từng khái niệm, dựng thêm 30 file |
 
 `content/audit.py` (luật S1–S6) kiểm số câu tối thiểu, câu không chứa biến, không đại từ đoán giới tính, không chứa mệnh đề toán.
 
@@ -2668,7 +2673,7 @@ GRANT INSERT, SELECT ON llm_usage TO app_runtime;
 | 403 | `FORBIDDEN_ROLE`, `NOT_GUARDIAN`, `NOT_CLASS_OWNER` | Sai quyền |
 | 403 | `CONSENT_REQUIRED` | Thiếu consent còn hiệu lực (`details.scope`) |
 | 404 | `NOT_FOUND` | |
-| 409 | `TURN_IN_PROGRESS`, `SESSION_ENDED`, `INVALID_PHASE`, `NOTEBOOK_LOCKED`, `ALREADY_VERIFIED`, `SESSION_OPEN_OTHER_CONCEPT`, `PAUSED_CONFLICT`, `LOGIN_ID_TAKEN` | Xung đột trạng thái |
+| 409 | `TURN_IN_PROGRESS`, `SESSION_ENDED`, `INVALID_PHASE`, `NOTEBOOK_LOCKED`, `ALREADY_VERIFIED`, `SESSION_OPEN_OTHER_CONCEPT`, `PAUSED_CONFLICT`, `LOGIN_ID_TAKEN`, `DELETION_PENDING` | Xung đột trạng thái |
 | 413 | `CLIP_TOO_LARGE` | Audio > 1MB hoặc > 15s |
 | 422 | `CLIP_TOO_SHORT` | Audio < 400ms |
 | 429 | `RATE_LIMITED` | |
@@ -2821,7 +2826,7 @@ Nếu caller là bé, mỗi concept có thêm `"practice_level": "chua_hoc|dang_
 ```json
 { "concept_code": "so-sanh-phan-so", "input_mode": "voice_ptt", "replace_paused": false, "demo": false }
 ```
-`replace_paused: true` đóng phiên tạm dừng của khái niệm khác thay vì trả `409 PAUSED_CONFLICT`. `demo: true` chỉ có tác dụng khi server bật `DEMO_MODE`. `class_invite_code` vẫn được nhận (tùy chọn) để gắn phiên với lớp.
+`replace_paused: true` đóng phiên còn mở hoặc tạm dừng của khái niệm khác thay vì trả `409`. Lỗi `409` kèm `details.truth_card` khi phiên cũ còn câu sai của Bơ chưa đính chính, để hộp thoại hiện thẻ trước khi bé bỏ phiên đó. `demo: true` chỉ có tác dụng khi server bật `DEMO_MODE`. `class_invite_code` vẫn được nhận (tùy chọn) để gắn phiên với lớp.
 
 Response dưới đây rút gọn; bản đủ còn có `phase_step`, `concept`, `bo_lines`, `truth_card`, `can_skip_reinforce`, `quiz`, `summary`, `is_demo` để màn học dựng lại đúng chỗ khi tải lại trang.
 
@@ -3978,7 +3983,7 @@ Trích nguyên văn phần Khái niệm 2 trong `content/toan4-phan-so/` (bản 
 ```yaml
 # Bản nháp do đội soạn. Giáo viên cố vấn CHƯA duyệt (teacher_approved: false), nên seed_content.py từ chối
 # nạp nếu không có --allow-draft. Sửa nội dung thì tăng content_version.
-content_version: "0.1.0"
+content_version: "0.2.0"
 textbook_series: ket-noi-tri-thuc
 subject: toan
 grade: 4
@@ -3992,7 +3997,7 @@ concepts:
     prerequisite: khai-niem-phan-so
     teacher_approved: false
     warmup:
-      prompt: "Có hai cái bánh bằng nhau. Một cái chia 3 phần, một cái chia 2 phần. Bơ nên chọn miếng của cái nào để được nhiều hơn?"
+      prompt: "Có hai cái bánh to bằng nhau. Một cái chia thành 3 phần bằng nhau, một cái chia thành 2 phần bằng nhau. Bơ lấy một miếng của cái nào thì được nhiều hơn?"
       widget: { parts: 3 }
     knowledge_units:
       - ku_id: ku_ss_cung_mau_quy_tac
