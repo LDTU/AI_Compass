@@ -105,7 +105,7 @@ jobs:
       - uses: astral-sh/setup-uv@v7
         with: { python-version: "3.12" }
       - run: uv sync --frozen
-      - run: uv run python -m evals.run --live
+      - run: uv run python -m evals.run --live --runs 3
         env: { ANTHROPIC_API_KEY: "${{ secrets.ANTHROPIC_API_KEY }}" }
       - uses: actions/upload-artifact@v5
         if: always()

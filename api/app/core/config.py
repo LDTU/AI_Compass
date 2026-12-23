@@ -24,7 +24,9 @@ class Settings(BaseSettings):
     cors_origins: str = ""  # các origin của PWA, cách nhau bởi dấu phẩy
     policy_version: str = "privacy-2027-01"
 
-    llm_provider: Literal["mock", "anthropic"] = "mock"
+    llm_provider: Literal["mock", "anthropic", "openai_compatible"] = "mock"
+    llm_base_url: str = ""  # chỉ cho openai_compatible, vd https://host/v1
+    llm_api_key: SecretStr | None = None  # chỉ cho openai_compatible; Claude dùng ANTHROPIC_API_KEY
     llm_analyzer_model: str = "claude-haiku-5-5"
     llm_speaker_model: str = "claude-haiku-5-5"
     llm_disable_thinking: bool = True  # chỉ model nhỏ chấp nhận; xem docs của nhà cung cấp khi đổi model

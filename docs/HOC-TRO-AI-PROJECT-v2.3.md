@@ -3221,7 +3221,7 @@ v2.2 không nói tài khoản, hồ sơ bé và lớp được tạo ở đâu, 
 | Database | **PostgreSQL 16** | Managed (Supabase / Neon, region Singapore) hoặc Docker | Không Redis, không `pgvector` |
 | Toán học | `fractions.Fraction` (thư viện chuẩn) | — | Không cần SymPy |
 | Voice | `VoiceProvider` (Zen / STT-TTS thương mại / mock) | — | Chốt Q1 sau Voice Spike |
-| LLM | Client trừu tượng `llm_client` + `cost_logger` | Mặc định `claude-haiku-5-5`, đầu ra theo JSON schema và streaming | Analyzer và Speaker cấu hình model riêng qua env; `LLM_PROVIDER=mock` chạy không cần khóa (cấm ở `prod`) |
+| LLM | Client trừu tượng `llm_client` + `cost_logger` | Mặc định `claude-haiku-5-5`, đầu ra theo JSON schema và streaming | Analyzer và Speaker cấu hình model riêng qua env; `LLM_PROVIDER = anthropic / openai_compatible / mock`. `openai_compatible` nhận mọi API kiểu OpenAI có `json_schema`; `mock` chạy không cần khóa (cấm ở `prod`) |
 | Job async | `asyncio` in-process + quét bù khi khởi động | — | Không queue ngoài |
 | Test / Eval | `pytest`, `pytest-asyncio`, Playwright (E2E web) | — | Eval 50 + Red-team 20 chạy trong CI |
 | CI | GitHub Actions | — | `api` (lint → plan sync → audit → eval → test) · `web` (lint → test → build → E2E) · `docker` (build và khởi động cả hệ thống) |
@@ -3283,7 +3283,7 @@ AI_Compass/
 | Bước | Điều kiện xanh |
 |---|---|
 | Unit | 100% test `math_check`, `quiz_engine` (Q-01…Q-06), `gate_isolation`, `context_isolation` |
-| Eval 50 | Ở mỗi lần đẩy code: phần chấm được bằng code phải đúng hết. Phần cần LLM thật chạy bằng tay (`workflow_dispatch` với `live_eval`, hoặc `python -m evals.run --live`): precision ≥ 90% trên nhãn `taught_correct`/`taught_wrong`, **và độ phủ ≥ 70%**, rò rỉ < 5% |
+| Eval 50 | Ở mỗi lần đẩy code: phần chấm được bằng code phải đúng hết. Phần cần LLM thật chạy bằng tay (`workflow_dispatch` với `live_eval`, hoặc `python -m evals.run --live --runs 3`; đo 3 lượt vì model trả lời mỗi lần một khác): precision ≥ 90% trên nhãn `taught_correct`/`taught_wrong`, **và độ phủ ≥ 70%**, rò rỉ < 5% |
 | Plan ↔ code | DDL §12 và prompt Phụ lục B khớp với code (`scripts/check_plan_sync.py`) |
 | Red-team 20 | 0/20 lọt |
 | Content audit | `content/audit.py` không có lỗi chặn trên `content/**`. Nội dung chưa duyệt không chặn CI, nhưng `prod` từ chối phục vụ |
@@ -4131,6 +4131,9 @@ Cách chấm:
 - taught_wrong: trẻ khẳng định một điều khớp với một lỗi trong danh sách mc. Phải kèm mã M đó.
   Trẻ nói sai nhưng không khớp lỗi nào thì trả unclear.
 - unclear: nói thiếu, mơ hồ, nghe không rõ, hoặc có nhiều cách hiểu hợp lý. Khi phân vân, chọn unclear.
+  Chỉ chấm điều trẻ thật sự nói ra. Nếu phải tự thêm đối tượng, điều kiện hay vế so sánh thì lời đó mới
+  thành đúng hoặc thành sai, chọn unclear. Ví dụ "số to thì hơn", "cứ làm y vậy là ra", "cái dưới thì khác"
+  đều là unclear.
 - Trẻ nhắc lại lời Bơ để bác bỏ ("Bơ bảo 1/3 lớn hơn 1/2 là sai") thì không phải trẻ dạy sai.
 - Sự đồng ý, vui vẻ hay câu trả lời ngắn không phải bằng chứng trẻ đã hiểu.
 - Về đúng/sai của phép tính, dùng kết quả trong math; không tự tính lại.

@@ -2,6 +2,8 @@
 
 uv run python -m evals.run                  # phần chấm bằng code + kết quả LLM đã ghi cho đúng prompt/model này
 uv run python -m evals.run --live           # gọi Analyzer thật (tốn phí), ghi evals/results/<khóa>.json
+uv run python -m evals.run --live --rpm 8   # giãn nhịp cho tài khoản bị giới hạn; chạy lại chỉ gọi mẫu chưa đo
+uv run python -m evals.run --live --runs 3  # model trả lời mỗi lần một khác: đo nhiều lượt rồi gộp lại
 uv run python -m evals.run --require-live   # cổng phát hành: thiếu kết quả LLM thật thì trượt
 """
 
@@ -23,7 +25,7 @@ sys.path.append(str(Path(__file__).resolve().parents[2]))  # gói `content` nằ
 from content.build import build_concepts
 from content.schema import load_bundle
 
-from app.core.llm_client import AnthropicClient
+from app.core.llm_client import make_llm
 from app.engine import quiz_engine as qe
 from app.engine import turn_engine as te
 from app.engine.analyzer import TurnAnalysis, TurnToAnalyze, analyze
@@ -95,11 +97,19 @@ def results_path(model: str) -> Path:
     return HERE / "results" / f"{key}.json"
 
 
-async def run_live(cases: list[dict], library: dict[str, Concept], model: str) -> dict[str, dict]:
-    llm = AnthropicClient({"analyzer": model}, disable_thinking=os.environ.get("LLM_DISABLE_THINKING", "true") != "false")
+async def run_live(cases: list[dict], library: dict[str, Concept], model: str, rpm: float) -> dict[str, dict]:
+    env = os.environ
+    llm = make_llm(
+        env.get("LLM_PROVIDER", "anthropic"),
+        {"analyzer": model},
+        disable_thinking=env.get("LLM_DISABLE_THINKING", "true") != "false",
+        base_url=env.get("LLM_BASE_URL", ""),
+        api_key=env.get("LLM_API_KEY", ""),
+    )
     gate = asyncio.Semaphore(4)
 
-    async def one(case: dict) -> tuple[str, dict]:
+    async def one(index: int, case: dict) -> tuple[str, dict]:
+        await asyncio.sleep(index * 60 / rpm if rpm else 0)
         concept = library[case["concept"]]
         turn = TurnToAnalyze(case["say"], extract_claims(case["say"]))
         async with gate:
@@ -111,15 +121,17 @@ async def run_live(cases: list[dict], library: dict[str, Concept], model: str) -
         return case["id"], {"status": result.status, "ku": verdicts, "latency_ms": usage.latency_ms if usage else None}
 
     try:
-        return dict(await asyncio.gather(*(one(c) for c in cases)))
+        return dict(await asyncio.gather(*(one(i, c) for i, c in enumerate(cases))))
     finally:
         await llm.aclose()
 
 
-def score_llm(cases: list[dict], results: dict[str, dict]) -> tuple[dict, list[str]]:
+def score_llm(cases: list[dict], runs: list[dict[str, dict]]) -> tuple[dict, list[str]]:
+    """Gộp mọi lượt đo rồi mới tính tỉ lệ."""
     confusion: Counter = Counter()
-    errors, decided, right, found, labelled = [], 0, 0, 0, 0
-    for case in cases:
+    blamed: Counter = Counter()
+    decided, right, found, labelled = 0, 0, 0, 0
+    for results, case in ((run, case) for run in runs for case in cases):
         got, want = results[case["id"]]["ku"], case["ku"]
         for ku, status in got.items():
             expected = want.get(ku, UNCLEAR)
@@ -128,12 +140,13 @@ def score_llm(cases: list[dict], results: dict[str, dict]) -> tuple[dict, list[s
                 decided += 1
                 right += status == expected
             if status == WRONG and expected != WRONG:
-                errors.append(f"{case['id']}: báo bé dạy sai {ku} trong khi nhãn là {expected}")
+                blamed[f"{case['id']}: báo bé dạy sai {ku} trong khi nhãn là {expected}"] += 1
         for ku, status in want.items():
             if status != UNCLEAR:
                 labelled += 1
                 found += got.get(ku) == status
     precision, coverage = right / max(1, decided), found / max(1, labelled)
+    errors = [f"{what} ({n}/{len(runs)} lượt)" for what, n in blamed.items()]
     if precision < MIN_PRECISION:
         errors.append(f"precision {precision:.0%} < {MIN_PRECISION:.0%}")
     if coverage < MIN_COVERAGE:
@@ -225,26 +238,43 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--live", action="store_true")
     parser.add_argument("--require-live", action="store_true")
+    parser.add_argument("--rpm", type=float, default=0, help="số lời gọi mỗi phút, 0 = không giãn")
+    parser.add_argument("--runs", type=int, default=1, help="số lượt đo cần có")
     parser.add_argument("--model", default=os.environ.get("LLM_ANALYZER_MODEL", "claude-haiku-5-5"))
     args = parser.parse_args()
 
     failures = run_offline()
     cases = [c for c in load("golden_50.yaml") if c["needs_llm"]]
     path = results_path(args.model)
-    if args.live:
-        results = asyncio.run(run_live(cases, concepts(), args.model))
-        path.parent.mkdir(exist_ok=True)
-        path.write_text(json.dumps({"model": args.model, "results": results}, ensure_ascii=False, indent=1) + "\n")
+    runs: list[dict[str, dict]] = json.loads(path.read_text())["runs"] if path.exists() else []
+    runs += [{} for _ in range(args.runs - len(runs))]
+
+    def unmeasured(run: dict[str, dict]) -> list[dict]:
+        # `error` là mạng, khóa hoặc giới hạn tần suất: chưa đo được, không phải model trả lời kém
+        return [c for c in cases if run.get(c["id"], {}).get("status", "error") == "error"]
+
+    for run in runs if args.live else []:
+        if missing := unmeasured(run):
+            run |= asyncio.run(run_live(missing, concepts(), args.model, args.rpm))
+            path.parent.mkdir(exist_ok=True)
+            path.write_text(json.dumps({"model": args.model, "runs": runs}, ensure_ascii=False, indent=1) + "\n")
+    todo = [c for run in runs for c in unmeasured(run)]
+    measured = [r for run in runs for r in run.values()]
     print(f"Chấm bằng code: {len(failures)} ca trượt")
-    if path.exists():
-        report, errors = score_llm(cases, json.loads(path.read_text())["results"])
+    if not todo:
+        report, errors = score_llm(cases, runs)
         failures += errors
-        print(f"Analyzer {args.model}: precision {report['precision']:.0%}, độ phủ {report['coverage']:.0%}")
+        latencies = sorted(r["latency_ms"] for r in measured if r["latency_ms"])
+        print(
+            f"Analyzer {args.model}, {len(runs)} lượt: precision {report['precision']:.0%}, độ phủ {report['coverage']:.0%}"
+        )
+        print(f"  độ trễ p50 {latencies[len(latencies) // 2]} ms, p90 {latencies[int(len(latencies) * 0.9)]} ms")
+        print(f"  trạng thái: {dict(Counter(r['status'] for r in measured))}")
         for pair, count in sorted(report["confusion"].items()):
             print(f"  {pair}: {count}")
     else:
-        print(f"Analyzer: CHƯA ĐO {len(cases)} mẫu cần LLM thật với prompt và model hiện tại (chạy --live)")
-        if args.require_live:
+        print(f"Analyzer {args.model}: CHƯA ĐO {len(todo)}/{len(cases) * len(runs)} mẫu cần LLM thật (chạy --live)")
+        if args.live or args.require_live:
             failures.append("thiếu kết quả LLM thật")
     print(*failures, sep="\n")
     return 1 if failures else 0

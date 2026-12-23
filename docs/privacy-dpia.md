@@ -28,7 +28,7 @@ Không thu ảnh, vị trí, danh bạ, định danh quảng cáo. Không có SD
 
 | Bên | Nhận gì | Cần xác nhận trước khi dùng |
 |---|---|---|
-| Nhà cung cấp LLM (cấu hình sẵn: Anthropic) | Biệt danh, lời bé đã che, tên bài | Điều khoản về **sản phẩm cho trẻ em**, thời gian lưu, có dùng để huấn luyện không, nơi xử lý. Đây là chuyển dữ liệu ra nước ngoài |
+| Nhà cung cấp LLM (cấu hình sẵn: Anthropic; đã thử bằng câu mẫu: Agnes AI) | Biệt danh, lời bé đã che, tên bài | Điều khoản về **sản phẩm cho trẻ em**, thời gian lưu, có dùng để huấn luyện không, nơi xử lý. Đây là chuyển dữ liệu ra nước ngoài |
 | Nhà cung cấp giọng nói (chưa chọn, Q1) | Đoạn ghi âm, lời Bơ | Như trên; thêm: có lưu giọng trẻ không |
 | Máy chủ/DB (chưa chọn) | Toàn bộ dữ liệu ở bảng trên | Nơi đặt, mã hóa đĩa, ai có quyền vào |
 | Giáo viên champion | CSV theo biệt danh, ZIP có mật khẩu | Cam kết không chuyển tiếp |

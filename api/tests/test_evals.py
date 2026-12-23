@@ -12,6 +12,14 @@ def test_offline_eval_and_redteam_pass():
 def test_scoring_punishes_silence_and_false_blame():
     cases = [{"id": "1", "ku": {"a": "taught_correct"}}, {"id": "2", "ku": {"a": "unclear"}}]
     silent = {"1": {"ku": {}}, "2": {"ku": {}}}
-    assert any("độ phủ" in e for e in score_llm(cases, silent)[1])
+    assert any("độ phủ" in e for e in score_llm(cases, [silent])[1])
     blame = {"1": {"ku": {"a": "taught_correct"}}, "2": {"ku": {"a": "taught_wrong"}}}
-    assert any("báo bé dạy sai" in e for e in score_llm(cases, blame)[1])
+    assert any("báo bé dạy sai" in e for e in score_llm(cases, [blame])[1])
+
+
+def test_scoring_pools_every_run():
+    cases = [{"id": "1", "ku": {"a": "unclear"}}]
+    good, bad = {"1": {"ku": {"a": "unclear"}}}, {"1": {"ku": {"a": "taught_wrong"}}}
+    report, errors = score_llm(cases, [good, good, bad])
+    assert report["confusion"] == {"unclear → unclear": 2, "unclear → taught_wrong": 1}
+    assert any("1/3 lượt" in e for e in errors)  # một lượt trong ba báo oan vẫn phải thấy

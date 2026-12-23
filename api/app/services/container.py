@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core import logging as log
 from app.core.config import REPO_ROOT, Settings
-from app.core.llm_client import AnthropicClient, LLMClient
+from app.core.llm_client import LLMClient, make_llm
 from app.core.mock_llm import MockLLMClient
 from app.core.ratelimit import RateLimiter
 from app.core.security import Security
@@ -62,11 +62,16 @@ class Container:
 
 def build_container(settings: Settings, sessionmaker: async_sessionmaker[AsyncSession]) -> Container:
     llm: LLMClient
-    if settings.llm_provider == "anthropic":
-        models = {"analyzer": settings.llm_analyzer_model, "bo_speaker": settings.llm_speaker_model}
-        llm = AnthropicClient(models, disable_thinking=settings.llm_disable_thinking)
-    else:
+    if settings.llm_provider == "mock":
         llm = MockLLMClient()
+    else:
+        llm = make_llm(
+            settings.llm_provider,
+            {"analyzer": settings.llm_analyzer_model, "bo_speaker": settings.llm_speaker_model},
+            disable_thinking=settings.llm_disable_thinking,
+            base_url=settings.llm_base_url,
+            api_key=settings.llm_api_key.get_secret_value() if settings.llm_api_key else "",
+        )
     return Container(
         settings=settings,
         sessionmaker=sessionmaker,
