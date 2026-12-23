@@ -146,9 +146,7 @@ def claim_kind(claim: Claim) -> str:
     return "equal" if _OPS.get(claim.op or "") == "=" else "compare_other"
 
 
-CLAIM_KINDS = frozenset(
-    {"compare_same_den", "compare_same_num", "compare_other", "equal", "reduce", "irreducible", "shade"}
-)
+CLAIM_KINDS = frozenset({"compare_same_den", "compare_same_num", "compare_other", "equal", "reduce", "irreducible", "shade"})
 
 
 def match_detector(claim: Claim, kind: str) -> bool:
@@ -231,12 +229,8 @@ class _Vocab:
         op = r"(lớn hơn|to hơn|nhiều hơn|bự hơn|bé hơn|nhỏ hơn|ít hơn|kém|hơn|bằng nhau|bằng|>|<|=)"
         self.pair = rx(rf"\s*(?:{fill}\s+)*({neg}\s+)?(?:{fill}\s+)*{op}\s*(?:so với|với|cả)?\s*(?:{fill}\s*)*")
         self.conj = rx(rf"\s*(?:và|với|,)\s*(?:{fill}\s*)*")
-        self.after_equal = rx(
-            rf"\s*(?:{fill}\s+)*({neg}\s+)?(?:{fill}\s+)*(?:bằng nhau|như nhau|giống nhau|ngang nhau)"
-        )
-        self.after_op = rx(
-            rf"\s*(?:{fill}\s+)*({neg}\s+)?(?:{fill}\s+)*(lớn hơn|to hơn|nhiều hơn|bé hơn|nhỏ hơn|ít hơn)"
-        )
+        self.after_equal = rx(rf"\s*(?:{fill}\s+)*({neg}\s+)?(?:{fill}\s+)*(?:bằng nhau|như nhau|giống nhau|ngang nhau)")
+        self.after_op = rx(rf"\s*(?:{fill}\s+)*({neg}\s+)?(?:{fill}\s+)*(lớn hơn|to hơn|nhiều hơn|bé hơn|nhỏ hơn|ít hơn)")
         gives = r"(?:được|thành|là|ra|còn|bằng|về|tới|đến|=|->|→)"
         self.reduce_mid = rx(
             rf"\s*(?:{fill}\s+)*(?:được\s+)?(?:rút gọn|thu gọn|giản ước)\s*(?:xong\s+|thì\s+|đi\s+)*(?:{gives}\s*)*(?:{fill}\s*)*"
@@ -250,7 +244,7 @@ class _Vocab:
         self.scale_mid = rx(rf"[^{_MARKS}]*?{gives}\s*(?:{fill}\s*)*")
         self.has_order = rx(r"lớn hơn|bé hơn|nhỏ hơn|to hơn|nhiều hơn|ít hơn|<|>")
         self.shade_target = rx(
-            r"\s*,?\s*(?:(?:thì|nên|mình|ta|viết|đọc|gọi|là|được|bằng|có|phân số|tức|nghĩa|chỉ|=)\s*)+"
+            r"\s*,?\s*(?:(?:thì|nên|mình|ta|bơ|em|con|viết|đọc|gọi|là|được|bằng|có|phân số|tức|nghĩa|chỉ|=)\s*)+"
         )
 
         self.clause = rx(r"[,;:]|\b(?:nhưng|mà|còn|vì|nên|tại|bởi|do)\b")

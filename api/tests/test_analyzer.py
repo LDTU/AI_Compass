@@ -1,0 +1,138 @@
+import asyncio
+import json
+from uuid import UUID
+
+import pytest
+
+from app.core.llm_client import LLMError, LLMResult, LLMUsage
+from app.core.mock_llm import MockLLMClient
+from app.engine.analyzer import TurnAnalysis, TurnToAnalyze, analyze
+from app.engine.evidence import analyzer_updates, apply_updates, math_updates
+from app.engine.math_check import extract_claims
+from app.engine.types import CORRECT, UNCLEAR, WRONG, MemoryUpdate
+from tests.helpers import SID, ku, mc, memory
+
+
+class Scripted(MockLLMClient):
+    """Trả đúng JSON được chỉ định (hoặc ném lỗi)."""
+
+    def __init__(self, reply):
+        super().__init__()
+        self.reply = reply
+
+    async def complete_json(self, **kw):
+        if isinstance(self.reply, Exception):
+            raise self.reply
+        text = self.reply if isinstance(self.reply, str) else json.dumps({"turns": self.reply})
+        return LLMResult(text, LLMUsage("x"))
+
+
+def out(t=1, ku_=(), intent="teach", caught="na"):
+    return {
+        "t": t,
+        "intent": intent,
+        "ku": [dict(zip(("k", "st", "mc"), k, strict=True)) for k in ku_],
+        "caught": caught,
+        "safety": False,
+    }
+
+
+async def run(ss, reply, *texts, phase="TEACHING", active=None):
+    turns = [TurnToAnalyze(t, extract_claims(t)) for t in texts]
+    results, _ = await analyze(Scripted(reply), system_prompt="", concept=ss, phase=phase, turns=turns, active=active)
+    return results
+
+
+@pytest.mark.parametrize(
+    ("reply", "status"),
+    [
+        ("không phải json", "parse_error"),
+        ([{"t": 1}], "parse_error"),
+        (TimeoutError(), "timeout"),
+        (LLMError("refused"), "refused"),
+    ],
+)
+async def test_failures_become_unclear(ss, reply, status):
+    (result,) = await run(ss, reply, "abc")
+    assert (result.status, result.verdicts) == (status, [])
+
+
+async def test_batch_keeps_order_and_missing_turn_fails_alone(ss):
+    a, b = await run(ss, [out(2, [("K1", CORRECT, None)])], "một", "hai")
+    assert (a.status, b.status) == ("parse_error", "ok")
+    assert b.verdicts[0].ku_id == ku(ss, "ku_ss_cung_mau_quy_tac").id
+
+
+async def test_unknown_or_mismatched_codes_are_dropped(ss):
+    (r,) = await run(ss, [out(1, [("K5", CORRECT, None), ("K1", WRONG, None)])], "abc")
+    assert [(v.status, v.misconception_id) for v in r.verdicts] == [(UNCLEAR, None)]
+
+
+async def test_code_beats_llm(ss):
+    ku2 = ku(ss, "ku_ss_cung_tu_quy_tac")
+    (r,) = await run(ss, [out(1, [("K2", CORRECT, None)])], "1/3 lớn hơn 1/2")
+    assert r.verdict_for(ku2.id) == WRONG
+    (r,) = await run(ss, [out(1, [("K2", WRONG, "M1")])], "1/3 bé hơn 1/2")
+    assert r.verdict_for(ku2.id) == UNCLEAR
+    # Lời trích để bác bỏ không phải bé dạy sai
+    (r,) = await run(ss, [out(1, [("K2", CORRECT, None)])], "Bơ bảo 1/3 lớn hơn 1/2 là sai")
+    assert r.verdict_for(ku2.id) == CORRECT
+
+
+async def test_caught_only_in_challenge(ss):
+    reply = [out(1, caught="caught_and_explained")]
+    assert (await run(ss, reply, "abc"))[0].caught == "na"
+    active = mc(ss, "misc_ss_mau_lon_hon_thi_lon_hon")
+    kw = {"phase": "CHALLENGE_ACTIVE", "active": active}
+    assert (await run(ss, reply, "chia nhiều phần thì nhỏ", **kw))[0].caught == "caught_and_explained"
+    assert (await run(ss, reply, "1/3 lớn hơn 1/2", **kw))[0].caught == "suspected_only"
+
+
+async def test_slow_llm_times_out(ss):
+    turns = [TurnToAnalyze("abc")]
+    llm = MockLLMClient(latency_s=1)
+    async with asyncio.timeout(0.5):
+        (r,), usage = await analyze(llm, system_prompt="", concept=ss, phase="TEACHING", turns=turns, timeout_s=0.02)
+    assert (r.status, usage.status) == ("timeout", "timeout")
+
+
+# ---------- Hợp nhất bộ nhớ ----------
+
+
+def test_wrong_claim_is_recorded_without_llm(ss):
+    (u,) = math_updates(ss, extract_claims("1/3 lớn hơn 1/2"), "…", 1)
+    assert (u.ku_id, u.status) == (ku(ss, "ku_ss_cung_tu_quy_tac").id, WRONG)
+    assert math_updates(ss, extract_claims("1/3 lớn hơn 1/2 đúng không?"), "…", 1) == []
+
+
+@pytest.mark.parametrize(
+    ("first", "second", "expected"),
+    [
+        ((CORRECT, 3), (UNCLEAR, 4), CORRECT),
+        ((WRONG, 3), (CORRECT, 4), CORRECT),
+        ((CORRECT, 4), (WRONG, 3), CORRECT),  # kết quả lượt cũ về muộn
+        ((WRONG, 4), (CORRECT, 4), WRONG),  # cùng lượt: code thắng Analyzer
+    ],
+)
+def test_merge_is_monotonic(ss, first, second, expected):
+    k = ku(ss, "ku_ss_cung_tu_quy_tac")
+    m = mc(ss, "misc_ss_cung_tu_mau_lon_thi_lon").id
+
+    def upd(s):
+        return MemoryUpdate(k.id, s[0], m if s[0] == WRONG else None, "q", "analyzer", s[1])
+
+    mem = apply_updates(apply_updates({}, [upd(first)], SID), [upd(second)], SID)
+    assert mem[k.id].status == expected
+    assert (mem[k.id].misconception_id is not None) == (expected == WRONG)
+
+
+def test_new_session_overrides_old_turn_numbers(ss):
+    old = memory(ss, ku_ss_cung_tu_quy_tac=CORRECT)
+    k = ku(ss, "ku_ss_cung_tu_quy_tac").id
+    old = apply_updates(old, [MemoryUpdate(k, CORRECT, None, "q", "analyzer", 20)], SID)
+    new = apply_updates(old, [MemoryUpdate(k, UNCLEAR, None, "q", "analyzer", 2)], UUID(int=2))
+    assert new[k].status == CORRECT
+
+
+def test_failed_analysis_changes_nothing():
+    assert analyzer_updates(TurnAnalysis(status="timeout"), "q", 1) == []

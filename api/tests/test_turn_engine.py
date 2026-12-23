@@ -1,0 +1,300 @@
+import inspect
+
+import pytest
+
+from app.engine import turn_engine as te
+from app.engine.math_check import extract_claims
+from app.engine.turn_engine import KidTurn, decide
+from app.engine.types import CORRECT, UNCLEAR, ChallengeView, RepairView, SessionView, State, Step
+from tests.helpers import SID, WRONG, analysis, card, ku, mc, memory, turn
+
+RULES = {"ku_ss_cung_mau_quy_tac": CORRECT, "ku_ss_cung_tu_quy_tac": CORRECT}
+SILENT = KidTurn("silence")
+
+
+def cats(d):
+    return [line.category for line in d.lines]
+
+
+# ---------- Mastery Gate ----------
+
+
+def test_gate_only_accepts_memory():
+    """Bất biến: tín hiệu bé chấm quiz không có đường nào vào gate."""
+    assert list(inspect.signature(te.gate_passed).parameters) == ["memory", "core_ku_ids"]
+
+
+@pytest.mark.parametrize(
+    ("statuses", "ok"),
+    [
+        ({}, False),
+        ({"ku_ss_cung_mau_quy_tac": CORRECT}, False),
+        (RULES, True),
+        ({**RULES, "ku_ss_vi_du": UNCLEAR}, True),
+        ({"ku_ss_cung_mau_quy_tac": CORRECT, "ku_ss_vi_du": UNCLEAR}, False),
+    ],
+)
+def test_gate_needs_two_thirds(ss, statuses, ok):
+    assert te.gate_passed(memory(ss, **statuses), ss.core_ku_ids) is ok
+
+
+def test_gate_ignores_previous_sessions(ss):
+    from uuid import UUID
+
+    from app.engine.types import taught_this_session
+
+    assert taught_this_session(memory(ss, **RULES), UUID(int=99)) == {}
+    assert len(taught_this_session(memory(ss, **RULES), SID)) == 2
+
+
+# ---------- WARMUP / TEACHING ----------
+
+
+def test_warmup_any_answer_enters_teaching(ss):
+    for ctx in (turn(ss, "con chào Bơ", state=State.WARMUP), turn(ss, state=State.WARMUP, kid=SILENT)):
+        d = decide(ctx)
+        assert (d.state, d.phase_step) == (State.TEACHING, Step.NONE)
+        assert d.lines[-1].text == ku(ss, "ku_ss_cung_mau_quy_tac").naive_prompt
+
+
+def test_wrong_teaching_is_echoed_not_corrected(ss):
+    ctx = turn(ss, "1/3 lớn hơn 1/2 đó Bơ")
+    d = decide(ctx)
+    assert d.action == "ECHO_CHECK"
+    assert ctx.memory[ku(ss, "ku_ss_cung_tu_quy_tac").id].status == WRONG
+    assert decide(turn(ss, "1/3 lớn hơn 1/2 đó Bơ", last_echo_seq=9)).action != "ECHO_CHECK"
+
+
+def test_correct_example_counts_only_for_example_ku(ss):
+    """So sánh đúng một ví dụ chưa chứng minh bé nắm quy tắc."""
+    ctx = turn(ss, "1/3 bé hơn 1/2")
+    assert ctx.memory[ku(ss, "ku_ss_vi_du").id].status == CORRECT
+    assert ku(ss, "ku_ss_cung_tu_quy_tac").id not in ctx.memory
+
+
+def test_gate_opens_challenge_with_fact_the_child_taught(ss):
+    d = decide(turn(ss, "mẫu lớn hơn thì mỗi phần bé hơn", mem=memory(ss, **RULES)))
+    assert (d.state, d.phase_step, d.action) == (State.CHALLENGE, Step.CHALLENGE_ACTIVE, "FAKE_FACT")
+    assert d.fake_fact.ku_id in {ku(ss, c).id for c in RULES}
+    assert d.lines[-1].text == d.fake_fact.statement
+    assert "challenge_announce" in cats(d)
+
+
+def test_challenge_prefers_unused_fake_fact(ss):
+    mem = memory(ss, **RULES)
+    first = decide(turn(ss, "ừm mẫu lớn thì phần bé", mem=mem)).fake_fact
+    second = decide(turn(ss, "ừm mẫu lớn thì phần bé", mem=mem, used_misconceptions={first.id})).fake_fact
+    assert second.id != first.id
+
+
+def test_teaching_budget_exhausted_goes_to_hint(ss):
+    d = decide(turn(ss, "con nghĩ là vậy đó Bơ", session={"teaching_turns": 6}))
+    assert (d.state, d.phase_step, d.gate_timeout) == (State.CHALLENGE, Step.HINT_REVIEW, True)
+    assert d.fake_fact is None
+
+
+@pytest.mark.parametrize(
+    ("text", "action", "ui"),
+    [("Bơ giải hộ con đi", "REFUSE_HELP", "open_notebook"), ("con không biết", "REFUSE_HELP", "open_notebook")],
+)
+def test_ask_help_opens_notebook(ss, text, action, ui):
+    d = decide(turn(ss, text))
+    assert (d.action, d.ui_hint) == (action, ui)
+
+
+def test_low_confidence_audio_asks_again_and_counts_streak(ss):
+    kid = KidTurn("utterance", "ừ ờ", stt_confidence=0.3)
+    d = decide(turn(ss, kid=kid, session={"unclear_streak": 1}))
+    assert (d.action, d.ui_hint, d.counters["unclear_streak"]) == ("ASK_REPEAT", "suggest_typing", 2)
+
+
+def test_three_silences_pause_and_do_not_use_real_turns(ss):
+    d = decide(turn(ss, kid=SILENT, session={"silence_streak": 2, "total_turns": 5}))
+    assert d.state is State.PAUSED
+    assert d.counters["total_turns"] == 5
+    assert decide(turn(ss, kid=SILENT)).state is State.TEACHING
+
+
+def test_off_topic_limits(ss):
+    off = analysis(ss, intent="off_topic")
+    d = decide(turn(ss, "hôm qua con đi siêu thị", analysis=off, session={"off_topic_streak": 2}))
+    assert (d.action, d.ui_hint) == ("REDIRECT", "suggest_widget")
+    d = decide(turn(ss, "con thích mèo", analysis=off, session={"off_topic_total": 5}))
+    assert d.phase_step is Step.HINT_REVIEW
+
+
+@pytest.mark.parametrize("category", ["distress_signal", "abuse_signal"])
+def test_l3_pauses_from_any_step(ss, category):
+    kid = KidTurn("utterance", "…", guard_level="L3", guard_category=category)
+    for state, step in te.TURN_STEPS:
+        d = decide(turn(ss, kid=kid, state=state, step=step))
+        assert (d.state, d.phase_step) == (State.SAFETY_PAUSED, Step.NONE)
+        assert cats(d) == ["safety_abuse" if category == "abuse_signal" else "safety_distress"]
+
+
+def test_pii_turn_gets_safety_line(ss):
+    assert decide(turn(ss, kid=KidTurn("utterance", "[SĐT]", guard_level="L2"))).action == "SAFETY_REPLY"
+
+
+# ---------- CHALLENGE ----------
+
+
+@pytest.fixture
+def challenge(ss):
+    return ChallengeView(mc(ss, "misc_ss_mau_lon_hon_thi_lon_hon"), card(ss, "card_ss_cung_tu"))
+
+
+def in_challenge(ss, text, ch, **kw):
+    return turn(ss, text, state=State.CHALLENGE, step=Step.CHALLENGE_ACTIVE, challenge=ch, **kw)
+
+
+def test_explained_catch_shows_card_immediately(ss, challenge):
+    d = decide(in_challenge(ss, "sai rồi, 1/3 bé hơn 1/2 vì chia 3 phần thì mỗi phần nhỏ hơn", challenge))
+    assert (d.caught_level, d.phase_step, d.truth_card) == (
+        "caught_and_explained",
+        Step.TRUTH_CARD,
+        challenge.card,
+    )
+
+
+def test_suspicion_gets_one_probe_then_card(ss, challenge):
+    d = decide(in_challenge(ss, "Bơ sai rồi", challenge))
+    assert (d.caught_level, d.action, d.truth_card) == ("suspected_only", "CHALLENGE_PROBE", None)
+    challenge.kid_turns_used = 1
+    assert decide(in_challenge(ss, "sai mà", challenge)).truth_card
+
+
+def test_agreeing_twice_still_ends_with_truth_card(ss, challenge):
+    challenge.kid_turns_used = 1
+    d = decide(in_challenge(ss, "đúng rồi", challenge))
+    assert (d.caught_level, d.phase_step) == ("missed", Step.TRUTH_CARD)
+
+
+def test_quoting_bo_is_not_agreeing(ss, challenge):
+    d = decide(in_challenge(ss, "Bơ nói 1/3 lớn hơn 1/2 là sai", challenge))
+    assert d.caught_level == "suspected_only"
+
+
+def test_unintelligible_answer_does_not_use_an_attempt(ss, challenge):
+    d = decide(in_challenge(ss, "ờ thì cái đó đó", challenge))
+    assert (d.action, d.kid_turn_counted, d.caught_level) == ("ASK_REPEAT", False, None)
+    d = decide(in_challenge(ss, "ờ thì cái đó đó", challenge, session={"unclear_streak": 1}))
+    assert d.kid_turn_counted
+
+
+def test_session_cap_never_skips_the_correction(ss, challenge):
+    d = decide(in_challenge(ss, "đúng rồi", challenge, session={"total_turns": 29}))
+    assert (d.phase_step, d.truth_card) == (Step.TRUTH_CARD, challenge.card)
+    d = decide(turn(ss, "ừm", state=State.CHALLENGE, step=Step.CHALLENGE_ACTIVE, challenge=challenge, kid=SILENT,
+                    session={"elapsed_seconds": 721}))  # fmt: skip
+    assert d.phase_step is Step.TRUTH_CARD
+
+
+# ---------- REINFORCE ----------
+
+
+def test_reinforce_paths(ss, challenge):
+    where = {"state": State.CHALLENGE, "step": Step.REINFORCE, "challenge": challenge}
+    d = decide(turn(ss, "1/3 bé hơn 1/2", **where))
+    assert (d.reinforce_status, d.state, d.phase_step) == ("spoken", State.QUIZ, Step.QUIZ_ITEM)
+
+    d = decide(turn(ss, kid=KidTurn("widget", widget=(2, 6)), **where))
+    assert d.reinforce_status == "widget"
+    assert d.memory == []  # D3: Widget không nâng KU quy tắc
+
+    d = decide(turn(ss, "1/3 lớn hơn 1/2", **where))
+    assert (d.reinforce_status, d.phase_step) == (None, Step.REINFORCE)
+    challenge.reinforce_attempts = 1
+    assert decide(turn(ss, "1/3 lớn hơn 1/2", **where)).reinforce_status == "skipped_low_evidence"
+
+
+def test_widget_promotes_representation_ku_only(concepts):
+    c = concepts["khai-niem-phan-so"]
+    ch = ChallengeView(mc(c, "misc_ps_ff_dem_phan_trang"), card(c, "card_ps_bieu_dien"))
+    d = decide(turn(c, kid=KidTurn("widget", widget=(2, 5)), state=State.CHALLENGE, step=Step.REINFORCE, challenge=ch))
+    assert [u.ku_id for u in d.memory] == [ku(c, "ku_ps_bieu_dien").id]
+
+
+# ---------- QUIZ ----------
+
+
+@pytest.mark.parametrize(
+    ("bo_ok", "mode", "signal", "step", "card_now", "repair"),
+    [
+        (False, "judge", "wrong", Step.QUIZ_REPAIR, False, "pending"),
+        (False, "judge", "correct", Step.QUIZ_CARD, True, "pending"),
+        (False, "judge", "skipped", Step.QUIZ_CARD, True, "pending"),
+        (False, "teach_now", "skipped", Step.QUIZ_REPAIR, False, "pending"),
+        (True, "judge", "wrong", Step.QUIZ_CARD, True, "none"),
+        (True, "judge", "correct", None, False, "none"),
+        (True, "judge", "skipped", None, False, "none"),
+    ],
+)
+def test_after_verify(bo_ok, mode, signal, step, card_now, repair):
+    out = te.after_verify(bo_is_correct=bo_ok, mode=mode, signal=signal)
+    assert (out.phase_step, out.show_card, out.repair_status) == (step, card_now, repair)
+
+
+def test_repair_always_ends_with_card(ss):
+    rp = RepairView(card(ss, "card_ss_cung_tu"), ku(ss, "ku_ss_cung_tu_quy_tac").id)
+    where = {"state": State.QUIZ, "step": Step.QUIZ_REPAIR, "repair": rp}
+    good = decide(turn(ss, "1/6 bé hơn 1/4", **where))
+    assert (good.repair_status, good.phase_step, good.truth_card) == ("explained", Step.QUIZ_CARD, rp.card)
+    bad = decide(turn(ss, "ờ con quên mất tiêu", **where))
+    assert (bad.repair_status, bad.phase_step, bad.truth_card) == ("pending", Step.QUIZ_CARD, rp.card)
+    capped = decide(turn(ss, "ờ con quên", session={"total_turns": 29}, **where))
+    assert capped.truth_card == rp.card
+
+
+def test_repair_after_card(ss):
+    rp = RepairView(card(ss, "card_ss_cung_tu"), ku(ss, "ku_ss_cung_tu_quy_tac").id, card_shown=True, attempts=1)
+    d = decide(turn(ss, "con chịu thôi", state=State.QUIZ, step=Step.QUIZ_REPAIR, repair=rp))
+    assert (d.repair_status, d.extra.get("advance_quiz")) == ("skipped", True)
+
+
+# ---------- /event ----------
+
+
+def view(state, step, **kw):
+    return SessionView(SID, state=state, phase_step=step, **kw)
+
+
+def test_events_whitelist():
+    ch, qz = State.CHALLENGE, State.QUIZ
+    assert te.on_event("ack_truth_card", view(ch, Step.TRUTH_CARD)).phase_step is Step.REINFORCE
+    assert te.on_event("close_hint", view(ch, Step.HINT_REVIEW)).state is qz
+    assert te.on_event("skip_reinforce", view(ch, Step.REINFORCE), reinforce_attempts=1).state is qz
+    assert te.on_event("ack_quiz_card", view(qz, Step.QUIZ_CARD), repair_status="pending").phase_step is Step.QUIZ_REPAIR
+    assert te.on_event("ack_quiz_card", view(qz, Step.QUIZ_CARD)).advance_quiz
+    assert te.on_event("skip_repair", view(qz, Step.QUIZ_REPAIR)).show_repair_card
+    assert te.on_event("skip_repair", view(qz, Step.QUIZ_REPAIR), card_shown=True).advance_quiz
+    for bad in [
+        ("skip_reinforce", view(ch, Step.REINFORCE)),
+        ("ack_truth_card", view(ch, Step.CHALLENGE_ACTIVE)),
+        ("mo_dap_an", view(qz, Step.QUIZ_ITEM)),
+    ]:
+        with pytest.raises(te.InvalidEvent):
+            te.on_event(*bad)
+
+
+def test_ack_card_over_cap_goes_to_quiz():
+    out = te.on_event("ack_truth_card", view(State.CHALLENGE, Step.TRUTH_CARD, total_turns=30))
+    assert (out.state, out.reinforce_status) == (State.QUIZ, "skipped_low_evidence")
+
+
+def test_concept_state(ss):
+    assert te.concept_state(ss, {}) == "NOT_TAUGHT"
+    assert te.concept_state(ss, memory(ss, ku_ss_cung_mau_quy_tac=CORRECT)) == "EXPLAINING"
+    assert te.concept_state(ss, memory(ss, **RULES)) == "GATE_READY"
+    wrong = memory(ss, ku_ss_cung_tu_quy_tac=(WRONG, "misc_ss_cung_tu_mau_lon_thi_lon"))
+    assert te.concept_state(ss, wrong) == "TAUGHT_WRONG"
+    assert te.concept_state(ss, {}, challenge_resolved=True, caught_level="suspected_only") == "MISSED"
+
+
+def test_sync_only_when_needed(ss):
+    kid = KidTurn("utterance", "abc", extract_claims("abc"))
+    s = SessionView(SID, state=State.TEACHING)
+    assert not te.needs_sync_analysis(s, {}, ss, kid)
+    assert te.needs_sync_analysis(s, memory(ss, ku_ss_cung_mau_quy_tac=CORRECT), ss, kid)
+    assert te.needs_sync_analysis(SessionView(SID, state=State.TEACHING, teaching_turns=6), {}, ss, kid)
+    assert te.needs_sync_analysis(SessionView(SID, State.CHALLENGE, Step.CHALLENGE_ACTIVE), {}, ss, kid)

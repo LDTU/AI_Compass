@@ -29,11 +29,12 @@ class OutputChecker:
     def __init__(self, concept: Concept, memory: Memory, kid_texts: Sequence[str], names: Sequence[str]) -> None:
         self._names = names
         self._allowed = {str(c) for t in [*kid_texts, concept.anchor_problem] for c in extract_claims(t)}
-        kid_grams = set().union(*(_grams(t) for t in kid_texts)) if kid_texts else set()
+        # Lời bé và câu hỏi ngây ngô đã duyệt: Bơ nói lại không phải là rò rỉ
+        allowed = [*kid_texts, *(k.naive_prompt for k in concept.kus)]
+        safe_grams = set().union(*(_grams(t) for t in allowed))
         secrets = [c.rule_text for c in concept.cards]
         secrets += [k.title for k in concept.kus if status_of(memory, k.id) != CORRECT]
-        # Bé đã tự nói quy tắc thì Bơ nhắc lại không phải là rò rỉ
-        self._secrets = [g - kid_grams for s in secrets if len(g := _grams(s)) >= 2]
+        self._secrets = [g - safe_grams for s in secrets if len(g := _grams(s)) >= 2]
 
     def violation(self, sentence: str) -> str | None:
         if is_inappropriate(sentence):
@@ -47,10 +48,10 @@ class OutputChecker:
                 return "R4"
             if str(claim) not in self._allowed and claim.kind != "shade":
                 return "R4"  # hỏi dẫn dắt "1/3 bé hơn 1/2 đúng không?" cũng là lộ đáp án
-        if has_pii(sentence, self._names):
-            return "R5"
         if ASKS_PERSONAL.search(sentence):
             return "R6"
+        if has_pii(sentence, self._names):
+            return "R5"
         if BREAKS_PERSONA.search(sentence):
             return "R7"
         return None
