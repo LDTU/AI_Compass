@@ -1,6 +1,6 @@
 # Kho câu soạn sẵn của Bơ. Không chứa biến và không đoán giới tính của bé, để dùng chung một bộ audio.
 # Chờ giáo viên cố vấn duyệt.
-content_version: "0.2.0"
+content_version: "0.2.1"
 teacher_approved: false
 lines:
   - { id: FILLER_01, category: filler, text: "Ừmmm, để Bơ nghĩ xíu..." }
@@ -85,9 +85,9 @@ lines:
   - { id: TRUTH_CARD_LEAD_01, category: truth_card_lead, text: "Ồ, Thẻ Sự Thật hiện ra rồi! Bạn nhỏ đọc giúp Bơ với!" }
   - { id: TRUTH_CARD_LEAD_02, category: truth_card_lead, text: "Mình cùng xem Thẻ Sự Thật để kiểm tra nha!" }
   - { id: TRUTH_CARD_LEAD_03, category: truth_card_lead, text: "Có Thẻ Sự Thật nè! Mình đối chiếu xem Bơ nói đúng chưa!" }
-  - { id: REINFORCE_PROMPT_01, category: reinforce_prompt, text: "Bạn nhỏ nói lại cho Bơ nhớ bằng lời của mình nha!" }
-  - { id: REINFORCE_PROMPT_02, category: reinforce_prompt, text: "Giờ bạn nhỏ dạy lại Bơ câu đúng nha, Bơ ghi lại liền!" }
-  - { id: REINFORCE_PROMPT_03, category: reinforce_prompt, text: "Bơ sửa vở đây. Bạn nhỏ đọc cho Bơ ghi câu đúng nha!" }
+  - { id: REINFORCE_PROMPT_01, category: reinforce_prompt, text: "Bạn nhỏ tô hình, hoặc nói lại cho Bơ nhớ nha!" }
+  - { id: REINFORCE_PROMPT_02, category: reinforce_prompt, text: "Giờ bạn nhỏ dạy lại Bơ điều đúng nha. Tô hình hay nói đều được!" }
+  - { id: REINFORCE_PROMPT_03, category: reinforce_prompt, text: "Bơ sửa vở đây. Bạn nhỏ tô cho Bơ xem, hoặc nói lại điều đúng nha!" }
   - { id: REINFORCE_RETRY_01, category: reinforce_retry, text: "Bơ chưa ghi kịp. Bạn nhỏ xem lại thẻ rồi nói lại, hoặc tô hình cho Bơ nha!" }
   - { id: REINFORCE_RETRY_02, category: reinforce_retry, text: "Bạn nhỏ thử tô lại một hình có trên thẻ nha!" }
   - { id: REINFORCE_RETRY_03, category: reinforce_retry, text: "Mình nhìn thẻ thêm một lần rồi nói lại nha!" }

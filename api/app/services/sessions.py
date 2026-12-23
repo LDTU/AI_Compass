@@ -602,9 +602,12 @@ def _item_code(snap: Snapshot, attempt: QuizAttempt) -> str:
 
 async def _summary(db: AsyncSession, app: Container, snap: Snapshot) -> dict[str, Any]:
     taught = [k for k in snap.concept.kus if k.id in snap.session_memory]
-    learned = [k.title.lower() for k in taught if snap.memory[k.id].status == CORRECT]
+    learned = sum(snap.memory[k.id].status == CORRECT for k in taught)
     fuzzy = [k.title.lower() for k in snap.concept.kus if (m := snap.memory.get(k.id)) is None or m.status != CORRECT]
-    parts = [f"Hôm nay Bơ học được: {'; '.join(learned)}." if learned else "Hôm nay Bơ được nghe bạn nhỏ kể nhiều điều hay."]
+    # Tên từng phần đã có trong Sổ tay ngay bên dưới, câu này chỉ đếm
+    parts = [
+        f"Hôm nay Bơ học được {learned} điều bạn nhỏ dạy!" if learned else "Hôm nay Bơ được nghe bạn nhỏ kể nhiều điều hay."
+    ]
     if fuzzy:
         parts.append(f"Lần sau bạn nhỏ dạy thêm cho Bơ phần: {fuzzy[0]} nha!")
     line = app.stock.pick("summary_frame", snap.session.total_turns)
