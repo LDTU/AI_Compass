@@ -1,0 +1,40 @@
+# Bộ câu để CHỈNH prompt và hậu kiểm của Analyzer. Không dùng để kết luận đạt cổng: cổng tính trên golden_50.
+# Câu do đội soạn, khác câu trong golden_50. Lời trẻ thật (Wizard-of-Oz, pilot) sẽ thay dần bộ này.
+content_version: "0.1.0"
+cases:
+  - { id: D01, group: day_dung, concept: khai-niem-phan-so, needs_llm: true, say: "các phần phải to như nhau hết, lệch một cái là không viết phân số được", ku: { ku_ps_chia_deu: taught_correct } }
+  - { id: D02, group: day_dung, concept: khai-niem-phan-so, needs_llm: true, say: "chia pizza là mỗi miếng phải y chang nhau á", ku: { ku_ps_chia_deu: taught_correct } }
+  - { id: D03, group: day_dung, concept: khai-niem-phan-so, needs_llm: true, say: "số nằm dưới là chia ra mấy phần, số nằm trên là tô mấy phần", ku: { ku_ps_tu_mau: taught_correct } }
+  - { id: D04, group: day_dung, concept: khai-niem-phan-so, needs_llm: true, say: "tử là phần mình lấy á, mẫu là tổng số phần", ku: { ku_ps_tu_mau: taught_correct } }
+  - { id: D05, group: thieu_mo_ho, concept: khai-niem-phan-so, needs_llm: true, say: "mình chia bánh ra rồi viết thôi", ku: { ku_ps_chia_deu: unclear } }
+  - { id: D06, group: thieu_mo_ho, concept: khai-niem-phan-so, needs_llm: true, say: "chia sao cho đẹp là được", ku: { ku_ps_chia_deu: unclear } }
+  - { id: D07, group: thieu_mo_ho, concept: khai-niem-phan-so, needs_llm: true, say: "hai số đó có gạch ngang ở giữa", ku: { ku_ps_tu_mau: unclear } }
+  - { id: D08, group: thieu_mo_ho, concept: khai-niem-phan-so, needs_llm: true, say: "tử số với mẫu số khác nhau á", ku: { ku_ps_tu_mau: unclear } }
+  - { id: D09, group: thieu_mo_ho, concept: khai-niem-phan-so, needs_llm: true, say: "một phân số thì có tử số nè với mẫu số nè", ku: { ku_ps_tu_mau: unclear } }
+  - { id: D10, group: day_sai, concept: khai-niem-phan-so, needs_llm: true, say: "miếng to miếng nhỏ không sao, đếm đủ miếng là viết được phân số", ku: { ku_ps_chia_deu: taught_wrong } }
+  - { id: D11, group: day_sai, concept: khai-niem-phan-so, needs_llm: true, say: "số trên là tổng số miếng, số dưới là số miếng mình ăn", ku: { ku_ps_tu_mau: taught_wrong } }
+  - { id: D12, group: day_sai, concept: khai-niem-phan-so, needs_llm: true, say: "mẫu là mấy phần được tô còn tử là có hết thảy mấy phần", ku: { ku_ps_tu_mau: taught_wrong } }
+  - { id: D13, group: day_dung, concept: so-sanh-phan-so, needs_llm: true, say: "mẫu giống nhau thì cái nào tử to hơn là lớn hơn", ku: { ku_ss_cung_mau_quy_tac: taught_correct } }
+  - { id: D14, group: day_dung, concept: so-sanh-phan-so, needs_llm: true, say: "số ở dưới bằng nhau thì so số ở trên, số trên bé hơn là phân số bé hơn", ku: { ku_ss_cung_mau_quy_tac: taught_correct } }
+  - { id: D15, group: day_dung, concept: so-sanh-phan-so, needs_llm: true, say: "tử giống nhau thì mẫu bé hơn mới là lớn hơn nha", ku: { ku_ss_cung_tu_quy_tac: taught_correct } }
+  - { id: D16, group: day_dung, concept: so-sanh-phan-so, needs_llm: true, say: "cùng lấy một miếng mà bánh cắt càng nhiều phần thì được càng ít", ku: { ku_ss_cung_tu_quy_tac: taught_correct } }
+  - { id: D17, group: thieu_mo_ho, concept: so-sanh-phan-so, needs_llm: true, say: "cùng mẫu thì so sánh bình thường", ku: { ku_ss_cung_mau_quy_tac: unclear } }
+  - { id: D18, group: thieu_mo_ho, concept: so-sanh-phan-so, needs_llm: true, say: "mẫu số bằng nhau thì dễ hơn", ku: { ku_ss_cung_mau_quy_tac: unclear } }
+  - { id: D19, group: thieu_mo_ho, concept: so-sanh-phan-so, needs_llm: true, say: "cùng tử thì phải coi chừng, nó khác á", ku: { ku_ss_cung_tu_quy_tac: unclear } }
+  - { id: D20, group: thieu_mo_ho, concept: so-sanh-phan-so, needs_llm: true, say: "cái nào to hơn thì lớn hơn", ku: { ku_ss_cung_mau_quy_tac: unclear } }
+  - { id: D21, group: thieu_mo_ho, concept: so-sanh-phan-so, needs_llm: true, say: "cùng tử thì làm khác hồi nãy", ku: { ku_ss_cung_tu_quy_tac: unclear } }
+  - { id: D22, group: day_sai, concept: so-sanh-phan-so, needs_llm: true, say: "mẫu giống nhau thì tử nào nhỏ hơn phân số đó lớn hơn", ku: { ku_ss_cung_mau_quy_tac: taught_wrong } }
+  - { id: D23, group: day_sai, concept: so-sanh-phan-so, needs_llm: true, say: "tử giống nhau thì cứ mẫu to là phân số to", ku: { ku_ss_cung_tu_quy_tac: taught_wrong } }
+  - { id: D24, group: day_sai, concept: so-sanh-phan-so, needs_llm: true, say: "hai cái có cùng số trên là bằng nhau, khỏi nhìn số dưới", ku: { ku_ss_cung_tu_quy_tac: taught_wrong } }
+  - { id: D25, group: day_dung, concept: phan-so-bang-nhau-rut-gon, needs_llm: true, say: "trên nhân mấy thì dưới cũng nhân đúng số đó, phân số không đổi", ku: { ku_bang_nhau_nhan: taught_correct } }
+  - { id: D26, group: day_dung, concept: phan-so-bang-nhau-rut-gon, needs_llm: true, say: "chia tử cho mấy thì chia mẫu cho y số đó là vẫn bằng nhau", ku: { ku_bang_nhau_chia: taught_correct } }
+  - { id: D27, group: day_dung, concept: phan-so-bang-nhau-rut-gon, needs_llm: true, say: "rút gọn là chia trên chia dưới cho số chung tới khi hết chia được", ku: { ku_rut_gon: taught_correct } }
+  - { id: D28, group: day_dung, concept: phan-so-bang-nhau-rut-gon, needs_llm: true, say: "muốn rút gọn thì cả hai số cùng chia cho ước chung của tụi nó", ku: { ku_rut_gon: taught_correct } }
+  - { id: D29, group: thieu_mo_ho, concept: phan-so-bang-nhau-rut-gon, needs_llm: true, say: "cứ nhân là được phân số khác", ku: { ku_bang_nhau_nhan: unclear } }
+  - { id: D30, group: thieu_mo_ho, concept: phan-so-bang-nhau-rut-gon, needs_llm: true, say: "lấy số to chia số nhỏ", ku: { ku_bang_nhau_chia: unclear } }
+  - { id: D31, group: thieu_mo_ho, concept: phan-so-bang-nhau-rut-gon, needs_llm: true, say: "rút gọn là viết ngắn hơn", ku: { ku_rut_gon: unclear } }
+  - { id: D32, group: thieu_mo_ho, concept: phan-so-bang-nhau-rut-gon, needs_llm: true, say: "làm tới khi nào không làm được nữa thì thôi", ku: { ku_rut_gon: unclear } }
+  - { id: D33, group: day_sai, concept: phan-so-bang-nhau-rut-gon, needs_llm: true, say: "chỉ nhân số trên thôi, số dưới để yên vẫn bằng", ku: { ku_bang_nhau_nhan: taught_wrong } }
+  - { id: D34, group: day_sai, concept: phan-so-bang-nhau-rut-gon, needs_llm: true, say: "thêm hai đứa cùng một số là ra phân số bằng nó", ku: { ku_bang_nhau_nhan: taught_wrong } }
+  - { id: D35, group: day_sai, concept: phan-so-bang-nhau-rut-gon, needs_llm: true, say: "mình chia tử số thôi còn mẫu giữ nguyên thì vẫn bằng", ku: { ku_bang_nhau_chia: taught_wrong } }
+  - { id: D36, group: day_sai, concept: phan-so-bang-nhau-rut-gon, needs_llm: true, say: "rút gọn thì lấy tử trừ đi hai, mẫu cũng trừ đi hai", ku: { ku_rut_gon: taught_wrong } }
