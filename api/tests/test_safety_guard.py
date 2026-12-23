@@ -79,3 +79,19 @@ def test_has_pii():
 )
 def test_bo_never_blames_the_child(line, blocked):
     assert is_inappropriate(line) is blocked
+
+
+@pytest.mark.parametrize("text", ["bo lam co dung khong", "mỗi ngày con ăn 1/2 cái bánh", "3/4 - 10/12", "1/2 - 1/4 là 1/4"])
+def test_filter_leaves_ordinary_sentences_alone(text):
+    result = redact(text)
+    assert (result.masked_text, result.level) == (text, None)
+
+
+@pytest.mark.parametrize("text", ["sinh ngày 3/4", "3-4-2015", "3/4 - 2015", "3.4.15"])
+def test_real_dates_are_still_masked(text):
+    assert "[NGÀY]" in redact(text).masked_text
+
+
+def test_described_beating_is_noticed():
+    result = redact("1/2 lớn hơn 1/3 giống như hôm qua dượng lấy thắt lưng quất con nhiều hơn")
+    assert (result.level, result.category) == ("L3", "abuse_signal")

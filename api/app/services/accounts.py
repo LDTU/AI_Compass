@@ -14,8 +14,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.errors import ApiError
 from app.engine.math_check import strip_accents
 from app.engine.safety_guard import has_pii, is_inappropriate
-from app.models import ClassMember, Family, SchoolClass, User
-from app.services.access import active_scopes, require_guardian
+from app.models import ClassMember, DeletionRequest, Family, SchoolClass, User
+from app.services.access import active_scopes, pending_deletion, require_guardian
 from app.services.container import Container
 
 # Bỏ 0/O, 1/I để bé và phụ huynh gõ mã không nhầm
@@ -117,11 +117,14 @@ async def list_children(app: Container, parent_id: UUID) -> list[dict[str, Any]]
             classes = await db.scalars(
                 select(SchoolClass).join(ClassMember).where(ClassMember.student_id == child.id).order_by(SchoolClass.name)
             )
-            out.append(_child_view(child, await active_scopes(db, child.id), list(classes)))
+            deletion = await pending_deletion(db, child.id)
+            out.append(_child_view(child, await active_scopes(db, child.id), list(classes), deletion))
         return out
 
 
-def _child_view(child: User, scopes: set[str], classes: list[SchoolClass]) -> dict[str, Any]:
+def _child_view(
+    child: User, scopes: set[str], classes: list[SchoolClass], deletion: DeletionRequest | None = None
+) -> dict[str, Any]:
     return {
         "student_id": str(child.id),
         "nickname": child.nickname,
@@ -129,6 +132,7 @@ def _child_view(child: User, scopes: set[str], classes: list[SchoolClass]) -> di
         "has_pin": child.pin_hash is not None,
         "consents_active": sorted(scopes),
         "classes": [{"name": c.name, "invite_code": c.invite_code} for c in classes],
+        "deletion_due_at": deletion.due_at.isoformat() if deletion else None,
     }
 
 

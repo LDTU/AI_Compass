@@ -6,12 +6,11 @@ from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ApiError
-from app.models import Consent, DeletionRequest
-from app.services.access import active_consents, require_guardian
+from app.models import Consent, DeletionRequest, User
+from app.services.access import active_consents, pending_deletion, require_guardian
 from app.services.accounts import find_class
 from app.services.container import Container
 from app.services.state import now
@@ -44,7 +43,10 @@ async def grant(
     if policy_version != app.settings.policy_version:
         raise ApiError("VALIDATION_ERROR", {"field": "policy_version", "current": app.settings.policy_version})
     async with app.sessionmaker.begin() as db:
-        child = await require_guardian(db, parent_id, student_id)
+        await require_guardian(db, parent_id, student_id)
+        child = await db.get_one(User, student_id, with_for_update=True)  # hai lần bấm cùng lúc: lần sau chờ lần trước
+        if pending := await pending_deletion(db, student_id):
+            raise ApiError("DELETION_PENDING", {"due_at": pending.due_at.isoformat()})
         # Tuổi suy từ năm sinh đã khai, không tin số tuổi client gửi lên. Lấy tuổi lớn nhất có thể trong năm,
         # để không bỏ sót việc hỏi ý kiến bé.
         age = min(15, max(5, now().year - (child.birth_year or now().year)))
@@ -106,11 +108,7 @@ async def revoke(
             revoked.append(row.scope)
         result: dict[str, Any] = {"revoked": sorted(set(revoked))}
         if request_deletion:
-            pending = await db.scalar(
-                select(DeletionRequest).where(
-                    DeletionRequest.student_id == student_id, DeletionRequest.status.in_(["pending", "in_progress"])
-                )
-            )
+            pending = await pending_deletion(db, student_id)
             if pending is None:
                 pending = DeletionRequest(student_id=student_id, requested_by=parent_id)
                 db.add(pending)
@@ -124,11 +122,7 @@ async def list_for(app: Container, parent_id: UUID, student_id: UUID) -> dict[st
     async with app.sessionmaker() as db:
         await require_guardian(db, parent_id, student_id)
         rows = await active_consents(db, student_id)
-        pending = await db.scalar(
-            select(DeletionRequest).where(
-                DeletionRequest.student_id == student_id, DeletionRequest.status.in_(["pending", "in_progress"])
-            )
-        )
+        pending = await pending_deletion(db, student_id)
         return {
             "policy_version": app.settings.policy_version,
             "consents": [consent_view(r) for r in rows],

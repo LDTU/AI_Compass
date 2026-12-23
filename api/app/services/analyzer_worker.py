@@ -10,16 +10,16 @@ import asyncio
 from collections.abc import Sequence
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from app.core.cost_logger import Budget, family_spent, llm_row
 from app.engine.analyzer import TurnAnalysis, TurnToAnalyze, analyze
 from app.engine.evidence import analyzer_updates, apply_updates, quote_of
 from app.engine.math_check import extract_claims
 from app.engine.types import Concept, State, Step
-from app.models import Family, LearningSession, SafetyEvent, Turn
+from app.models import Family, LearningSession, MemoryRow, SafetyEvent, Turn
 from app.services.container import Container
-from app.services.state import load_memory, load_snapshot, now, save_memory
+from app.services.state import add_bo_turn, load_memory, load_snapshot, now, save_memory
 
 BATCH = 2
 
@@ -42,20 +42,30 @@ async def record(db, app: Container, s: LearningSession, turns: Sequence[Turn], 
     memory = before
     for turn, result in zip(turns, results, strict=True):
         turn.eval_json = {**(turn.eval_json or {}), **result.to_json()}
+        if result.safety:
+            await _stop_for_safety(db, app, s, turn)
+            continue
         updates = analyzer_updates(result, quote_of(turn.masked_text), turn.seq)
         after = apply_updates(memory, updates, s.id)
         await save_memory(db, s.ai_student_id, memory, after, updates, turn.id)
         memory = after
-        if result.safety:
-            db.add(
-                SafetyEvent(
-                    session_id=s.id, turn_id=turn.id, stage="analyzer", level="L3", category="abuse_signal",
-                    matched_rule="ANALYZER_SAFETY", action_taken="routed_to_safeguarding",
-                )
-            )  # fmt: skip
-            if s.ended_at is None:
-                s.state, s.phase_step = State.SAFETY_PAUSED, Step.NONE
-                s.ended_at, s.end_reason = now(), "safety_pause"
+
+
+async def _stop_for_safety(db, app: Container, s: LearningSession, turn: Turn) -> None:
+    """Lời bé kể không được thành "bằng chứng" trong Sổ tay: báo cáo trích Sổ tay, mà người đọc báo cáo có thể
+    chính là người gây hại (§11.7.2)."""
+    await db.execute(update(MemoryRow).where(MemoryRow.source_turn_id == turn.id).values(evidence_quote=None))
+    db.add(
+        SafetyEvent(
+            session_id=s.id, turn_id=turn.id, stage="analyzer", level="L3", category="abuse_signal",
+            matched_rule="ANALYZER_SAFETY", action_taken="routed_to_safeguarding",
+        )
+    )  # fmt: skip
+    if s.ended_at is None:
+        s.state, s.phase_step = State.SAFETY_PAUSED, Step.NONE
+        s.ended_at, s.end_reason = now(), "safety_pause"
+        line = app.stock.pick("safety_abuse", turn.seq)
+        await add_bo_turn(db, s.id, State.TEACHING, "SAFETY_REPLY", line.text, stock_line_id=line.id)
 
 
 async def drain_session(app: Container, session_id: UUID, *, minimum: int = 1) -> None:
@@ -96,8 +106,8 @@ async def drain_session(app: Container, session_id: UUID, *, minimum: int = 1) -
                 await db.flush()
                 if s.state == State.TEACHING:
                     (await load_snapshot(db, app, s)).refresh_concept_state()
-                stopped = s.state == State.SAFETY_PAUSED
-            if stopped:
+                rebuild = s.ended_at is not None and any(r.safety for r in results)
+            if rebuild:
                 from app.jobs.post_session import create_report
 
                 app.spawn(create_report(app, session_id), "report")
@@ -105,11 +115,8 @@ async def drain_session(app: Container, session_id: UUID, *, minimum: int = 1) -
 
 async def flush(app: Container, session_id: UUID, timeout_s: float = 3.0) -> None:
     """Chờ chấm xong trước một quyết định lớn (mở quiz, tổng kết). Quá hạn thì đi tiếp với cái đang có."""
-    try:
-        async with asyncio.timeout(timeout_s):
-            await drain_session(app, session_id)
-    except TimeoutError:
-        return
+    # Không hủy lời gọi LLM đang dở: vẫn mất tiền mà lượt đó lại phải chấm lại
+    await asyncio.wait({app.spawn(drain_session(app, session_id), "analyzer")}, timeout=timeout_s)
 
 
 async def family_of(db, student_id: UUID) -> UUID | None:

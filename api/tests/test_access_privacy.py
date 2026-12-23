@@ -6,7 +6,11 @@ from uuid import uuid4
 
 import asyncpg
 import pytest
+from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
 
+from app.core.cost_logger import llm_row
+from app.core.llm_client import LLMUsage
 from tests.client import SS
 
 pytestmark = pytest.mark.db
@@ -197,3 +201,32 @@ async def test_unapproved_content_is_hidden_by_default(api):
 
     store = ContentStore(api.app.sessionmaker, allow_draft=False)
     assert await store.by_code(SS) is None
+
+
+async def test_double_tap_on_consent_is_harmless(api, database):
+    kid = await api.kid(scopes=())
+    await asyncio.gather(*(api.grant(kid.parent, kid.student_id, "app_use") for _ in range(3)))
+    count = "SELECT count(*) FROM consents WHERE student_id = $1::text::uuid AND revoked_at IS NULL"
+    assert (await rows(api, database, count, kid.student_id))[0][0] == 1
+
+
+async def test_child_waiting_for_deletion_cannot_be_enrolled_again(api):
+    kid = await api.kid()
+    revoke = {"action": "revoke", "student_id": kid.student_id, "scopes": ["app_use"], "revoked_by": "parent"}
+    await api.call("POST", "/consents", {**revoke, "request_deletion": True}, kid.parent, 201)
+    child = (await api.call("GET", "/students", None, kid.parent))["students"][0]
+    assert child["deletion_due_at"]
+    out = await api.grant(kid.parent, kid.student_id, "app_use", status=409)
+    assert out["error"]["code"] == "DELETION_PENDING"
+
+
+async def test_database_errors_do_not_print_values(api):
+    async with api.app.sessionmaker() as db:
+        with pytest.raises(DBAPIError) as failure:
+            await db.execute(text("SELECT CAST(:said AS integer)"), {"said": "lời của bé"})
+    assert "lời của bé" not in str(failure.value).split("[SQL")[-1]
+
+
+async def test_interrupted_llm_call_still_costs_money(api):
+    row = llm_row(api.app.settings, "bo_speaker", "sync", LLMUsage("some-model", status="timeout"))
+    assert row.cost_vnd > 0

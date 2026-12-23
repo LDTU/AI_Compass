@@ -10,7 +10,7 @@ import asyncio
 import base64
 import time
 from collections.abc import AsyncIterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import timedelta
 from typing import Any
 from uuid import UUID, uuid4
@@ -26,7 +26,7 @@ from app.engine.analyzer import TurnAnalysis, TurnToAnalyze, analyze
 from app.engine.bo_speaker import OutputChecker, speak
 from app.engine.contexts import SpeakerContext
 from app.engine.evidence import analyzer_updates, apply_updates, math_updates, quote_of
-from app.engine.math_check import Claim, RawFraction, extract_claims, normalize
+from app.engine.math_check import Claim, extract_claims, normalize, reading_of
 from app.engine.safety_guard import GuardResult, SessionSecrets, redact
 from app.engine.types import Decision, Line, RepairView, State, Step, taught_this_session
 from app.models import Challenge, Family, LearningSession, LlmUsage, SafetyEvent, Turn, User
@@ -40,6 +40,7 @@ from app.services.state import (
     add_bo_turn,
     advance_quiz,
     ensure_open,
+    load_memory,
     load_snapshot,
     next_seq,
     now,
@@ -150,6 +151,7 @@ class _Processor:
     usage: list[LlmUsage] = field(default_factory=list)
     safety: list[SafetyEvent] = field(default_factory=list)
     events: list[Event] = field(default_factory=list)
+    safety_noted: bool = False
     spoken: list[dict[str, Any]] = field(default_factory=list)  # câu Bơ đã phát, để ghi `turns`
 
     async def emit(self, name: str, data: dict[str, Any], *, keep: bool = True) -> None:
@@ -189,6 +191,8 @@ class _Processor:
         quote = quote_of(guard.masked_text)
         updates = [] if kid.blocked or not kid.heard else math_updates(snap.active_concept, claims, quote, seq)
         updates += analyzer_updates(analysis, quote, seq)
+        if analysis and analysis.safety:  # lời kể chuyện buồn không vào Sổ tay, vì báo cáo phụ huynh trích Sổ tay
+            updates, quote = [], None
         memory = apply_updates(snap.memory, updates, self.session_id)
         ctx = te.TurnContext(
             session=view(snap.session),
@@ -239,10 +243,8 @@ class _Processor:
     ) -> tuple[te.KidTurn, list[Claim]]:
         claims = extract_claims(raw) if raw else []
         if raw and last_widget and not claims:
-            # Bé vừa tô hình rồi đọc một phân số: đó là lời đọc cho hình vừa tô
-            named = normalize(raw)[1]
-            if len(named) == 1:
-                claims = [Claim("shade", RawFraction(*last_widget), target=named[0])]
+            reading = reading_of(last_widget, raw)
+            claims = [reading] if reading else []
         kid = te.KidTurn(
             kind=self.turn.kind,
             text=guard.masked_text,
@@ -273,6 +275,8 @@ class _Processor:
         async with lock:
             if s.state is State.TEACHING:
                 async with app.sessionmaker() as db:
+                    # Chờ khóa xong thì chấm nền vừa ghi thêm: đọc lại ký ức, đừng xét gate trên bản cũ
+                    snap.memory = await load_memory(db, snap.session.ai_student_id)
                     waiting = next(iter(reversed(await worker.pending_turns(db, self.session_id))), None)
             batch = [worker.to_analyze(waiting)] if waiting else []
             results, usage = await analyze(
@@ -291,7 +295,10 @@ class _Processor:
                     session = await db.get_one(LearningSession, self.session_id, with_for_update=True)
                     await worker.record(db, app, session, [await db.get_one(Turn, waiting.id)], results[:1])
                     await db.flush()
-                    snap.memory = (await load_snapshot(db, app, session)).memory
+                    snap.memory = await load_memory(db, session.ai_student_id)
+                if results[0].safety:  # lượt trước mới là lượt đáng lo; `record` đã ghi sự kiện cho lượt đó
+                    self.safety_noted = True
+                    return replace(results[-1], safety=True), "sync"
         return results[-1], "sync"
 
     # ---------- nói ----------
@@ -328,6 +335,7 @@ class _Processor:
                 naive_prompt=line.text,
             )
             usages: list[LLMUsage] = []
+            failed = False
             try:
                 async with asyncio.timeout(SPEAKER_TIMEOUT_S):
                     async for sentence in speak(
@@ -343,8 +351,11 @@ class _Processor:
                             self._add_safety("output", "L1", category, sentence.violation, "sentence_replaced")
                             break
                         await self._say(sentence.text, "llm", action=d.action)
-            except (TimeoutError, LLMError):
+            except (TimeoutError, LLMError) as exc:
+                failed = isinstance(exc, LLMError)
                 log.warning("speaker_fallback", session_id=self.session_id)
+            if not usages and not failed:  # ngắt giữa chừng: nhà cung cấp vẫn tính tiền nhưng không kịp báo số token
+                usages = [LLMUsage(self.app.llm.model_for("bo_speaker"), status="timeout")]
             for usage in usages:
                 self._add_usage(llm_row(self.app.settings, "bo_speaker", "sync", usage))
         if len(self.spoken) == count:  # LLM không nói được câu nào dùng được
@@ -426,6 +437,10 @@ class _Processor:
                     speaker="system", stock_line_id=d.truth_card.code, reply_to_turn_id=kid_turn.id,
                 )  # fmt: skip
             quiz_next = None if left else self._apply(db, snap, d)
+            if left and d.fake_fact and s.state == State.PAUSED and snap.challenge is None:
+                # Bé đóng trang đúng lúc Bơ nói câu sai: lần sau mở lại phải gặp Thẻ Sự Thật trước
+                self._add_challenge(db, snap, d)
+                s.resume_state, s.phase_step = State.CHALLENGE, Step.TRUTH_CARD
             s.last_turn_at, s.turn_lock_at = now(), None
             for row in self.usage:
                 row.session_id, row.turn_id, row.family_id = s.id, kid_turn.id, self.family_id
@@ -476,20 +491,7 @@ class _Processor:
             s.ended_at, s.end_reason = now(), "safety_pause"
 
         if snap.challenge is None and d.state is State.CHALLENGE:
-            fake = d.fake_fact
-            card = snap.concept.card_for_ku(fake.ku_id) if fake else None
-            snap.challenge = Challenge(
-                session_id=s.id,
-                mode="fake_fact" if fake else "hint_review",
-                misconception_id=fake.id if fake else None,
-                truth_card_id=card.id if card else None,
-                announced=d.announced,
-                kid_turns_used=0,
-                caught_level="na",
-                reinforce_status="pending",
-                reinforce_attempts=0,
-            )
-            db.add(snap.challenge)
+            self._add_challenge(db, snap, d)
         elif ch := snap.challenge:
             if d.caught_level:
                 ch.caught_level = max(ch.caught_level, d.caught_level, key=_CAUGHT_ORDER.index)
@@ -499,14 +501,30 @@ class _Processor:
                 ch.reinforce_status, ch.resolved_at = d.reinforce_status, now()
 
         attempt = snap.current_attempt
+        if attempt and d.truth_card and d.phase_step is Step.QUIZ_CARD:
+            attempt.card_shown_at = now()
         if attempt and (d.repair_attempted or d.repair_status):
             attempt.repair_attempts = min(2, attempt.repair_attempts + d.repair_attempted)
             attempt.repair_status = d.repair_status or attempt.repair_status
-            if d.truth_card:
-                attempt.card_shown_at = now()
             if d.extra.get("advance_quiz"):
                 return advance_quiz(snap)
         return None
+
+    def _add_challenge(self, db, snap: Snapshot, d: Decision) -> None:
+        fake = d.fake_fact
+        card = snap.concept.card_for_ku(fake.ku_id) if fake else None
+        snap.challenge = Challenge(
+            session_id=snap.session.id,
+            mode="fake_fact" if fake else "hint_review",
+            misconception_id=fake.id if fake else None,
+            truth_card_id=card.id if card else None,
+            announced=d.announced,
+            kid_turns_used=0,
+            caught_level="na",
+            reinforce_status="pending",
+            reinforce_attempts=0,
+        )
+        db.add(snap.challenge)
 
     def _after(self, done: dict[str, Any], mode: str) -> None:
         app = self.app
@@ -536,7 +554,7 @@ class _Processor:
             action = "masked_blocked_llm" if guard.level == "L2" else "stock_redirect"
             rule = guard.matched_rule or ",".join(guard.pii_hits) or "L1"
             self._add_safety("input", guard.level, guard.category or "pii", rule, action)
-        elif analysis and analysis.safety:
+        elif analysis and analysis.safety and not self.safety_noted:
             # LLM không phân biệt được chắc chắn bé bị hại bởi ai: đưa vào hàng đợi người đọc, không báo phụ huynh
             self._add_safety("analyzer", "L3", "abuse_signal", "ANALYZER_SAFETY", "routed_to_safeguarding")
         if d.extra.get("off_topic") and d.counters["off_topic_streak"] == 3:

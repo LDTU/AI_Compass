@@ -193,7 +193,7 @@ def decide(ctx: TurnContext) -> Decision:
     if kid.guard_level == "L3" or (ctx.analysis and ctx.analysis.safety):
         return _safety_pause(ctx)
     if kid.kind == "silence" and s.silence_streak + 1 >= MAX_SILENCE:
-        return _with_counters(ctx, _stay(ctx, "NUDGE", [_stock("pause_bye")], state=State.PAUSED))
+        return _with_counters(ctx, _silence_pause(ctx))
 
     if s.state is State.WARMUP:
         decision = _warmup(ctx)
@@ -231,6 +231,16 @@ def _safety_pause(ctx: TurnContext) -> Decision:
     d = _stay(ctx, "SAFETY_REPLY", [_stock(category)], state=State.SAFETY_PAUSED, ui="safety_pause")
     d.phase_step = Step.NONE
     return _with_counters(ctx, d)
+
+
+def _silence_pause(ctx: TurnContext) -> Decision:
+    """S16. Bé bỏ đi lúc Bơ còn nói sai: thẻ hiện ngay trên màn nghỉ, quay lại thì học tiếp từ thẻ."""
+    d = _stay(ctx, "NUDGE", [_stock("pause_bye")], state=State.PAUSED)
+    if ctx.session.phase_step is Step.CHALLENGE_ACTIVE and ctx.challenge and ctx.challenge.card:
+        d.phase_step, d.truth_card = Step.TRUTH_CARD, ctx.challenge.card
+    elif ctx.session.phase_step is Step.QUIZ_REPAIR and ctx.repair and ctx.repair.card and not ctx.repair.card_shown:
+        d.phase_step, d.truth_card = Step.QUIZ_CARD, ctx.repair.card
+    return d
 
 
 def _exception_reply(ctx: TurnContext) -> Decision:
@@ -275,11 +285,12 @@ def intent_of(ctx: TurnContext) -> str:
 def _teaching(ctx: TurnContext) -> Decision:
     s, kid = ctx.session, ctx.kid
     silent = kid.kind == "silence"
-    if not silent and gate_passed(ctx.session_memory, ctx.concept.core_ku_ids):
+    ready = gate_passed(ctx.session_memory, ctx.concept.core_ku_ids)
+    if ready and not silent and not kid.blocked:
         return _open_challenge(ctx)
 
     decision = _exception_reply(ctx) if silent or not kid.heard or kid.blocked else _teaching_reply(ctx)
-    if s.teaching_turns + 1 >= s.teaching_turn_budget:
+    if s.teaching_turns + 1 >= s.teaching_turn_budget and not ready:
         # S4: hết lượt mà chưa đạt gate. Không tung câu sai khi bé chưa đủ nền.
         keep = decision.lines if kid.blocked else []
         return Decision(
@@ -377,7 +388,7 @@ def _challenge(ctx: TurnContext) -> Decision:
     assert ch and ch.misconception
     level = judge_caught(ctx, ch.misconception)
     if level == "na" and ctx.session.unclear_streak == 0:
-        d = _stay(ctx, "ASK_REPEAT", [_stock("ask_repeat")])
+        d = _stay(ctx, "ASK_REPEAT", [_stock("ask_rephrase" if ctx.kid.heard else "ask_repeat")])
         d.extra["unclear"] = True
         return d
     if level == "caught_and_explained" or ch.kid_turns_used + 1 >= MAX_CHALLENGE_TURNS:
@@ -409,7 +420,7 @@ def _reinforce(ctx: TurnContext) -> Decision:
     ku = ctx.concept.ku(ch.card.ku_id) if ch.card.ku_id else None
     status, updates = None, []
     if ctx.kid.kind == "widget" and ctx.kid.widget:
-        if widget_matches(*ctx.kid.widget, ch.card.reinforce_widget):
+        if widget_matches(*ctx.kid.widget, ch.card):
             status = "widget"
             # D3: Widget chỉ nâng KU `representation`; KU quy tắc/so sánh phải nói hoặc gõ
             if ku and ku.evidence_type == "representation":
@@ -442,7 +453,7 @@ def _quiz_repair(ctx: TurnContext) -> Decision:
     assert rp
     ku = ctx.concept.ku(rp.ku_id) if rp.ku_id else None
     if ctx.kid.kind == "widget" and ctx.kid.widget:
-        good = widget_matches(*ctx.kid.widget, rp.card.reinforce_widget if rp.card else None)
+        good = widget_matches(*ctx.kid.widget, rp.card)
         teaches = good and ku is not None and ku.evidence_type == "representation"
     else:
         good = teaches = restated_well(ctx, ku)

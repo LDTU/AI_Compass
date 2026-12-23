@@ -6,7 +6,7 @@ import pytest
 
 from app.core.llm_client import LLMError, LLMResult, LLMUsage
 from app.core.mock_llm import MockLLMClient
-from app.engine.analyzer import TurnAnalysis, TurnToAnalyze, analyze
+from app.engine.analyzer import TurnAnalysis, TurnToAnalyze, analyze, general_form
 from app.engine.evidence import analyzer_updates, apply_updates, math_updates
 from app.engine.math_check import extract_claims
 from app.engine.types import CORRECT, UNCLEAR, WRONG, MemoryUpdate
@@ -136,3 +136,12 @@ def test_new_session_overrides_old_turn_numbers(ss):
 
 def test_failed_analysis_changes_nothing():
     assert analyzer_updates(TurnAnalysis(status="timeout"), "q", 1) == []
+
+
+def test_wrong_teaching_is_stored_as_an_error_the_quiz_can_show(concepts):
+    """LLM có thể chọn câu cố ý sai của Bơ (`fake_fact`). Quiz không có phương án nào gắn với nó."""
+    for concept in concepts.values():
+        shown = {o.maps_to_misconception_id for q in concept.quiz_items for o in q.options}
+        for m in concept.misconceptions:
+            assert str(general_form(concept, m).id) in shown, m.code
+            assert general_form(concept, m).ku_id == m.ku_id

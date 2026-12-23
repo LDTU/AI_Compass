@@ -26,6 +26,7 @@ MESSAGES = {
     "NOTEBOOK_LOCKED": (409, "Bơ đang làm bài nên chưa sửa Sổ tay được."),
     "ALREADY_VERIFIED": (409, "Câu này đã chấm rồi."),
     "SESSION_OPEN_OTHER_CONCEPT": (409, "Đang có một buổi học khác chưa xong."),
+    "DELETION_PENDING": (409, "Dữ liệu của bé đang chờ xóa theo yêu cầu của phụ huynh."),
     "PAUSED_CONFLICT": (409, "Đang có một buổi học tạm dừng."),
     "CLIP_TOO_LARGE": (413, "Đoạn ghi âm quá dài."),
     "CLIP_TOO_SHORT": (422, "Đoạn ghi âm quá ngắn."),

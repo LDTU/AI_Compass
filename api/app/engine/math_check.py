@@ -204,6 +204,7 @@ class _Vocab:
         f = strip_accents if fold else (lambda s: s)
         self.units = {f(k): v for k, v in UNITS.items()}
         self.tens = {f(w) for w in _TENS}
+        self.khong, self.mot_word = f("không"), f("một")
         self.muoi, self.muoi_flat, self.tram = f("mười"), f("mươi"), f("trăm")
         self.number_words = set(self.units) | {self.muoi, self.muoi_flat, self.tram}
         self.over = {f("phần"), f("trên"), "/"}
@@ -248,20 +249,40 @@ class _Vocab:
         )
 
         self.clause = rx(r"[,;:]|\b(?:nhưng|mà|còn|vì|nên|tại|bởi|do)\b")
+        not_so = r"không phải(?=\s*(?:đâu|bơ|vậy|thế|mà|nha|vì|$|[.,;!?…]))"  # "không phải lớn hơn" là nói tiếp
         self.deny_after = rx(
-            r"\s*,?\s*(?:là|thì|nghe|bị)?\s*(?:sai|không đúng|không phải|chưa đúng|nhầm|đâu phải|không được)"
+            rf"\s*(?:(?:hả|hở|à|ư)\s*,?)?\s*(?:là|thì|nghe|bị)?\s*(?:(?:là\s+)?bơ\s+(?:nói\s+|bị\s+)?)?"
+            rf"(?:sai|không đúng|{not_so}|chưa đúng|nhầm|đâu phải|không được)"
         )
+        # "1/3 bé hơn 1/2, sai rồi Bơ": bé nói điều đúng rồi chê Bơ, hay nhắc câu sai của Bơ để bác? Cả hai đều có
+        self.reject_after_pause = rx(rf"\s*,\s*(?:bơ\s+(?:nói\s+|bị\s+)?)?(?:sai|không đúng|{not_so}|chưa đúng|nhầm)")
         self.affirm_after = rx(r"\s*,?\s*(?:là|thì|mới)?\s*(?:đúng|chính xác|chuẩn)(?!\s*(?:không|chưa|hả|à|hông))")
-        self.deny_before = rx(r"(?:không phải|đâu phải|làm gì có|không có chuyện|sai khi nói)\s*(?:là|cứ)?\s*$")
-        self.quote_before = rx(r"\bbơ\b[^.?!]*?\b(?:nói|bảo|nghĩ|cho|tưởng|thấy|chọn|nhớ)\b(?!.*\bsai\b)")
+        self.deny_before = rx(
+            r"(?:không phải|đâu phải|làm gì có|không có chuyện|sai khi nói|ai (?:bảo|nói)|(?:không|đâu có) (?:nghĩ|tin))"
+            r"\s*(?:là|cứ|rằng)?\s*$"
+        )
+        self.quote_before = rx(r"\bbơ\b[^.?!]*?\b(?:nói|bảo|nghĩ|cho|tưởng|thấy|chọn)\b(?!.*\bsai\b)")
         self.question_before = rx(r"\b(?:tại sao|vì sao|sao|có phải)\b")
-        self.question_after = rx(r"\b(?:hả|hở|à|không|chưa|chứ|nhỉ|hông|phải không|đúng không)\s*$")
+        self.question_after = rx(
+            r"\b(?:hả|hở|à|không|chưa|nhỉ|hông|phải không|đúng không)(?:\s+(?:bơ|ơi|ạ|nhỉ|ta|vậy|thế|hả))*\s*$"
+        )
         self.hypothetical = rx(r"\b(?:nếu|giả sử|lỡ như)\b[^,]*$")
+        # "nếu cùng tử số thì 1/2 lớn hơn 1/3": bé đang dạy quy tắc, vế sau "thì" là khẳng định
+        self.rule_then = rx(r"\b(?:cùng|giống|bằng nhau)\b[^,]*\bthì\b[^,]*$")
+
+        # Phân số là một số hạng của phép tính, hoặc phần lẻ của hỗn số: "1/4 + 1/4 = 2/4" không so sánh 1/4 với 2/4
+        plus = r"(?:[+\-−×x*]|cộng(?:\s+với)?|trừ(?:\s+đi)?|nhân(?:\s+với)?|lần)"
+        whole = rf"(?:\d{{1,3}}|(?!{f('không')}\b)(?:{word}))"
+        self.operand_before = rx(
+            rf"(?:(?<!\w){whole}\s*{plus}|(?<!\w){whole}(?:\s+và)?|[{_MARKS}]\s*(?:{plus}|:|chia(?:\s+cho)?|của))\s*$"
+        )
+        self.operand_after = rx(rf"\s*(?:{plus}|:|chia(?:\s+cho)?)\s*[{_MARKS}]")
+        self.names_a_side = rx(r"\b(?:tử|mẫu|cả|mỗi|chỉ)\b")
 
 
 _VOCABS = {False: _Vocab(fold=False), True: _Vocab(fold=True)}
 _TOKEN = re.compile(r"\d+|[^\W\d_]+|[^\w\s]", re.UNICODE)
-_FULL_DATE = re.compile(r"(?<!\d)\d{1,2}\s*[/\-]\s*\d{1,2}\s*[/\-]\s*\d{2,4}(?!\d)")
+_FULL_DATE = re.compile(r"(?<!\d)\d{1,2}\s*([/\-])\s*\d{1,2}\s*(?:\1\s*\d{2,4}|[/\-]\s*\d{4})(?!\d)")
 
 
 def parse_vn_int(tokens: list[str], vocab: _Vocab | None = None) -> int | None:
@@ -276,8 +297,8 @@ def parse_vn_int(tokens: list[str], vocab: _Vocab | None = None) -> int | None:
         if tokens[0] == v.tram:
             return 100
         return v.units.get(tokens[0])
-    if any(t.isdigit() for t in tokens):
-        return None
+    if any(t.isdigit() for t in tokens) or tokens[-1] == v.khong:
+        return None  # "ba không lớn hơn…": "không" là phủ định, không phải số 0
     if tokens[-1] == v.tram:
         return 100 if len(tokens) == 2 and v.units.get(tokens[0]) == 1 else None
     if tokens[0] == v.muoi and tokens[0] != v.muoi_flat:
@@ -288,7 +309,8 @@ def parse_vn_int(tokens: list[str], vocab: _Vocab | None = None) -> int | None:
         if len(tokens) == 2:
             return v.units[tokens[0]] * 10
         return v.units[tokens[0]] * 10 + v.units[tokens[2]] if tokens[2] in v.units else None
-    if len(tokens) == 2 and tokens[0] in v.tens and tokens[1] in v.units:  # dạng tắt: "hai tư"
+    # Dạng tắt: "hai tư", "hai mốt". Không ai nói "hai một" cho 21
+    if len(tokens) == 2 and tokens[0] in v.tens and tokens[1] in v.units and tokens[1] != v.mot_word:
         return v.units[tokens[0]] * 10 + v.units[tokens[1]]
     return None
 
@@ -397,8 +419,8 @@ def _read_number(
             if first < lo:
                 continue
         chunk = tokens[first : last + 1]
-        if not all(ok(t) for t in chunk):
-            continue
+        if not all(ok(t) for t in chunk) or (forward and size == 1 and chunk[0].text == vocab.khong):
+            continue  # "4 phần không đều" không phải 4/0
         if size == 1 and chunk[0].text.isdigit() and int(chunk[0].text) <= 999:
             return int(chunk[0].text), first if not forward else last
         value = parse_vn_int([t.text for t in chunk], vocab)
@@ -443,7 +465,11 @@ def _sentence_claims(sentence: str, parsed: _Parsed) -> list[Claim]:
     full = v.full.search(sentence) is not None
 
     def add(claim: Claim, start: int, end: int, negated: bool = False) -> None:
+        if claim.kind == "compare" and (v.operand_before.search(sentence[:start]) or v.operand_after.match(sentence, end)):
+            return
         stance = _stance(sentence, start, end, v)
+        if stance is None:  # hai cách hiểu: chọn cách mà bé đúng
+            stance, negated = (Stance.DENIED if verify(claim) is False else Stance.ASSERTED), False
         if negated and stance in (Stance.ASSERTED, Stance.DENIED):
             stance = Stance.DENIED if stance is Stance.ASSERTED else Stance.ASSERTED
         out.append(replace(claim, stance=stance))
@@ -462,7 +488,10 @@ def _sentence_claims(sentence: str, parsed: _Parsed) -> list[Claim]:
         elif v.conj.fullmatch(between) and (m := v.after_equal.match(after)):
             add(Claim("compare", fr[a], "=", fr[b]), pos_a, end + m.end(), bool(m.group(1)))
         elif v.scale.search(sentence[:pos_b]) and not v.has_order.search(between) and v.scale_mid.fullmatch(between):
-            add(Claim("compare", fr[a], "=", fr[b]), pos_a, end)
+            claim = Claim("compare", fr[a], "=", fr[b])
+            # "1/4 nhân 2 bằng 2/4" là phép tính đúng, không phải "chỉ nhân tử số"
+            if verify(claim) is True or v.names_a_side.search(sentence[:pos_b]):
+                add(claim, pos_a, end)
 
     # "giữa 1/3 và 1/2 thì 1/2 lớn hơn": vế phải được hiểu ngầm
     values = {(fr[i].num, fr[i].den) for _, i in marks}
@@ -485,10 +514,13 @@ def _sentence_claims(sentence: str, parsed: _Parsed) -> list[Claim]:
     return out
 
 
-def _stance(sentence: str, start: int, end: int, v: _Vocab) -> Stance:
+def _stance(sentence: str, start: int, end: int, v: _Vocab) -> Stance | None:
+    """None: câu hiểu được cả hai cách (khẳng định, hoặc nhắc lại để bác)."""
     before, after = sentence[:start], sentence[end:]
     cuts = [m.end() for m in v.clause.finditer(before)]
     near = before[cuts[-1] :] if cuts else before
+    if v.reject_after_pause.match(after):
+        return None
     if v.deny_after.match(after):
         return Stance.DENIED
     if v.affirm_after.match(after):
@@ -500,11 +532,24 @@ def _stance(sentence: str, start: int, end: int, v: _Vocab) -> Stance:
         return Stance.QUESTION
     if v.question_after.search(tail) and not v.clause.search(tail):
         return Stance.QUESTION
-    if v.hypothetical.search(near):
+    if v.hypothetical.search(near) and not v.rule_then.search(near):
         return Stance.HYPOTHETICAL
     if v.quote_before.search(near):
         return Stance.QUOTED
     return Stance.ASSERTED
+
+
+def reading_of(shape: tuple[int, int], text: str) -> Claim | None:
+    """Bé vừa tô `shape` = (số phần tô, tổng số phần) rồi nói đúng một phân số: đó là lời đọc cho hình.
+    Câu hỏi hay câu phủ định ("không phải 4/3 đâu") thì không phải lời đọc."""
+    parsed = _parse(text)
+    if len(parsed.fractions) != 1:
+        return None
+    sentence = next(m.group() for m in _SENTENCE.finditer(parsed.marked) if _MARK in m.group())
+    at = sentence.index(_MARK)
+    if _stance(sentence, at, at + 1, parsed.vocab) is not Stance.ASSERTED:
+        return None
+    return Claim("shade", RawFraction(*shape), target=parsed.fractions[0])
 
 
 def same_topic(claims: Iterable[Claim], reference: Iterable[Claim]) -> list[Claim]:

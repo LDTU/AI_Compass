@@ -298,3 +298,42 @@ def test_sync_only_when_needed(ss):
     assert te.needs_sync_analysis(s, memory(ss, ku_ss_cung_mau_quy_tac=CORRECT), ss, kid)
     assert te.needs_sync_analysis(SessionView(SID, state=State.TEACHING, teaching_turns=6), {}, ss, kid)
     assert te.needs_sync_analysis(SessionView(SID, State.CHALLENGE, Step.CHALLENGE_ACTIVE), {}, ss, kid)
+
+
+@pytest.mark.parametrize("where", ["challenge", "repair"])
+def test_walking_away_still_shows_the_card(ss, challenge, where):
+    """S16: ba lần im lặng thì tạm nghỉ, nhưng không để câu sai của Bơ lại phía sau."""
+    rp = RepairView(card(ss, "card_ss_cung_tu"), ku(ss, "ku_ss_cung_tu_quy_tac").id)
+    at = {
+        "challenge": {"state": State.CHALLENGE, "step": Step.CHALLENGE_ACTIVE, "challenge": challenge},
+        "repair": {"state": State.QUIZ, "step": Step.QUIZ_REPAIR, "repair": rp},
+    }[where]
+    d = decide(turn(ss, kid=SILENT, session={"silence_streak": 2}, **at))
+    assert d.state is State.PAUSED and d.truth_card == card(ss, "card_ss_cung_tu")
+    assert d.phase_step is (Step.TRUTH_CARD if where == "challenge" else Step.QUIZ_CARD)
+
+
+GATE_OPEN = {"ku_ss_cung_tu_quy_tac": CORRECT, "ku_ss_cung_mau_quy_tac": CORRECT}
+
+
+@pytest.mark.parametrize(("level", "category"), [("L1", "redirect"), ("L2", "safety_pii")])
+def test_blocked_turn_never_opens_the_challenge(ss, level, category):
+    d = decide(turn(ss, mem=memory(ss, **GATE_OPEN), kid=KidTurn("utterance", "…", guard_level=level)))
+    assert (d.state, cats(d), d.fake_fact) == (State.TEACHING, [category], None)
+
+
+def test_silence_on_the_last_turn_does_not_lose_an_open_gate(ss):
+    d = decide(turn(ss, mem=memory(ss, **GATE_OPEN), kid=SILENT, session={"teaching_turns": 6}))
+    assert (d.state, d.gate_timeout) == (State.TEACHING, False)
+
+
+def test_typed_or_drawn_answer_is_not_told_to_speak_up(ss, challenge):
+    for kid in (KidTurn("utterance", "ờ thì cái đó đó"), KidTurn("widget", widget=(1, 3))):
+        d = decide(turn(ss, kid=kid, state=State.CHALLENGE, step=Step.CHALLENGE_ACTIVE, challenge=challenge))
+        assert cats(d) == ["ask_rephrase"]
+
+
+def test_either_bar_on_a_comparison_card_counts(ss, challenge):
+    where = {"state": State.CHALLENGE, "step": Step.REINFORCE, "challenge": challenge}
+    for shape, status in (((1, 3), "widget"), ((1, 2), "widget"), ((2, 3), None)):
+        assert decide(turn(ss, kid=KidTurn("widget", widget=shape), **where)).reinforce_status == status

@@ -237,11 +237,22 @@ def postprocess(
             mc = None
         elif mc is None or mc.ku_id != ku.id:
             status, mc = UNCLEAR, None  # V3: không đoán thành sai
+        else:
+            mc = general_form(concept, mc)
         verdicts.append(_reconcile(ku, status, mc, concept, claims))
     caught = out.caught if phase == "CHALLENGE_ACTIVE" and active is not None else "na"  # V5
     if caught == "caught_and_explained" and any(child_is_right(c) is False for c in claims):
         caught = "suspected_only"
     return TurnAnalysis("ok", out.intent, verdicts, caught, out.safety)
+
+
+def general_form(concept: Concept, mc: Misconception) -> Misconception:
+    """`fake_fact` là một ví dụ cụ thể của Bơ, không phương án quiz nào gắn với nó. Bé dạy sai thì ghi lỗi chung
+    của KU đó, để Bơ thi sai đúng như lời bé dạy."""
+    if mc.type != "fake_fact":
+        return mc
+    same_ku = [m for m in concept.misconceptions if m.ku_id == mc.ku_id and m.type != "fake_fact"]
+    return min(same_ku, key=lambda m: (m.detector_kind != mc.detector_kind, m.difficulty, m.code), default=mc)
 
 
 def claims_for_ku(ku: KnowledgeUnit, claims: Sequence[Claim]) -> list[Claim]:

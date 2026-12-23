@@ -151,4 +151,4 @@ async def end(session_id: UUID, body: EndBody, app: App, who: AnyUser):
             student_id = row.student_id
     elif who.role != "student":
         raise ApiError("FORBIDDEN_ROLE")
-    return await sessions.end(app, session_id, student_id, body.reason)
+    return await sessions.end(app, session_id, student_id, body.reason, body.quiz_item_id)

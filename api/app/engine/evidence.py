@@ -7,8 +7,18 @@ from fractions import Fraction
 from uuid import UUID
 
 from app.engine.analyzer import TurnAnalysis, claims_for_ku, detect_misconception
-from app.engine.math_check import Claim, child_is_right
-from app.engine.types import CORRECT, NOT_TAUGHT, UNCLEAR, WRONG, Concept, Memory, MemoryItem, MemoryUpdate
+from app.engine.math_check import Claim, child_is_right, normalize
+from app.engine.types import (
+    CORRECT,
+    NOT_TAUGHT,
+    UNCLEAR,
+    WRONG,
+    Concept,
+    KnowledgeCard,
+    Memory,
+    MemoryItem,
+    MemoryUpdate,
+)
 
 QUOTE_LIMIT = 160
 # KU loại này được chứng minh bằng một ví dụ đúng. KU `rule` thì không: "3/4 > 1/4 vì 4 là số chẵn" có
@@ -74,5 +84,10 @@ def merge(current: MemoryItem, u: MemoryUpdate, session_id: UUID) -> MemoryItem:
     )
 
 
-def widget_matches(shaded: int, parts: int, target: dict[str, int] | None) -> bool:
-    return bool(target) and Fraction(shaded, parts) == Fraction(target["target_shaded"], target["parts"])
+def widget_matches(shaded: int, parts: int, card: KnowledgeCard | None) -> bool:
+    """Bé tô lại một phân số có trên thẻ. Thẻ so sánh vẽ hai thanh nên thanh nào cũng được."""
+    if card is None or not card.reinforce_widget:
+        return False
+    target = card.reinforce_widget
+    shown = [f.value for f in normalize(card.example_text)[1] if f.valid]
+    return Fraction(shaded, parts) in (Fraction(target["target_shaded"], target["parts"]), *shown)

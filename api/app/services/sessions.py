@@ -46,6 +46,7 @@ from app.services.state import (
 
 RESUME_WINDOW = timedelta(hours=24)
 RECENT_SESSIONS = 3
+ABSENT = timedelta(minutes=2)  # không có động tĩnh lâu hơn mức này thì coi là bé đã rời máy
 AI_LESSONS = {1: "AI-1", 2: "AI-2", 3: "AI-3"}
 
 
@@ -94,15 +95,16 @@ async def create(
             elif s.concept_id == concept.id and not demo:
                 if s.state == State.PAUSED:
                     _resume(s)
+                elif now() - (s.last_turn_at or s.started_at) > ABSENT:
+                    _skip_idle_time(s)  # máy tắt đột ngột: quãng vắng mặt không tính vào 12 phút (S16b)
                 s.input_mode = input_mode
                 await db.flush()
                 return await describe(db, app, s, warnings=warnings, resumed=True), False
-            elif s.state == State.PAUSED and replace_paused:
+            elif replace_paused:
                 _close(s, State.ABORTED, "abandoned")
             else:
                 code = "PAUSED_CONFLICT" if s.state == State.PAUSED else "SESSION_OPEN_OTHER_CONCEPT"
-                other = await app.content.by_id(s.concept_id)
-                raise ApiError(code, {"session_id": str(s.id), "concept_code": other.code, "concept_name": other.name})
+                raise ApiError(code, await _conflict(db, app, s))
             ended.append(s.id)
         await db.flush()
 
@@ -141,6 +143,23 @@ async def create(
     for session_id in ended:
         app.spawn(create_report(app, session_id), "report")
     return result, True
+
+
+async def _conflict(db: AsyncSession, app: Container, s: LearningSession) -> dict[str, Any]:
+    snap = await load_snapshot(db, app, s)
+    details: dict[str, Any] = {
+        "session_id": str(s.id),
+        "concept_code": snap.concept.code,
+        "concept_name": snap.concept.name,
+        "truth_card": None,
+    }
+    # Bé có thể bỏ hẳn bài cũ từ hộp thoại này: câu Bơ nói sai trong bài đó phải được đính chính tại đây
+    ch, attempt = snap.challenge_view(), snap.current_attempt
+    if s.phase_step in (Step.CHALLENGE_ACTIVE, Step.TRUTH_CARD) and ch and ch.card:
+        details["truth_card"] = views.truth_card(ch.card)
+    elif s.phase_step in (Step.QUIZ_REPAIR, Step.QUIZ_CARD) and attempt:
+        details["truth_card"] = _attempt_card(snap, attempt)
+    return details
 
 
 async def _class_for(db: AsyncSession, student_id: UUID, invite_code: str | None, warnings: list[str]) -> UUID | None:
@@ -182,11 +201,15 @@ async def _seed_demo(db: AsyncSession, s: LearningSession, concept: Concept) -> 
 
 def _resume(s: LearningSession) -> None:
     s.state, s.resume_state, s.resume_expires_at = s.resume_state or State.TEACHING, None, None
-    # `started_at` là mốc tính thời gian học: dời đi đúng khoảng nghỉ để buổi học tiếp không bị tính quá 12 phút
     if s.last_turn_at:
-        s.started_at += now() - s.last_turn_at
-        s.last_turn_at = now()
+        _skip_idle_time(s)
     s.silence_streak = 0
+
+
+def _skip_idle_time(s: LearningSession) -> None:
+    """`started_at` là mốc tính thời gian học: dời đi đúng khoảng nghỉ để buổi học tiếp không bị tính quá 12 phút."""
+    s.started_at += now() - (s.last_turn_at or s.started_at)
+    s.last_turn_at = now()
 
 
 def _close(s: LearningSession, state: State, reason: str) -> None:
@@ -230,6 +253,7 @@ async def describe(
             "widget_suggest": dict(concept.anchor_widget) if concept.anchor_widget else None,
         },
         "bo_lines": await _last_lines(db, app, snap),
+        "fake_fact": _open_false_fact(snap),
         "truth_card": None,
         "can_skip_reinforce": bool(snap.challenge and snap.challenge.reinforce_attempts),
         "quiz": None,
@@ -264,6 +288,14 @@ async def _last_lines(db: AsyncSession, app: Container, snap: Snapshot) -> list[
         if turn.speaker == "bo":
             lines.append({"text": turn.masked_text, "audio_ref": _audio_of(app, snap, turn)})
     return lines[::-1]
+
+
+def _open_false_fact(snap: Snapshot) -> dict[str, Any] | None:
+    """Câu Bơ nói mà bé đang phải xét đúng sai: màn hình giữ câu này suốt bước bắt lỗi."""
+    ch = snap.challenge_view()
+    if snap.session.phase_step != Step.CHALLENGE_ACTIVE or not (ch and ch.misconception):
+        return None
+    return {"text": ch.misconception.statement, "audio_ref": misconception_audio_ref(ch.misconception.code)}
 
 
 def _audio_of(app: Container, snap: Snapshot, turn: Turn) -> str | None:
@@ -422,8 +454,7 @@ async def verify(app: Container, student_id: UUID, session_id: UUID, item_ref: s
         snap = await load_snapshot(db, app, s)
 
         def matches(a: QuizAttempt) -> bool:
-            item = next(i for i in snap.concept_of(a).quiz_items if i.id == a.quiz_item_id)
-            return item_ref in (item.code, str(item.id))
+            return item_ref in (_item_code(snap, a), str(a.quiz_item_id))
 
         attempt = next((a for a in snap.attempts if matches(a)), None)
         if attempt is None:
@@ -503,7 +534,9 @@ async def forget(app: Container, student_id: UUID, session_id: UUID, ku_ref: str
 # ---------- Kết thúc ----------
 
 
-async def end(app: Container, session_id: UUID, student_id: UUID, reason: str) -> dict[str, Any]:
+async def end(
+    app: Container, session_id: UUID, student_id: UUID, reason: str, quiz_item_id: str | None = None
+) -> dict[str, Any]:
     from app.jobs.post_session import create_report
 
     if reason == "completed":
@@ -513,12 +546,12 @@ async def end(app: Container, session_id: UUID, student_id: UUID, reason: str) -
         snap = await load_snapshot(db, app, s)
         card = None
         if s.ended_at is None:
-            if reason == "completed":
-                if s.state != State.SUMMARY:
-                    raise ApiError("INVALID_PHASE", {"state": s.state, "phase_step": s.phase_step})
+            if s.state == State.SUMMARY:  # đã xem tổng kết: bấm nút nào để rời đi cũng là học xong
                 _close(s, State.SUMMARY, "completed")
+            elif reason == "completed":
+                raise ApiError("INVALID_PHASE", {"state": s.state, "phase_step": s.phase_step})
             else:
-                card = _close_false_fact(snap)
+                card = _close_false_fact(snap) or _close_wrong_answer(snap, quiz_item_id)
                 if reason == "abandoned":
                     _close(s, State.ABORTED, "abandoned")
                 elif s.state != State.PAUSED:
@@ -555,6 +588,24 @@ def _close_false_fact(snap: Snapshot) -> dict[str, Any] | None:
         return None
     s.phase_step = Step.TRUTH_CARD
     return views.truth_card(challenge.card)
+
+
+def _close_wrong_answer(snap: Snapshot, seen_item: str | None) -> dict[str, Any] | None:
+    """Như trên, cho câu quiz Bơ làm sai. Câu bé chưa chấm thì chỉ đính chính khi client báo bé đang nhìn câu đó:
+    đóng trang nhầm rồi mở lại vẫn được tự chấm."""
+    s, a = snap.session, snap.current_attempt
+    if s.state != State.QUIZ or a is None or a.bo_is_correct or a.verify_mode != "judge" or a.card_shown_at:
+        return None
+    if s.phase_step == Step.QUIZ_VERIFY and seen_item == _item_code(snap, a):
+        a.kid_verification_signal, a.verified_at = "skipped", now()
+    elif s.phase_step != Step.QUIZ_REPAIR:
+        return None
+    s.phase_step, a.repair_status, a.card_shown_at = Step.QUIZ_CARD, "pending", now()
+    return _attempt_card(snap, a)
+
+
+def _item_code(snap: Snapshot, attempt: QuizAttempt) -> str:
+    return next(i.code for i in snap.concept_of(attempt).quiz_items if i.id == attempt.quiz_item_id)
 
 
 async def _summary(db: AsyncSession, app: Container, snap: Snapshot) -> dict[str, Any]:

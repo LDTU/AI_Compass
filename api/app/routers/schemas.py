@@ -144,3 +144,4 @@ class VerifyBody(Body):
 
 class EndBody(Body):
     reason: Literal["completed", "user_exit", "abandoned"]
+    quiz_item_id: str | None = Field(default=None, max_length=64)  # câu quiz bé đang nhìn, nếu có

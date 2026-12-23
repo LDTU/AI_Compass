@@ -8,7 +8,7 @@ from dataclasses import dataclass
 
 from app.core.llm_client import LLMClient, LLMUsage
 from app.engine.contexts import SpeakerContext
-from app.engine.math_check import child_is_right, extract_claims
+from app.engine.math_check import Claim, Stance, child_is_right, extract_claims
 from app.engine.safety_guard import ASKS_PERSONAL, BREAKS_PERSONA, has_pii, is_inappropriate
 from app.engine.types import CORRECT, Concept, Memory, status_of
 
@@ -28,7 +28,7 @@ class OutputChecker:
 
     def __init__(self, concept: Concept, memory: Memory, kid_texts: Sequence[str], names: Sequence[str]) -> None:
         self._names = names
-        self._allowed = {str(c) for t in [*kid_texts, concept.anchor_problem] for c in extract_claims(t)}
+        self._said = {(str(c), c.stance) for t in [*kid_texts, concept.anchor_problem] for c in extract_claims(t)}
         # Lời bé và câu hỏi ngây ngô đã duyệt: Bơ nói lại không phải là rò rỉ
         allowed = [*kid_texts, *(k.naive_prompt for k in concept.kus)]
         safe_grams = set().union(*(_grams(t) for t in allowed))
@@ -46,9 +46,7 @@ class OutputChecker:
             if len(secret) >= 2 and len(grams & secret) / min(len(secret), len(grams) or 1) >= 0.5:
                 return "R3"
         for claim in extract_claims(sentence):
-            if str(claim) not in self._allowed and child_is_right(claim) is not None:
-                return "R4"
-            if str(claim) not in self._allowed and claim.kind != "shade":
+            if not self._echoes_kid(claim) and (child_is_right(claim) is not None or claim.kind != "shade"):
                 return "R4"  # hỏi dẫn dắt "1/3 bé hơn 1/2 đúng không?" cũng là lộ đáp án
         if ASKS_PERSONAL.search(sentence):
             return "R6"
@@ -57,6 +55,11 @@ class OutputChecker:
         if BREAKS_PERSONA.search(sentence):
             return "R7"
         return None
+
+    def _echoes_kid(self, claim: Claim) -> bool:
+        """Nhắc lại đúng thái độ của bé: bé nói "1/3 không lớn hơn 1/2" thì Bơ không được bảo là lớn hơn."""
+        stances = [claim.stance] if claim.stance in (Stance.ASSERTED, Stance.DENIED) else Stance
+        return any((str(claim), s) in self._said for s in stances)
 
 
 def _grams(text: str, n: int = 3) -> set[tuple[str, ...]]:

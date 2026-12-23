@@ -80,8 +80,8 @@ class Kid:
     async def verify(self, item: str, signal: str, status: int = 200) -> dict[str, Any]:
         return await self.call("POST", f"{self.path}/quiz/{item}/verify", {"signal": signal}, status)
 
-    async def end(self, reason: str = "completed", status: int = 202) -> dict[str, Any]:
-        result = await self.call("POST", f"{self.path}/end", {"reason": reason}, status)
+    async def end(self, reason: str = "completed", status: int = 202, **kw) -> dict[str, Any]:
+        result = await self.call("POST", f"{self.path}/end", {"reason": reason, **kw}, status)
         await self.api.app.drain()
         return result
 

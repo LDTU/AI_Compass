@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from uuid import UUID
 
@@ -13,6 +13,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import Settings
 from app.core.llm_client import LLMUsage
 from app.models import LlmUsage
+
+VN_TIME = timezone(timedelta(hours=7))  # trần tháng tính theo lịch Việt Nam
 
 # Ước lượng trần cho call kế tiếp: dự trữ trước khi gọi, không phải trừ sau
 _RESERVE_TOKENS = {"analyzer": (2_000, 200), "bo_speaker": (1_500, 120)}
@@ -49,19 +51,22 @@ def token_cost(s: Settings, tokens_in: int, tokens_out: int) -> float:
 async def family_spent(db: AsyncSession, family_id: UUID | None) -> float:
     if family_id is None:
         return 0.0
-    month = datetime.now(UTC).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    month = datetime.now(VN_TIME).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
     query = select(func.coalesce(func.sum(LlmUsage.cost_vnd), 0))
     return float(await db.scalar(query.where(LlmUsage.family_id == family_id, LlmUsage.created_at >= month)) or 0)
 
 
 def llm_row(s: Settings, component: str, mode: str, usage: LLMUsage) -> LlmUsage:
-    cost = 0.0 if usage.model.startswith("mock-") else token_cost(s, usage.tokens_in, usage.tokens_out)
+    tokens = usage.tokens_in, usage.tokens_out
+    if usage.status == "timeout" and not any(tokens):  # bị ngắt nên không có số liệu: tính theo mức dự trữ, thà dư
+        tokens = _RESERVE_TOKENS[component]
+    cost = 0.0 if usage.model.startswith("mock-") else token_cost(s, *tokens)
     return LlmUsage(
         component=component,
         call_mode=mode,
         model_or_provider=usage.model,
-        tokens_in=usage.tokens_in,
-        tokens_out=usage.tokens_out,
+        tokens_in=tokens[0],
+        tokens_out=tokens[1],
         cache_hit=usage.cached_in > 0,
         request_status=usage.status,
         latency_ms=usage.latency_ms,

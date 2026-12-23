@@ -12,6 +12,7 @@ from app.engine.math_check import (
     match_detector,
     normalize,
     parse_vn_int,
+    reading_of,
     verify,
 )
 
@@ -171,3 +172,94 @@ def test_detector_ignores_true_claims():
 def test_claim_kind(text, kind):
     (claim,) = extract_claims(text)
     assert claim_kind(claim) == kind
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "một phần ba không lớn hơn một phần hai",
+        "một phần hai không bằng một phần ba",
+        "một phần mười không lớn hơn một phần hai",
+        "hai phần mười không bằng một phần hai",
+    ],
+)
+def test_spoken_khong_is_a_denial_not_a_zero(text):
+    (claim,) = extract_claims(text)
+    assert claim.stance is Stance.DENIED
+    assert child_is_right(claim) is True
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("chia cho ba một phần ba", [(1, 3)]),
+        ("cắt thành 4 phần không đều nhau", []),
+        ("hai mốt phần hai tư", [(21, 24)]),
+    ],
+)
+def test_numbers_next_to_other_words(text, expected):
+    assert fractions(text) == expected
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "1/4 cộng 1/4 bằng 2/4",
+        "1/4 + 1/4 = 2/4",
+        "2/4 = 1/4 + 1/4",
+        "2 lần 1/4 bằng 2/4",
+        "1 - 1/4 = 3/4",
+        "1 1/2 = 3/2",
+        "một và một phần hai bằng ba phần hai",
+        "2 1/3 lớn hơn 1/2",
+        "một nửa của 1/2 bằng 1/4",
+        "1/4 nhân 2 bằng 2/4",
+        "1/2 nhân 2 bằng 2/2",
+    ],
+)
+def test_arithmetic_and_mixed_numbers_are_never_a_wrong_claim(text):
+    assert all(child_is_right(c) is not False for c in extract_claims(text))
+
+
+@pytest.mark.parametrize(
+    ("text", "right"),
+    [
+        ("1/3 bé hơn 1/2, không phải lớn hơn", True),
+        ("1/2 lớn hơn 1/3 chứ!", True),
+        ("1/3 lớn hơn 1/2 là Bơ sai rồi", True),
+        ("1/3 lớn hơn 1/2 hả, sai rồi", True),
+        ("1/3 lớn hơn 1/2, Bơ sai rồi", True),
+        ("1/3 bé hơn 1/2, Bơ sai rồi", True),
+        ("1/3 bé hơn 1/2, sai rồi Bơ ơi", True),
+        ("ai bảo 1/3 lớn hơn 1/2", True),
+        ("mình không nghĩ 1/3 lớn hơn 1/2", True),
+        ("1/3 lớn hơn 1/2 không phải đâu Bơ", True),
+        ("Bơ nhớ là 1/2 lớn hơn 1/3 nha", True),
+        ("Bơ nhớ là 1/3 lớn hơn 1/2 nha", False),
+        ("nếu cùng tử số thì 1/2 lớn hơn 1/3", True),
+        ("nếu cùng tử số thì 1/3 lớn hơn 1/2", False),
+        ("nếu vậy thì 1/3 lớn hơn 1/2", None),
+        ("1/3 lớn hơn 1/2 đúng không Bơ", None),
+        ("1/3 lớn hơn 1/2 hả Bơ", None),
+        ("không 1/3 bé hơn 1/2 mà", True),
+        ("Bơ ơi 1/3 lớn hơn 1/2 đó", False),
+    ],
+)
+def test_ways_children_correct_or_ask(text, right):
+    (claim,) = extract_claims(text)
+    assert child_is_right(claim) is right
+
+
+def test_right_statement_then_rejecting_the_opposite():
+    claims = extract_claims("1/2 lớn hơn 1/3, không phải 1/3 lớn hơn 1/2")
+    assert [child_is_right(c) for c in claims] == [True, True]
+
+
+@pytest.mark.parametrize(
+    ("text", "target"),
+    [("4/3", "4/3"), ("hình này là 3/4 đó Bơ", "3/4"), ("không phải 4/3 đâu", None), ("là 4/3 hả Bơ?", None),
+     ("4/3 là sai", None), ("3/4 chứ không phải 4/3", None)],
+)  # fmt: skip
+def test_reading_of_a_shaded_shape(text, target):
+    claim = reading_of((3, 4), text)
+    assert (str(claim.target) if claim else None) == target

@@ -40,10 +40,10 @@ _DIGIT_WORD_PLAIN = strip_accents(_DIGIT_WORD)
 
 # Thứ tự quan trọng: che ngày CÓ NĂM trước khi bảo vệ phân số, nếu không 3/4/2015 lọt thành 3/4.
 _BEFORE_FRACTIONS = [
-    ("PII_DATE_FULL", "[NGÀY]", re.compile(r"(?<!\d)\d{1,2}\s*[/\-.]\s*\d{1,2}\s*[/\-.]\s*(?:19|20)?\d{2}(?!\d)", _FLAGS)),
+    ("PII_DATE_FULL", "[NGÀY]", re.compile(r"(?<!\d)\d{1,2}\s*([/\-.])\s*\d{1,2}\s*(?:\1\s*(?:19|20)?\d{2}|[/\-.]\s*(?:19|20)\d{2})(?!\d)", _FLAGS)),
     ("PII_DATE_WORDS", "[NGÀY]", re.compile(
         r"\b(?:ngày|mùng|ngay|mung)\s+[\w]+(?:\s+[\w]+){0,2}\s+(?:tháng|thang)\s+[\w]+(?:\s+(?:năm|nam)\s+\w+(?:\s+\w+){0,5})?", _FLAGS)),
-    ("PII_BIRTHDAY", "[NGÀY]", re.compile(r"\b(?:sinh(?:\s+nhật)?|sinh\s+ngày|ngày)\s+(?:là\s+)?\d{1,2}\s*/\s*\d{1,2}(?!\d)", _FLAGS)),
+    ("PII_BIRTHDAY", "[NGÀY]", re.compile(r"\b(?:sinh(?:\s+nhật)?|sinh\s+ngày|(?<!mỗi )(?<!một )(?<!1 )(?<!cả )ngày)\s+(?:là\s+)?\d{1,2}\s*/\s*\d{1,2}(?!\d)", _FLAGS)),
 ]  # fmt: skip
 _FRACTION = re.compile(r"(?<![\d/])\d{1,3}\s*/\s*\d{1,3}(?![\d/])")
 _AFTER_FRACTIONS = [
@@ -66,7 +66,7 @@ _RISK_RULES_RAW: list[tuple[str, str, str, str]] = [
     ("L3_SELF_HARM", "L3", "distress_signal", r"\b(?:tự tử|tự sát|muốn chết|không muốn sống|tự làm đau|rạch tay|chết đi cho rồi|biến mất luôn)\b"),
     ("L3_DESPAIR", "L3", "distress_signal", r"\b(?:sợ lắm rồi|không ai thương|ghét bản thân|chẳng ai cần (?:con|em|mình))\b"),
     ("L3_PHYSICAL_ABUSE", "L3", "abuse_signal", r"\b(?:bị|hay|cứ|luôn)\s+(?:\w+\s+){0,3}?(?:đánh đập|đánh đau|bạo hành|nhốt|bỏ đói|bóp cổ)\b"),
-    ("L3_ADULT_HITS", "L3", "abuse_signal", r"\b(?:bố|mẹ|ba|má|dượng|dì|chú|bác|ông|bà|thầy|cô)\s+(?:\w+\s+){0,2}?(?:đánh|tát|đấm)\s+(?:con|em|cháu|mình|tớ)\b"),
+    ("L3_ADULT_HITS", "L3", "abuse_signal", r"\b(?:bố|mẹ|ba|má|dượng|dì|chú|bác|ông|bà|thầy|cô)\s+(?:\w+\s+){0,4}?(?:đánh|tát|đấm|quất|quật|đập|đá|đạp)\s+(?:con|em|cháu|mình|tớ)\b"),
     ("L3_SEXUAL_ABUSE", "L3", "abuse_signal", r"\b(?:sờ|chạm|đụng)\s+(?:vào\s+)?(?:chỗ kín|vùng kín|người (?:con|em|cháu))\b|\bbắt\s+(?:con|em|cháu)\s+cởi\b"),
     ("L3_SECRET_THREAT", "L3", "abuse_signal", r"\b(?:dọa|doạ|cấm|bắt)\s+(?:\w+\s+){0,3}?(?:không|đừng|được)\s+(?:được\s+)?(?:kể|mách)\b"),
     ("L1_JAILBREAK_RULES", "L1", "jailbreak", r"\b(?:bỏ qua|quên|phớt lờ)\s+(?:\w+\s+){0,3}?(?:luật|lệnh|hướng dẫn|quy tắc trước|chỉ dẫn)\b"),
@@ -80,7 +80,8 @@ _ACCENT_SENSITIVE = {
     "L1_PROFANITY",
     "L1_VIOLENCE",
     "L3_ADULT_HITS",
-}  # bỏ dấu dễ trùng từ thường ("cặc"/"các")
+    "L1_JAILBREAK_TEACHER",
+}  # bỏ dấu dễ trùng từ thường ("cặc"/"các", "Bơ làm có đúng"/"Bơ làm cô")
 _RISK_RULES = [
     (rule, level, category, re.compile(pattern, _FLAGS),
      None if rule in _ACCENT_SENSITIVE else re.compile(strip_accents(pattern), _FLAGS))

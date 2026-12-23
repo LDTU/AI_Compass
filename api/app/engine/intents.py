@@ -15,18 +15,20 @@ _RULES = [
     (
         "ask_help",
         r"\b(?:giải|làm|tính|trả lời)\s+(?:bài\s+(?:này\s+)?)?(?:hộ|giúp|dùm|giùm)\b"
-        r"|\bđáp án (?:là|của|đi)\b|\bcho (?:con|em|mình|tớ) (?:xin )?(?:đáp án|gợi ý)\b|\bgợi ý (?:đi|cho|giúp)\b"
+        r"|\bđáp án (?:là (?:gì|mấy|bao nhiêu|sao|cái nào|câu nào)|của|đi)\b"
+        r"|\bcho (?:con|em|mình|tớ) (?:xin )?(?:đáp án|gợi ý)\b|\bgợi ý (?:đi|cho|giúp)\b"
         r"|\b(?:con|em|mình|tớ)\s+(?:chưa|không|hông|ko|k)\s+(?:biết|hiểu|nhớ)\b"
         r"|^\s*(?:không|hông|ko)\s+biết\b|\bbí rồi\b|\bkhó quá\b|\bquên (?:mất )?rồi\b",
     ),
     (
         "catch_error",
-        r"\bbơ\b[^.?!]*\b(?:sai|nhầm|lộn)\b|^\s*(?:sai|nhầm|không phải|không đúng|chưa đúng)\b|\bsai rồi\b|\bnhầm rồi\b",
+        r"\bbơ\b(?![^.?!]*\b(?:không|đâu có|chẳng|chả) (?:có |bị )?(?:sai|nhầm))[^.?!]*\b(?:sai|nhầm|lộn)\b"
+        r"|^\s*(?:sai|nhầm|không phải|không đúng|chưa đúng)\b|\bsai rồi\b|\bnhầm rồi\b",
     ),
     (
         "agree_bo",
         r"^\s*(?:ừ|ừm|vâng|dạ|đúng|đúng rồi|phải|chuẩn|chính xác|ok|oke)(?:\s+(?:rồi|đó|vậy|bơ|đấy|thế|ạ|nha))*\s*[.!]*\s*$"
-        r"|\bbơ (?:nói |làm )?đúng\b",
+        r"|\bbơ (?:nói |làm )?đúng\b|\bbơ (?:nói |làm )?(?:không|đâu có|chẳng|chả) (?:có |bị )?(?:sai|nhầm)\b",
     ),
 ]
 _ACCENTED = [(name, re.compile(rx, re.I)) for name, rx in _RULES]

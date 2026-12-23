@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import asyncio
-from collections import defaultdict
 from collections.abc import Coroutine
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from uuid import UUID
+from weakref import WeakValueDictionary
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -24,6 +24,19 @@ from app.voice import VoiceProvider, make_voice
 PROMPTS = Path(__file__).resolve().parents[1] / "prompts"
 
 
+class SessionLocks:
+    """Một khóa cho mỗi phiên, tự mất khi không còn ai giữ."""
+
+    def __init__(self) -> None:
+        self._locks: WeakValueDictionary[UUID, asyncio.Lock] = WeakValueDictionary()
+
+    def __getitem__(self, session_id: UUID) -> asyncio.Lock:
+        lock = self._locks.get(session_id)
+        if lock is None:
+            self._locks[session_id] = lock = asyncio.Lock()
+        return lock
+
+
 @dataclass
 class Container:
     settings: Settings
@@ -34,7 +47,7 @@ class Container:
     stock: StockLibrary
     content: ContentStore
     limiter: RateLimiter = field(default_factory=RateLimiter)
-    analyzer_locks: dict[Any, asyncio.Lock] = field(default_factory=lambda: defaultdict(asyncio.Lock))
+    analyzer_locks: SessionLocks = field(default_factory=lambda: SessionLocks())
     _tasks: set[asyncio.Task] = field(default_factory=set)
     analyzer_prompt: str = (PROMPTS / "analyzer_v2.txt").read_text(encoding="utf-8")
     speaker_prompt: str = (PROMPTS / "bo_speaker_v1.txt").read_text(encoding="utf-8")

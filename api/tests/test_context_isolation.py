@@ -90,3 +90,15 @@ async def test_endless_word_is_cut_off_not_spoken(ss):
     """LLM lỗi nhả một chuỗi dài không dấu cách: không được đọc ra cho bé."""
     checker = OutputChecker(ss, {}, [], [])
     assert checker.violation("a" * 161) == "R1"
+
+
+@pytest.mark.parametrize(
+    ("line", "rule"),
+    [
+        ("Bơ ghi là 1/3 không lớn hơn 1/2 nha!", None),
+        ("Ồ, vậy là 1/3 lớn hơn 1/2 đó!", "R4"),
+        ("Bạn nhỏ nói 1/3 có lớn hơn 1/2 không nhỉ?", None),
+    ],
+)
+def test_bo_keeps_the_stance_of_what_the_child_said(ss, line, rule):
+    assert OutputChecker(ss, {}, ["1/3 không lớn hơn 1/2"], []).violation(line) == rule
