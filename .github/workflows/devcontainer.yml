@@ -20,3 +20,5 @@ jobs:
             curl -fsS -X POST http://localhost:3000/v1/auth/register -H "Content-Type: application/json" \
               -d "{\"role\":\"teacher\",\"login_id\":\"thu@example.com\",\"password\":\"mat-khau-1\",\"nickname\":\"Thử\",\"teacher_invite_code\":\"GIAOVIEN\"}" | grep -q access_token
             bash .devcontainer/start.sh'
+      - if: failure()
+        run: npx --yes @devcontainers/cli@0 exec --workspace-folder . bash -c 'cat /tmp/dockerd.log | tail -40; docker compose logs --tail 60'

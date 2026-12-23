@@ -26,5 +26,9 @@ env.write_text(text, encoding="utf-8")
 print("Bơ dùng AI thật" if key else "Bơ chạy giả lập (chưa có LLM_API_KEY)")
 PY
 
+# Máy ảo vừa bật thì Docker còn đang khởi động
+for _ in $(seq 60); do docker info >/dev/null 2>&1 && break; sleep 1; done
+docker info >/dev/null || { echo "Docker không khởi động được. Vào lệnh 'Codespaces: Rebuild Container' rồi thử lại."; exit 1; }
+
 docker compose up -d --build --wait --wait-timeout 300 web
 echo "Xong. Mở tab PORTS, bấm vào cổng 3000 (Học Trò AI)."
