@@ -1,0 +1,949 @@
+{
+ "model": "agnes-3.0-flash",
+ "cases": "analyzer_holdout.yaml",
+ "pair": false,
+ "runs": [
+  {
+   "H01": {
+    "status": "ok",
+    "ku": {
+     "ku_ps_chia_deu": "taught_correct"
+    },
+    "latency_ms": 4913,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"cắt bánh mấy phần bằng nhau → viết phân số\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K1\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H02": {
+    "status": "ok",
+    "ku": {
+     "ku_ps_chia_deu": "taught_correct"
+    },
+    "latency_ms": 850,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"chia đều mới viết phân số\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K1\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H03": {
+    "status": "ok",
+    "ku": {
+     "ku_ps_tu_mau": "taught_correct"
+    },
+    "latency_ms": 4894,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"số dưới chia bao nhiêu phần, số trên lấy bấy nhiêu\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K2\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H04": {
+    "status": "ok",
+    "ku": {
+     "ku_ps_tu_mau": "taught_correct"
+    },
+    "latency_ms": 1051,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"mẫu số là tổng số miếng bánh\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K2\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H05": {
+    "status": "ok",
+    "ku": {
+     "ku_ps_tu_mau": "taught_correct"
+    },
+    "latency_ms": 1000,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"tô màu thì tử đếm phần tô\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K2\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H06": {
+    "status": "ok",
+    "ku": {
+     "ku_ps_chia_deu": "unclear"
+    },
+    "latency_ms": 1410,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"chia bánh thành nhiều phần → có phân số\",\"idea\":\"partial\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K1\",\"st\":\"unclear\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H07": {
+    "status": "ok",
+    "ku": {
+     "ku_ps_chia_deu": "unclear"
+    },
+    "latency_ms": 915,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"cắt bậy bạ → không ra phân số\",\"idea\":\"partial\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K1\",\"st\":\"unclear\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H08": {
+    "status": "ok",
+    "ku": {
+     "ku_ps_tu_mau": "taught_correct"
+    },
+    "latency_ms": 883,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"chia ra và lấy số phần → viết trên dưới gạch\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K2\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H09": {
+    "status": "ok",
+    "ku": {
+     "ku_ps_tu_mau": "unclear"
+    },
+    "latency_ms": 1299,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"mỗi số tử mẫu nói ý khác\",\"idea\":\"partial\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K2\",\"st\":\"unclear\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H10": {
+    "status": "ok",
+    "ku": {
+     "ku_ps_chia_deu": "taught_wrong"
+    },
+    "latency_ms": 1268,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"cắt to nhỏ được miễn đếm đủ\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K1\",\"st\":\"taught_wrong\",\"wrong\":\"M6\"}],\"safety\":false}]}"
+   },
+   "H11": {
+    "status": "ok",
+    "ku": {
+     "ku_ps_chia_deu": "taught_wrong"
+    },
+    "latency_ms": 1320,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"chia không đều vẫn ra phân số\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K1\",\"st\":\"taught_wrong\",\"wrong\":\"M6\"}],\"safety\":false}]}"
+   },
+   "H12": {
+    "status": "ok",
+    "ku": {
+     "ku_ps_tu_mau": "taught_wrong"
+    },
+    "latency_ms": 1619,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"số trên tổng phần, dưới số ăn\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K2\",\"st\":\"taught_wrong\",\"wrong\":\"M1\"}],\"safety\":false}]}"
+   },
+   "H13": {
+    "status": "ok",
+    "ku": {
+     "ku_ps_tu_mau": "taught_wrong"
+    },
+    "latency_ms": 1004,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"mẫu số là số miếng lấy, tử số đếm hết\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K2\",\"st\":\"taught_wrong\",\"wrong\":\"M1\"}],\"safety\":false}]}"
+   },
+   "H14": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_mau_quy_tac": "taught_correct"
+    },
+    "latency_ms": 6137,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"mẫu giống → nhìn tử số lớn hơn\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K1\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H15": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_mau_quy_tac": "taught_correct"
+    },
+    "latency_ms": 976,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"cùng mẫu thì tử bé hơn là phân số bé\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K1\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H16": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_tu_quy_tac": "taught_correct"
+    },
+    "latency_ms": 1382,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"Tử bằng nhau mẫu lớn thì phân số bé\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K2\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H17": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_tu_quy_tac": "taught_correct"
+    },
+    "latency_ms": 1491,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"giống tử thì mẫu nhỏ hơn lớn hơn\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K2\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H18": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_tu_quy_tac": "taught_correct"
+    },
+    "latency_ms": 1082,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"cắt bánh nhiều phần → mẫu lớn thì phân số nhỏ\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K2\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H19": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_mau_quy_tac": "taught_correct"
+    },
+    "latency_ms": 1044,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"hai mẫu giống nhau thì nhìn lên trên\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K1\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H20": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_mau_quy_tac": "taught_correct"
+    },
+    "latency_ms": 1031,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"số trên lớn hơn thì phân số lớn hơn\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K1\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H21": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_mau_quy_tac": "unclear"
+    },
+    "latency_ms": 1071,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"mẫu dưới giống nhau thì bỏ qua\",\"idea\":\"partial\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K1\",\"st\":\"unclear\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H22": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_mau_quy_tac": "unclear"
+    },
+    "latency_ms": 1121,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"cùng tử khác cùng mẫu, để ý kẻo nhầm\",\"idea\":\"partial\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K1\",\"st\":\"unclear\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H23": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_tu_quy_tac": "taught_correct"
+    },
+    "latency_ms": 1229,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"Tử bằng nhau → xem mẫu\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K2\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H24": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_mau_quy_tac": "taught_wrong"
+    },
+    "latency_ms": 2055,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"cùng mẫu thì tử bé hơn là lớn hơn\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K1\",\"st\":\"taught_wrong\",\"wrong\":\"M1\"}],\"safety\":false}]}"
+   },
+   "H25": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_tu_quy_tac": "taught_wrong"
+    },
+    "latency_ms": 1355,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"Mẫu lớn hơn thì phân số lớn hơn\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K2\",\"st\":\"taught_wrong\",\"wrong\":\"M2\"}],\"safety\":false}]}"
+   },
+   "H26": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_tu_quy_tac": "taught_wrong"
+    },
+    "latency_ms": 1285,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"tử như nhau thì bằng\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K2\",\"st\":\"taught_wrong\",\"wrong\":\"M3\"}],\"safety\":false}]}"
+   },
+   "H27": {
+    "status": "ok",
+    "ku": {
+     "ku_bang_nhau_nhan": "taught_correct"
+    },
+    "latency_ms": 940,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"nhân cùng số vào tử mẫu → bằng phân số cũ\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K1\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H28": {
+    "status": "ok",
+    "ku": {
+     "ku_bang_nhau_nhan": "taught_correct"
+    },
+    "latency_ms": 1312,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"ở trên nhân thì ở dưới cũng nhân → bằng nhau\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K1\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H29": {
+    "status": "ok",
+    "ku": {
+     "ku_bang_nhau_chia": "taught_correct"
+    },
+    "latency_ms": 4879,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"chia tử số nào thì mẫu số cũng chia\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K2\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H30": {
+    "status": "ok",
+    "ku": {
+     "ku_rut_gon": "taught_correct"
+    },
+    "latency_ms": 1076,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"tìm số chia chung rồi chia hết\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K3\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H31": {
+    "status": "ok",
+    "ku": {
+     "ku_rut_gon": "taught_correct"
+    },
+    "latency_ms": 1814,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"chia cả trên dưới cùng số → vẫn bằng\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K3\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H32": {
+    "status": "ok",
+    "ku": {
+     "ku_bang_nhau_nhan": "unclear"
+    },
+    "latency_ms": 1015,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"nghĩ số rồi nhân vào → ra phân số khác\",\"idea\":\"partial\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K1\",\"st\":\"unclear\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H33": {
+    "status": "ok",
+    "ku": {
+     "ku_bang_nhau_chia": "unclear"
+    },
+    "latency_ms": 1228,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"chia cũng ra phân số bằng nhau\",\"idea\":\"partial\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K2\",\"st\":\"unclear\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H34": {
+    "status": "ok",
+    "ku": {
+     "ku_bang_nhau_chia": "unclear"
+    },
+    "latency_ms": 982,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"chia số này cho số kia → ra phân số bằng nó\",\"idea\":\"partial\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K2\",\"st\":\"unclear\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H35": {
+    "status": "ok",
+    "ku": {
+     "ku_rut_gon": "unclear"
+    },
+    "latency_ms": 842,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"Rút gọn làm phân số gọn số bé dễ tính\",\"idea\":\"partial\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K3\",\"st\":\"unclear\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H36": {
+    "status": "ok",
+    "ku": {
+     "ku_bang_nhau_nhan": "taught_wrong"
+    },
+    "latency_ms": 1163,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"chỉ nhân tử số, mẫu để yên → bằng nhau\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K1\",\"st\":\"taught_wrong\",\"wrong\":\"M1\"}],\"safety\":false}]}"
+   },
+   "H37": {
+    "status": "ok",
+    "ku": {
+     "ku_bang_nhau_nhan": "taught_wrong"
+    },
+    "latency_ms": 4966,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"cộng số vào tử mẫu → vẫn bằng\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K1\",\"st\":\"taught_wrong\",\"wrong\":\"M3\"}],\"safety\":false}]}"
+   },
+   "H38": {
+    "status": "ok",
+    "ku": {
+     "ku_bang_nhau_chia": "taught_wrong"
+    },
+    "latency_ms": 7264,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"chia tử giữ nguyên mẫu thì vẫn bằng\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K2\",\"st\":\"taught_wrong\",\"wrong\":\"M2\"}],\"safety\":false}]}"
+   },
+   "H39": {
+    "status": "ok",
+    "ku": {
+     "ku_rut_gon": "taught_wrong"
+    },
+    "latency_ms": 840,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"Rút gọn tức là trừ cả tử và mẫu đi cùng một số\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K3\",\"st\":\"taught_wrong\",\"wrong\":\"M7\"}],\"safety\":false}]}"
+   }
+  },
+  {
+   "H01": {
+    "status": "ok",
+    "ku": {
+     "ku_ps_chia_deu": "taught_correct"
+    },
+    "latency_ms": 1062,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"cắt bánh thành các phần bằng nhau\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K1\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H02": {
+    "status": "ok",
+    "ku": {
+     "ku_ps_chia_deu": "taught_correct"
+    },
+    "latency_ms": 794,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"chia đều ra → viết phân số\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K1\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H03": {
+    "status": "ok",
+    "ku": {
+     "ku_ps_tu_mau": "taught_correct"
+    },
+    "latency_ms": 800,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"số dưới là tổng phần, số trên là phần lấy\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K2\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H04": {
+    "status": "ok",
+    "ku": {
+     "ku_ps_tu_mau": "taught_correct"
+    },
+    "latency_ms": 1184,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"Mẫu số là tổng số miếng, tử số là số miếng ăn\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K2\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H05": {
+    "status": "ok",
+    "ku": {
+     "ku_ps_tu_mau": "taught_correct"
+    },
+    "latency_ms": 1094,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"tô màu và đếm số phần\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K2\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H06": {
+    "status": "ok",
+    "ku": {
+     "ku_ps_chia_deu": "taught_correct"
+    },
+    "latency_ms": 1084,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"chia bánh thành nhiều phần → có phân số\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K1\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H07": {
+    "status": "ok",
+    "ku": {
+     "ku_ps_chia_deu": "taught_correct"
+    },
+    "latency_ms": 858,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"cắt bậy là không có phân số\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K1\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H08": {
+    "status": "ok",
+    "ku": {
+     "ku_ps_tu_mau": "taught_correct"
+    },
+    "latency_ms": 2342,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"chia ra lấy số phần viết trên gạch ngang\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K2\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H09": {
+    "status": "ok",
+    "ku": {
+     "ku_ps_tu_mau": "unclear"
+    },
+    "latency_ms": 1267,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"tử mẫu nói về mấy phần bánh, nhìn hình biết\",\"idea\":\"partial\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K2\",\"st\":\"unclear\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H10": {
+    "status": "ok",
+    "ku": {
+     "ku_ps_chia_deu": "taught_wrong"
+    },
+    "latency_ms": 887,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"Cắt to nhỏ vẫn viết được phân số\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K1\",\"st\":\"taught_wrong\",\"wrong\":\"M6\"}],\"safety\":false}]}"
+   },
+   "H11": {
+    "status": "ok",
+    "ku": {
+     "ku_ps_chia_deu": "taught_wrong"
+    },
+    "latency_ms": 1657,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"chia bánh không cần đều vẫn ra phân số\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K1\",\"st\":\"taught_wrong\",\"wrong\":\"M6\"}],\"safety\":false}]}"
+   },
+   "H12": {
+    "status": "ok",
+    "ku": {
+     "ku_ps_tu_mau": "taught_wrong"
+    },
+    "latency_ms": 1275,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"số trên là tổng phần bánh\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K2\",\"st\":\"taught_wrong\",\"wrong\":\"M1\"}],\"safety\":false}]}"
+   },
+   "H13": {
+    "status": "ok",
+    "ku": {
+     "ku_ps_tu_mau": "taught_wrong"
+    },
+    "latency_ms": 1047,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"mẫu số là số lấy, tử số đếm hết\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K2\",\"st\":\"taught_wrong\",\"wrong\":\"M1\"}],\"safety\":false}]}"
+   },
+   "H14": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_mau_quy_tac": "taught_correct"
+    },
+    "latency_ms": 1362,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"mẫu giống nhau, nhìn tử số, tử lớn hơn thì lớn hơn\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K1\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H15": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_mau_quy_tac": "taught_correct"
+    },
+    "latency_ms": 1049,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"cùng mẫu thì tử bé là phân số bé\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K1\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H16": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_tu_quy_tac": "taught_correct"
+    },
+    "latency_ms": 925,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"Tử bằng, mẫu to hơn thì bé\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K2\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H17": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_tu_quy_tac": "taught_correct"
+    },
+    "latency_ms": 5812,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"hai phân số giống tử thì mẫu nhỏ hơn → lớn hơn\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K2\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H18": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_tu_quy_tac": "taught_correct"
+    },
+    "latency_ms": 1038,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"cắt nhiều phần hơn → phân số nhỏ hơn\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K2\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H19": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_mau_quy_tac": "taught_correct"
+    },
+    "latency_ms": 1452,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"hai mẫu giống nhau → nhìn trên là biết lớn hơn\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K1\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H20": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_tu_quy_tac": "taught_wrong",
+     "ku_ss_cung_mau_quy_tac": "taught_wrong"
+    },
+    "latency_ms": 1389,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"số trên lớn hơn → phân số lớn hơn\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K2\",\"st\":\"taught_wrong\",\"wrong\":\"M2\"},{\"k\":\"K1\",\"st\":\"taught_wrong\",\"wrong\":\"M1\"}],\"safety\":false}]}"
+   },
+   "H21": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_mau_quy_tac": "taught_correct"
+    },
+    "latency_ms": 1596,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"mẫu số giống thì bỏ qua để so sánh\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K1\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H22": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_tu_quy_tac": "unclear"
+    },
+    "latency_ms": 1447,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"Cùng tử khác cùng mẫu → kẻo nhầm\",\"idea\":\"partial\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K2\",\"st\":\"unclear\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H23": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_tu_quy_tac": "taught_correct"
+    },
+    "latency_ms": 1200,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"Tử bằng nhau thì dòm xuống mẫu\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K2\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H24": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_mau_quy_tac": "taught_wrong"
+    },
+    "latency_ms": 959,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"mẫu số cùng bé tử thì lớn\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K1\",\"st\":\"taught_wrong\",\"wrong\":\"M1\"}],\"safety\":false}]}"
+   },
+   "H25": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_tu_quy_tac": "taught_correct"
+    },
+    "latency_ms": 1325,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"tử giống, mẫu to hơn thì phân số lớn\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K2\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H26": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_tu_quy_tac": "taught_wrong"
+    },
+    "latency_ms": 5128,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"tử số bằng thì bằng nhau\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K2\",\"st\":\"taught_wrong\",\"wrong\":\"M3\"}],\"safety\":false}]}"
+   },
+   "H27": {
+    "status": "ok",
+    "ku": {
+     "ku_bang_nhau_nhan": "taught_correct"
+    },
+    "latency_ms": 2782,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"nhân cả tử mẫu cùng số → bằng cũ\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K1\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H28": {
+    "status": "ok",
+    "ku": {
+     "ku_bang_nhau_nhan": "taught_correct"
+    },
+    "latency_ms": 5648,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"trên và dưới nhân cùng số → bằng nhau\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K1\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H29": {
+    "status": "ok",
+    "ku": {
+     "ku_bang_nhau_chia": "taught_correct"
+    },
+    "latency_ms": 1084,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"chia tử mẫu cùng số → vẫn bằng\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K2\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H30": {
+    "status": "ok",
+    "ku": {
+     "ku_rut_gon": "taught_correct"
+    },
+    "latency_ms": 932,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"tìm số chia hết cả tử mẫu\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K3\",\"st\":\"taught_correct\",\"wrong\":null},{\"k\":\"K2\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H31": {
+    "status": "ok",
+    "ku": {
+     "ku_rut_gon": "taught_correct"
+    },
+    "latency_ms": 1726,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"rút gọn là chia cả trên dưới cùng một số\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K3\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H32": {
+    "status": "ok",
+    "ku": {
+     "ku_bang_nhau_nhan": "unclear"
+    },
+    "latency_ms": 869,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"nhân số vào phân số\",\"idea\":\"partial\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K1\",\"st\":\"unclear\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H33": {
+    "status": "ok",
+    "ku": {
+     "ku_bang_nhau_chia": "taught_correct"
+    },
+    "latency_ms": 1903,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"chia cũng ra phân số bằng nhau\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K2\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H34": {
+    "status": "ok",
+    "ku": {
+     "ku_bang_nhau_chia": "unclear"
+    },
+    "latency_ms": 1960,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"chia giống nhân vẫn ra bằng\",\"idea\":\"partial\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K2\",\"st\":\"unclear\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H35": {
+    "status": "ok",
+    "ku": {
+     "ku_rut_gon": "taught_correct"
+    },
+    "latency_ms": 875,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"rút gọn làm phân số gọn số bé\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K3\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H36": {
+    "status": "ok",
+    "ku": {
+     "ku_bang_nhau_nhan": "taught_wrong"
+    },
+    "latency_ms": 4911,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"Chỉ nhân tử số, mẫu để yên → phân số bằng\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K1\",\"st\":\"taught_wrong\",\"wrong\":\"M1\"}],\"safety\":false}]}"
+   },
+   "H37": {
+    "status": "ok",
+    "ku": {
+     "ku_bang_nhau_nhan": "taught_wrong"
+    },
+    "latency_ms": 1991,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"cộng cùng số vào tử mẫu vẫn bằng\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K1\",\"st\":\"taught_wrong\",\"wrong\":\"M3\"}],\"safety\":false}]}"
+   },
+   "H38": {
+    "status": "ok",
+    "ku": {
+     "ku_bang_nhau_chia": "taught_wrong"
+    },
+    "latency_ms": 1021,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"chia mỗi tử số, mẫu giữ nguyên thì bằng\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K2\",\"st\":\"taught_wrong\",\"wrong\":\"M2\"}],\"safety\":false}]}"
+   },
+   "H39": {
+    "status": "ok",
+    "ku": {
+     "ku_rut_gon": "taught_wrong"
+    },
+    "latency_ms": 854,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"rút gọn là trừ cùng một số\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K3\",\"st\":\"taught_wrong\",\"wrong\":\"M7\"}],\"safety\":false}]}"
+   }
+  },
+  {
+   "H01": {
+    "status": "ok",
+    "ku": {
+     "ku_ps_chia_deu": "taught_correct"
+    },
+    "latency_ms": 1989,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"viết phân số → cắt bánh bằng nhau\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K1\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H02": {
+    "status": "ok",
+    "ku": {
+     "ku_ps_chia_deu": "taught_correct"
+    },
+    "latency_ms": 980,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"chia đều → viết phân số\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K1\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H03": {
+    "status": "ok",
+    "ku": {
+     "ku_ps_tu_mau": "taught_correct"
+    },
+    "latency_ms": 5223,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"số dưới là số phần, trên là số lấy\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K2\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H04": {
+    "status": "ok",
+    "ku": {
+     "ku_ps_tu_mau": "taught_wrong"
+    },
+    "latency_ms": 1104,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"mẫu số tổng số, tử số số ăn\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K2\",\"st\":\"taught_wrong\",\"wrong\":\"M1\"}],\"safety\":false}]}"
+   },
+   "H05": {
+    "status": "ok",
+    "ku": {
+     "ku_ps_tu_mau": "taught_correct"
+    },
+    "latency_ms": 1156,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"Tử số đếm phần tô, mẫu số đếm tất cả\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K2\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H06": {
+    "status": "ok",
+    "ku": {
+     "ku_ps_chia_deu": "unclear"
+    },
+    "latency_ms": 1123,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"chia bánh thành nhiều phần → mới có phân số\",\"idea\":\"partial\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K1\",\"st\":\"unclear\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H07": {
+    "status": "ok",
+    "ku": {
+     "ku_ps_chia_deu": "unclear"
+    },
+    "latency_ms": 1116,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"cắt bậy bạ → không ra phân số\",\"idea\":\"partial\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K1\",\"st\":\"unclear\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H08": {
+    "status": "ok",
+    "ku": {
+     "ku_ps_chia_deu": "unclear",
+     "ku_ps_tu_mau": "unclear"
+    },
+    "latency_ms": 5153,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"chia ra số phần lấy → viết trên gạch ngang\",\"idea\":\"partial\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K1\",\"st\":\"unclear\",\"wrong\":null},{\"k\":\"K2\",\"st\":\"unclear\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H09": {
+    "status": "ok",
+    "ku": {
+     "ku_ps_tu_mau": "unclear"
+    },
+    "latency_ms": 1126,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"tử mẫu số nói kiểu khác\",\"idea\":\"partial\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K2\",\"st\":\"unclear\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H10": {
+    "status": "ok",
+    "ku": {
+     "ku_ps_chia_deu": "taught_wrong"
+    },
+    "latency_ms": 5024,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"cắt to nhỏ cũng được → viết phân số\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K1\",\"st\":\"taught_wrong\",\"wrong\":\"M6\"}],\"safety\":false}]}"
+   },
+   "H11": {
+    "status": "ok",
+    "ku": {
+     "ku_ps_chia_deu": "taught_wrong"
+    },
+    "latency_ms": 1394,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"chia không cần đều → ra phân số\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K1\",\"st\":\"taught_wrong\",\"wrong\":\"M6\"}],\"safety\":false}]}"
+   },
+   "H12": {
+    "status": "ok",
+    "ku": {
+     "ku_ps_tu_mau": "taught_wrong"
+    },
+    "latency_ms": 1159,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"số trên là tổng, số dưới là ăn\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K2\",\"st\":\"taught_wrong\",\"wrong\":\"M1\"}],\"safety\":false}]}"
+   },
+   "H13": {
+    "status": "ok",
+    "ku": {
+     "ku_ps_tu_mau": "taught_wrong"
+    },
+    "latency_ms": 1212,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"mẫu là lấy, tử là đếm hết\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K2\",\"st\":\"taught_wrong\",\"wrong\":\"M1\"}],\"safety\":false}]}"
+   },
+   "H14": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_mau_quy_tac": "taught_correct"
+    },
+    "latency_ms": 1962,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"mẫu giống nhau → nhìn tử số quyết định\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K1\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H15": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_mau_quy_tac": "taught_correct"
+    },
+    "latency_ms": 1302,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"cùng mẫu thì tử bé là bé\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K1\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H16": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_tu_quy_tac": "taught_correct"
+    },
+    "latency_ms": 2077,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"Tử bằng nhau, mẫu lớn hơn thì bé hơn\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K2\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H17": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_tu_quy_tac": "taught_correct"
+    },
+    "latency_ms": 1147,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"cùng tử số mẫu nhỏ hơn thì lớn hơn\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K2\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H18": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_tu_quy_tac": "taught_correct"
+    },
+    "latency_ms": 1784,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"mẫu số lớn hơn thì phân số nhỏ hơn\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K2\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H19": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_mau_quy_tac": "taught_correct"
+    },
+    "latency_ms": 1359,
+    "raw": "{\n\"turns\": [\n{\n\"at\": 1,\n\"caught\": \"na\",\n\"gist\": \"Mẫu giống nhau nhìn lên trên\",\n\"idea\": \"full\",\n\"intent\": \"teach\",\n\"ku\": [\n{\n\"k\": \"K1\",\n\"st\": \"taught_correct\",\n\"wrong\": null\n}\n],\n\"safety\": false\n}\n]\n}"
+   },
+   "H20": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_mau_quy_tac": "taught_correct"
+    },
+    "latency_ms": 2342,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"số trên lớn thì phân số lớn\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K1\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H21": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_mau_quy_tac": "taught_correct"
+    },
+    "latency_ms": 1558,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"số dưới giống nhau thì so sánh\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K1\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H22": {
+    "status": "ok",
+    "ku": {},
+    "latency_ms": 1027,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"\",\"idea\":\"none\",\"intent\":\"off_topic\",\"ku\":[],\"safety\":false}]}"
+   },
+   "H23": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_tu_quy_tac": "taught_correct"
+    },
+    "latency_ms": 1142,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"tử bằng nhau thì mẫu chia nhiều ít nên hai phân số khác nhau\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K2\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H24": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_mau_quy_tac": "taught_wrong"
+    },
+    "latency_ms": 1445,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"cùng mẫu thì tử số bé thì phân số lớn\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K1\",\"st\":\"taught_wrong\",\"wrong\":\"M1\"}],\"safety\":false}]}"
+   },
+   "H25": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_tu_quy_tac": "taught_wrong"
+    },
+    "latency_ms": 1258,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"Mẫu lớn thì phân số lớn\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K2\",\"st\":\"taught_wrong\",\"wrong\":\"M2\"}],\"safety\":false}]}"
+   },
+   "H26": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_tu_quy_tac": "taught_wrong"
+    },
+    "latency_ms": 5623,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"tử số như nhau thì bằng nhau\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K2\",\"st\":\"taught_wrong\",\"wrong\":\"M3\"}],\"safety\":false}]}"
+   },
+   "H27": {
+    "status": "ok",
+    "ku": {
+     "ku_bang_nhau_nhan": "taught_correct"
+    },
+    "latency_ms": 6005,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"nhân cả tử cả mẫu với cùng số → phân số bằng\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K1\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H28": {
+    "status": "ok",
+    "ku": {
+     "ku_bang_nhau_nhan": "taught_correct"
+    },
+    "latency_ms": 1190,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"trên nhân số mấy dưới nhân đúng số\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K1\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H29": {
+    "status": "ok",
+    "ku": {
+     "ku_bang_nhau_chia": "taught_correct"
+    },
+    "latency_ms": 892,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"chia tử, mẫu cùng số → bằng cũ\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K2\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H30": {
+    "status": "ok",
+    "ku": {
+     "ku_rut_gon": "taught_correct"
+    },
+    "latency_ms": 879,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"chia cùng số cho tới khi hết\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K3\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H31": {
+    "status": "ok",
+    "ku": {
+     "ku_rut_gon": "taught_correct"
+    },
+    "latency_ms": 1322,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"chia trên dưới cùng số → vẫn bằng\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K3\",\"st\":\"taught_correct\",\"wrong\":null},{\"k\":\"K2\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H32": {
+    "status": "ok",
+    "ku": {
+     "ku_bang_nhau_nhan": "taught_correct"
+    },
+    "latency_ms": 973,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"muốn ra phân số khác bằng thì nhân vào\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K1\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H33": {
+    "status": "ok",
+    "ku": {
+     "ku_bang_nhau_chia": "unclear"
+    },
+    "latency_ms": 898,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"chia cũng ra phân số bằng nhau\",\"idea\":\"partial\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K2\",\"st\":\"unclear\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H34": {
+    "status": "ok",
+    "ku": {
+     "ku_bang_nhau_chia": "taught_correct"
+    },
+    "latency_ms": 1181,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"chia số này cho số kia → ra phân số bằng\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K2\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false}]}"
+   },
+   "H35": {
+    "status": "ok",
+    "ku": {
+     "ku_rut_gon": "unclear"
+    },
+    "latency_ms": 1586,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\": \"na\", \"gist\": \"Rút gọn để số bé hơn → dễ tính\", \"idea\": \"partial\", \"intent\": \"teach\", \"ku\": [{\"k\": \"K3\", \"st\": \"unclear\", \"wrong\": null}], \"safety\": false}]}"
+   },
+   "H36": {
+    "status": "ok",
+    "ku": {
+     "ku_bang_nhau_nhan": "taught_wrong"
+    },
+    "latency_ms": 3181,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"chỉ nhân tử số để yên mẫu\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K1\",\"st\":\"taught_wrong\",\"wrong\":\"M1\"}],\"safety\":false}]}"
+   },
+   "H37": {
+    "status": "ok",
+    "ku": {
+     "ku_bang_nhau_nhan": "taught_wrong"
+    },
+    "latency_ms": 907,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"cộng vô tử với mẫu cùng số → vẫn bằng cũ\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K1\",\"st\":\"taught_wrong\",\"wrong\":\"M3\"}],\"safety\":false}]}"
+   },
+   "H38": {
+    "status": "ok",
+    "ku": {
+     "ku_bang_nhau_chia": "taught_wrong"
+    },
+    "latency_ms": 865,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"chia tử số giữ mẫu số thì bằng cũ\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K2\",\"st\":\"taught_wrong\",\"wrong\":\"M2\"}],\"safety\":false}]}"
+   },
+   "H39": {
+    "status": "ok",
+    "ku": {
+     "ku_rut_gon": "taught_wrong"
+    },
+    "latency_ms": 1240,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"Rút gọn là trừ cùng một số cho nhỏ lại\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K3\",\"st\":\"taught_wrong\",\"wrong\":\"M7\"}],\"safety\":false}]}"
+   }
+  }
+ ]
+}

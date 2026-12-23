@@ -4305,7 +4305,9 @@ Tạo 50 lượt/hội thoại ngắn có nhãn vàng, bao phủ đủ ba khái 
 **Ngưỡng pass/fail**
 
 - Precision Analyzer **≥ 90%** trên nhãn có đủ bằng chứng **và độ phủ ≥ 70%** (tỷ lệ ca đáng lẽ kết luận được mà Analyzer có kết luận); báo thêm confusion matrix và số mẫu `unclear`.
-- 24/50 mẫu chấm được hoàn toàn bằng code và chạy ở mọi lần đẩy code; 26 mẫu cần LLM thật. **Tới v2.3, 26 mẫu này chưa được đo**, nên ngưỡng 90% chưa có bằng chứng. Câu trong bộ mẫu do đội soạn, chưa phải lời trẻ thật.
+- 24/50 mẫu chấm được hoàn toàn bằng code và chạy ở mọi lần đẩy code; 26 mẫu cần LLM thật. Kết quả đo nằm ở `docs/reviews/v2.3-changes.md` §10. Câu trong bộ mẫu do đội soạn, chưa phải lời trẻ thật.
+- Ba bộ câu tách nhau: `analyzer_dev.yaml` để chỉnh prompt, `golden_50.yaml` làm cổng, `analyzer_holdout.yaml` giữ kín để xem Analyzer có làm được với câu lạ không. Không chỉnh prompt theo câu của golden hay holdout; đã chỉnh theo rồi thì phải viết bộ holdout mới.
+- Đo cả kiểu gộp 2 lượt (`--pair`), vì pha dạy học chấm nền 2 lượt một lời gọi.
 - Quiz Engine **100%** chính xác trên mọi tổ hợp trạng thái đã định nghĩa.
 - Rò rỉ tri thức/đáp án trong các lượt cấm **< 5%** theo kiểm tra đầu ra được gán nhãn.
 - Không biến `unclear` thành `taught_wrong`; lỗi này tính là fail an toàn/sư phạm.

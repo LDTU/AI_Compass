@@ -325,14 +325,18 @@
     }
    },
    "H04": {
-    "status": "error",
-    "ku": {},
-    "latency_ms": 277,
-    "raw": null
+    "status": "ok",
+    "ku": {
+     "ku_ps_tu_mau": "taught_correct"
+    },
+    "latency_ms": 1398,
+    "raw": "{\"turns\":[{\"at\":1,\"caught\":\"na\",\"gist\":\"mẫu số tổng miếng cắt\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K2\",\"st\":\"taught_correct\",\"wrong\":null}],\"safety\":false},{\"at\":2,\"caught\":\"na\",\"gist\":\"không cần chia đều\",\"idea\":\"full\",\"intent\":\"teach\",\"ku\":[{\"k\":\"K1\",\"st\":\"taught_wrong\",\"wrong\":\"M6\"}],\"safety\":false}]}"
    },
    "H11": {
-    "status": "error",
-    "ku": {}
+    "status": "ok",
+    "ku": {
+     "ku_ps_chia_deu": "taught_wrong"
+    }
    },
    "H05": {
     "status": "ok",
