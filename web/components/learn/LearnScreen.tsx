@@ -158,7 +158,7 @@ function Lesson() {
 
   const waitingText = s.busy === "turn" && !talk.talking;
   return (
-    <main className={cx("flex h-dvh flex-col transition-colors duration-500 lg:grid lg:grid-rows-1", notebookOpen && "lg:grid-cols-[3fr_2fr]", detective ? "bg-detective-50" : "bg-bg")}>
+    <main aria-busy={!!s.busy} className={cx("flex h-dvh flex-col transition-colors duration-500 lg:grid lg:grid-rows-1", notebookOpen && "lg:grid-cols-[3fr_2fr]", detective ? "bg-detective-50" : "bg-bg")}>
       <div className="flex min-h-0 flex-1 flex-col">
         <header className="flex items-center gap-1 px-2 pt-[max(.25rem,env(safe-area-inset-top))]">
           <IconButton name="back" label={t.leave} onPress={() => setLeaving(true)} />

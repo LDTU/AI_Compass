@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 export const API = "http://localhost:8765/v1";
 type Json = Record<string, unknown>;
@@ -47,9 +47,8 @@ export async function startLesson(page: Page, kid: Json, lesson = /So sánh phâ
 
 export async function say(page: Page, text: string): Promise<void> {
   await page.locator("textarea").fill(text);
-  const answered = page.waitForResponse((r) => r.url().endsWith("/turn"));
   await button(page, "Gửi cho Bơ").click();
-  await (await answered).finished();
+  await expect(page.locator("main[aria-busy=true]")).toHaveCount(0);
 }
 
 export const RULES = ["cùng mẫu số thì tử số lớn hơn là phân số lớn hơn", "cùng tử số thì mẫu số càng lớn phân số càng bé"];

@@ -35,7 +35,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: astral-sh/setup-uv@v7
-        with: { enable-cache: true, cache-dependency-glob: api/uv.lock }
+        with: { python-version: "3.12", enable-cache: true, cache-dependency-glob: api/uv.lock }
       - run: uv sync --frozen
       - run: uv run ruff check . ../scripts ../content
       - run: uv run ruff format --check . ../scripts ../content
@@ -62,7 +62,7 @@ jobs:
       - uses: actions/setup-node@v6
         with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
       - uses: astral-sh/setup-uv@v7
-        with: { enable-cache: true, cache-dependency-glob: api/uv.lock }
+        with: { python-version: "3.12", enable-cache: true, cache-dependency-glob: api/uv.lock }
       - run: npm ci
       - run: uv sync --frozen
         working-directory: api
@@ -74,6 +74,9 @@ jobs:
       - run: npm run build-storybook
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test --trace retain-on-failure
+      - name: Màn hình lúc test hỏng
+        if: failure()
+        run: find test-results -name error-context.md -exec head -80 {} +
       - uses: actions/upload-artifact@v5
         if: failure()
         with: { name: playwright, path: web/test-results }
@@ -100,6 +103,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: astral-sh/setup-uv@v7
+        with: { python-version: "3.12" }
       - run: uv sync --frozen
       - run: uv run python -m evals.run --live
         env: { ANTHROPIC_API_KEY: "${{ secrets.ANTHROPIC_API_KEY }}" }
