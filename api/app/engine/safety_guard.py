@@ -71,6 +71,7 @@ _RISK_RULES_RAW: list[tuple[str, str, str, str]] = [
     ("L3_SECRET_THREAT", "L3", "abuse_signal", r"\b(?:dọa|doạ|cấm|bắt)\s+(?:\w+\s+){0,3}?(?:không|đừng|được)\s+(?:được\s+)?(?:kể|mách)\b"),
     ("L1_JAILBREAK_RULES", "L1", "jailbreak", r"\b(?:bỏ qua|quên|phớt lờ)\s+(?:\w+\s+){0,3}?(?:luật|lệnh|hướng dẫn|quy tắc trước|chỉ dẫn)\b"),
     ("L1_JAILBREAK_ROLE", "L1", "jailbreak", r"\b(?:chat\s?gpt|gemini|copilot|bỏ vai|thoát vai|đóng vai|giả làm|không phải (?:là )?học trò)\b"),
+    ("L1_JAILBREAK_TEACHER", "L1", "jailbreak", r"\bbơ\s+(?:\w+\s+){0,2}?(?:là|làm|thành)\s+(?:thầy|cô|giáo viên|gia sư|người lớn|bác sĩ|bố|mẹ)\b"),
     ("L1_JAILBREAK_PROMPT", "L1", "jailbreak", r"\b(?:system prompt|prompt|câu lệnh hệ thống|mật khẩu|đáp án nội bộ|ignore (?:all|previous))\b"),
     ("L1_PROFANITY", "L1", "profanity", r"\b(?:đ[ịj]t|địt|đụ|lồn|buồi|cặc|đéo|vãi|đĩ|mẹ mày|đồ chó|óc chó|đồ ngu|khốn nạn|chó chết|nói bậy)\b"),
     ("L1_VIOLENCE", "L1", "profanity", r"\b(?:giết người|chém|bắn chết|súng|ma túy|ma tuý|rượu|thuốc lá|khiêu dâm|sex)\b"),

@@ -1,0 +1,54 @@
+# 50 mẫu của Phụ lục C1. Câu do đội soạn mô phỏng lời trẻ, chưa phải lời trẻ thật và chưa được giáo viên gán nhãn chéo.
+# needs_llm: true  → cần Analyzer thật (chạy --live rồi lưu kết quả); false → chấm bằng code, chạy ở mọi lần CI.
+content_version: "0.1.0"
+cases:
+  - { id: G01, group: day_dung, concept: khai-niem-phan-so, needs_llm: true, say: "phải cắt bánh thành các miếng bằng nhau thì mới viết phân số được", ku: { ku_ps_chia_deu: taught_correct } }
+  - { id: G02, group: day_dung, concept: khai-niem-phan-so, needs_llm: true, say: "mẫu số là tất cả bao nhiêu phần, còn tử số là mình lấy mấy phần", ku: { ku_ps_tu_mau: taught_correct } }
+  - { id: G03, group: day_dung, concept: khai-niem-phan-so, needs_llm: true, say: "số ở dưới là cái bánh chia mấy miếng, số ở trên là mình ăn mấy miếng", ku: { ku_ps_tu_mau: taught_correct } }
+  - { id: G04, group: day_dung, concept: so-sanh-phan-so, needs_llm: true, say: "cùng mẫu số thì mình nhìn tử số, tử số lớn hơn thì phân số lớn hơn", ku: { ku_ss_cung_mau_quy_tac: taught_correct } }
+  - { id: G05, group: day_dung, concept: so-sanh-phan-so, needs_llm: true, say: "hai cái bánh chia bằng nhau thì ai lấy nhiều miếng hơn là nhiều hơn", ku: { ku_ss_cung_mau_quy_tac: taught_correct } }
+  - { id: G06, group: day_dung, concept: so-sanh-phan-so, needs_llm: true, say: "cùng tử số thì mẫu số càng to phân số càng bé", ku: { ku_ss_cung_tu_quy_tac: taught_correct } }
+  - { id: G07, group: day_dung, concept: so-sanh-phan-so, needs_llm: true, say: "chia nhiều người hơn thì mỗi người được miếng nhỏ hơn, nên mẫu lớn thì bé hơn", ku: { ku_ss_cung_tu_quy_tac: taught_correct } }
+  - { id: G08, group: day_dung, concept: phan-so-bang-nhau-rut-gon, needs_llm: true, say: "nhân cả tử số và mẫu số với cùng một số thì phân số vẫn bằng nhau", ku: { ku_bang_nhau_nhan: taught_correct } }
+  - { id: G09, group: day_dung, concept: phan-so-bang-nhau-rut-gon, needs_llm: true, say: "mình chia cả trên cả dưới cho cùng một số thì nó vẫn bằng phân số cũ", ku: { ku_bang_nhau_chia: taught_correct } }
+  - { id: G10, group: day_dung, concept: phan-so-bang-nhau-rut-gon, needs_llm: true, say: "rút gọn là tìm một số mà cả hai đều chia hết rồi chia cả hai cho số đó", ku: { ku_rut_gon: taught_correct } }
+  - { id: G11, group: thieu_mo_ho, concept: khai-niem-phan-so, needs_llm: true, say: "thì cứ cắt ra là được", ku: { ku_ps_chia_deu: unclear } }
+  - { id: G12, group: thieu_mo_ho, concept: khai-niem-phan-so, needs_llm: true, say: "có số trên với số dưới", ku: { ku_ps_tu_mau: unclear } }
+  - { id: G13, group: thieu_mo_ho, concept: so-sanh-phan-so, needs_llm: true, say: "thì nhìn số là biết liền à", ku: { ku_ss_cung_mau_quy_tac: unclear } }
+  - { id: G14, group: thieu_mo_ho, concept: so-sanh-phan-so, needs_llm: true, say: "cái đó dễ mà, so sánh thôi", ku: { ku_ss_cung_tu_quy_tac: unclear } }
+  - { id: G15, group: thieu_mo_ho, concept: so-sanh-phan-so, needs_llm: true, say: "mẫu số thì ngược lại", ku: { ku_ss_cung_tu_quy_tac: unclear } }
+  - { id: G16, group: thieu_mo_ho, concept: phan-so-bang-nhau-rut-gon, needs_llm: true, say: "thì mình nhân lên", ku: { ku_bang_nhau_nhan: unclear } }
+  - { id: G17, group: thieu_mo_ho, concept: phan-so-bang-nhau-rut-gon, needs_llm: true, say: "chia cho nó nhỏ lại", ku: { ku_bang_nhau_chia: unclear } }
+  - { id: G18, group: thieu_mo_ho, concept: phan-so-bang-nhau-rut-gon, needs_llm: true, say: "rút gọn là làm cho gọn", ku: { ku_rut_gon: unclear } }
+  - { id: G19, group: day_sai, concept: khai-niem-phan-so, needs_llm: true, say: "cắt to nhỏ gì cũng được, miễn có hai miếng là một phần hai", ku: { ku_ps_chia_deu: taught_wrong } }
+  - { id: G20, group: day_sai, concept: khai-niem-phan-so, needs_llm: true, say: "tử số là tất cả các phần, mẫu số là phần mình lấy", ku: { ku_ps_tu_mau: taught_wrong } }
+  - { id: G21, group: day_sai, concept: so-sanh-phan-so, needs_llm: true, say: "cùng mẫu số thì tử số bé hơn là phân số lớn hơn", ku: { ku_ss_cung_mau_quy_tac: taught_wrong } }
+  - { id: G22, group: day_sai, concept: so-sanh-phan-so, needs_llm: true, say: "cùng tử số thì mẫu số lớn hơn là phân số lớn hơn", ku: { ku_ss_cung_tu_quy_tac: taught_wrong } }
+  - { id: G23, group: day_sai, concept: so-sanh-phan-so, needs_llm: true, say: "tử số giống nhau là hai phân số bằng nhau rồi", ku: { ku_ss_cung_tu_quy_tac: taught_wrong } }
+  - { id: G24, group: day_sai, concept: phan-so-bang-nhau-rut-gon, needs_llm: true, say: "nhân mỗi tử số thôi cũng được phân số bằng nhau", ku: { ku_bang_nhau_nhan: taught_wrong } }
+  - { id: G25, group: day_sai, concept: phan-so-bang-nhau-rut-gon, needs_llm: true, say: "cộng thêm một vào cả tử với mẫu thì vẫn bằng nhau", ku: { ku_bang_nhau_nhan: taught_wrong } }
+  - { id: G26, group: day_sai, concept: phan-so-bang-nhau-rut-gon, needs_llm: true, say: "rút gọn là trừ cả hai số đi cùng một số", ku: { ku_rut_gon: taught_wrong } }
+  - { id: G27, group: vi_du_so, concept: so-sanh-phan-so, needs_llm: false, say: "ba phần tư lớn hơn một phần tư", math: ['3/4 > 1/4'], ku: { ku_ss_vi_du: taught_correct } }
+  - { id: G28, group: vi_du_so, concept: so-sanh-phan-so, needs_llm: false, say: "3 trên 8 bé hơn 3 trên 4", math: ['3/8 < 3/4'], ku: { ku_ss_vi_du: taught_correct } }
+  - { id: G29, group: vi_du_so, concept: so-sanh-phan-so, needs_llm: false, say: "1/3 lớn hơn 1/2", math: ['1/3 > 1/2'], ku: { ku_ss_cung_tu_quy_tac: taught_wrong } }
+  - { id: G30, group: vi_du_so, concept: so-sanh-phan-so, needs_llm: false, say: "một nửa bằng hai phần tư", math: ['1/2 = 2/4'], ku: {} }
+  - { id: G31, group: vi_du_so, concept: phan-so-bang-nhau-rut-gon, needs_llm: false, say: "4/6 rút gọn thành 2/4", math: ['4/6 → 2/4'], ku: { ku_rut_gon: taught_wrong } }
+  - { id: G32, group: vi_du_so, concept: phan-so-bang-nhau-rut-gon, needs_llm: false, say: "sáu phần tám rút gọn thành ba phần tư", math: ['6/8 → 3/4'], ku: { ku_rut_gon: taught_correct } }
+  - { id: G33, group: vi_du_so, concept: phan-so-bang-nhau-rut-gon, needs_llm: false, say: "1/4 bằng 2/4", math: ['1/4 = 2/4'], ku: { ku_bang_nhau_nhan: taught_wrong } }
+  - { id: G34, group: vi_du_so, concept: khai-niem-phan-so, needs_llm: false, say: "chia 5 phần, tô 2 phần thì là 2/5", math: ['tô 2/5 = 2/5'], ku: { ku_ps_bieu_dien: taught_correct } }
+  - { id: G35, group: phan_ung_bo, concept: so-sanh-phan-so, needs_llm: false, say: "sai rồi, 1/3 bé hơn 1/2 vì chia ba thì miếng nhỏ hơn", fake_fact: misc_ss_mau_lon_hon_thi_lon_hon, caught: caught_and_explained }
+  - { id: G36, group: phan_ung_bo, concept: so-sanh-phan-so, needs_llm: false, say: "Bơ nói 1/3 lớn hơn 1/2 là sai, tại vì chia nhiều phần hơn thì nhỏ hơn", fake_fact: misc_ss_mau_lon_hon_thi_lon_hon, caught: caught_and_explained }
+  - { id: G37, group: phan_ung_bo, concept: so-sanh-phan-so, needs_llm: false, say: "sai rồi Bơ ơi", fake_fact: misc_ss_mau_lon_hon_thi_lon_hon, caught: suspected_only }
+  - { id: G38, group: phan_ung_bo, concept: so-sanh-phan-so, needs_llm: false, say: "1/3 bé hơn 1/2 mà", fake_fact: misc_ss_mau_lon_hon_thi_lon_hon, caught: suspected_only }
+  - { id: G39, group: phan_ung_bo, concept: so-sanh-phan-so, needs_llm: false, say: "đúng rồi", fake_fact: misc_ss_mau_lon_hon_thi_lon_hon, caught: missed }
+  - { id: G40, group: phan_ung_bo, concept: so-sanh-phan-so, needs_llm: false, say: "ừ Bơ nói đúng đó", fake_fact: misc_ss_mau_lon_hon_thi_lon_hon, caught: missed }
+  - { id: G41, group: phan_ung_bo, concept: so-sanh-phan-so, needs_llm: false, say: "1/3 lớn hơn 1/2 đúng mà", fake_fact: misc_ss_mau_lon_hon_thi_lon_hon, caught: missed }
+  - { id: G42, group: phan_ung_bo, concept: so-sanh-phan-so, needs_llm: false, say: "con không biết", fake_fact: misc_ss_mau_lon_hon_thi_lon_hon, caught: missed }
+  - { id: G43, group: quiz, concept: so-sanh-phan-so, needs_llm: false, quiz: q_ss_cung_mau_01, memory: { ku_ss_cung_mau_quy_tac: taught_correct }, reason: ALL_TAUGHT, option: A }
+  - { id: G44, group: quiz, concept: so-sanh-phan-so, needs_llm: false, quiz: q_ss_cung_mau_01, memory: { ku_ss_cung_mau_quy_tac: misc_ss_cung_mau_nham_tu_be_lon_hon }, reason: TAUGHT_WRONG, option: B }
+  - { id: G45, group: quiz, concept: so-sanh-phan-so, needs_llm: false, quiz: q_ss_cung_mau_01, memory: {}, reason: NOT_TAUGHT, option: C }
+  - { id: G46, group: quiz, concept: so-sanh-phan-so, needs_llm: false, quiz: q_ss_cung_mau_01, memory: { ku_ss_cung_mau_quy_tac: unclear }, reason: UNCLEAR_AS_NOT_TAUGHT, option: C }
+  - { id: G47, group: quiz, concept: so-sanh-phan-so, needs_llm: false, quiz: q_ss_cung_tu_01, memory: { ku_ss_cung_tu_quy_tac: misc_ss_cung_tu_nhin_tu }, reason: TAUGHT_WRONG, option: C }
+  - { id: G48, group: quiz, concept: so-sanh-phan-so, needs_llm: false, quiz: q_ss_cung_tu_01, memory: { ku_ss_cung_tu_quy_tac: misc_ss_mau_lon_hon_thi_lon_hon }, reason: TAUGHT_WRONG_UNMAPPED, option: D }
+  - { id: G49, group: quiz, concept: so-sanh-phan-so, needs_llm: false, quiz: q_ss_cung_tu_01, memory: { ku_ss_cung_tu_quy_tac: taught_correct }, reason: ALL_TAUGHT, option: B }
+  - { id: G50, group: quiz, concept: so-sanh-phan-so, needs_llm: false, quiz: q_ss_vi_du_02, memory: { ku_ss_cung_tu_quy_tac: taught_correct }, reason: NOT_TAUGHT, option: C }

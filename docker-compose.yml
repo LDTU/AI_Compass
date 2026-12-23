@@ -1,0 +1,49 @@
+# web + api + db cho máy phát triển. Chuẩn bị: python scripts/gen_env.py
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: hoctroai
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?chạy scripts/gen_env.py trước}
+      APP_OWNER_PASSWORD: ${APP_OWNER_PASSWORD:?}
+      APP_RUNTIME_PASSWORD: ${APP_RUNTIME_PASSWORD:?}
+    volumes:
+      - db:/var/lib/postgresql/data
+      - ./infra/db/init:/docker-entrypoint-initdb.d:ro
+    ports: ["127.0.0.1:5432:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d hoctroai -h 127.0.0.1"]
+      interval: 3s
+      retries: 20
+
+  # Tạo bảng và nạp nội dung (bản nháp) rồi thoát
+  migrate:
+    build: { context: ., dockerfile: api/Dockerfile }
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://app_runtime:${APP_RUNTIME_PASSWORD}@db:5432/hoctroai
+      DATABASE_OWNER_URL: postgresql+asyncpg://app_owner:${APP_OWNER_PASSWORD}@db:5432/hoctroai
+    command: sh -c "alembic upgrade head && python ../scripts/seed_content.py --allow-draft"
+    depends_on:
+      db: { condition: service_healthy }
+
+  api:
+    build: { context: ., dockerfile: api/Dockerfile }
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://app_runtime:${APP_RUNTIME_PASSWORD}@db:5432/hoctroai
+      DATABASE_OWNER_URL: ""   # tiến trình phục vụ không giữ quyền app_owner
+    ports: ["127.0.0.1:8000:8000"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  web:
+    build:
+      context: ./web
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000/v1}
+    ports: ["127.0.0.1:3000:80"]
+    depends_on: [api]
+
+volumes:
+  db:

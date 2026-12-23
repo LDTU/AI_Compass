@@ -54,7 +54,7 @@ async def seed(db: AsyncSession, bundle: Bundle, approver_id, *, draft: bool) ->
         return "đã có sẵn, không đổi"
     await db.execute(
         update(Topic)
-        .where(Topic.code == t.topic, Topic.grade == t.grade, Topic.textbook_series == t.textbook_series, Topic.is_active)
+        .where(Topic.code == t.topic, Topic.grade == t.grade, Topic.textbook_series == t.textbook_series)
         .values(is_active=False)
     )
     db.add(
@@ -78,7 +78,8 @@ async def seed(db: AsyncSession, bundle: Bundle, approver_id, *, draft: bool) ->
         db.add(
             ConceptRow(
                 id=c.id, topic_id=topic_id, code=c.code, name=c.name, order_index=c.order_index,
-                prerequisite_concept_id=c.prerequisite_id, anchor_problem=c.anchor_problem, anchor_widget_json=c.anchor_widget,
+                prerequisite_concept_id=c.prerequisite_id, anchor_problem=c.anchor_problem,
+                anchor_widget_json=c.anchor_widget,
             )
         )  # fmt: skip
         await db.flush()
