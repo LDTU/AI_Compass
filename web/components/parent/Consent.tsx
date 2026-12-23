@@ -4,13 +4,15 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import * as z from "zod/mini";
-import { SCOPES } from "@/copy/parent";
+import { adult, SCOPES } from "@/copy/parent";
 import { ApiError, get, post } from "@/lib/api";
 import { consentList, type Scope } from "@/lib/schemas";
 import { useRole } from "@/lib/use-auth";
 import { Bo } from "../bo/Bo";
-import { Button, cx, Notice } from "../ui/ui";
-import { Card, day, Field, Page, Problem } from "./ui";
+import { Button, Notice } from "../ui/ui";
+import { Card, day, Field, goTo, Page, Problem, toFamily } from "./ui";
+
+const t = adult.consent;
 
 const ORDER = Object.keys(SCOPES) as Scope[];
 const lookup = z.object({ class_name: z.string(), recipient_name: z.string() });
@@ -29,6 +31,7 @@ export function Consent() {
   const [agreed, setAgreed] = useState<Scope[]>([]);
   const [failure, setFailure] = useState<unknown>(null);
   const [codeProblem, setCodeProblem] = useState("");
+  const [todo, setTodo] = useState(""); // còn thiếu gì trước khi đưa máy cho con
   const [saving, setSaving] = useState(false);
   if (!me) return null;
 
@@ -36,17 +39,38 @@ export function Consent() {
   const offered = ORDER.filter((s) => !active.has(s));
   const picked = offered.filter((s) => chosen.includes(s));
 
+  function needCode() {
+    setCodeProblem(t.needCode);
+    goTo("class-code");
+  }
   async function find() {
     setFailure(null);
     setCodeProblem("");
+    if (code.trim().length < 6) return needCode();
     try {
       const found = await get(lookup, `/classes/lookup?invite_code=${encodeURIComponent(code.trim())}`);
       setRecipient({ code: code.trim(), name: found.recipient_name });
+      setTodo(t.checkRecipient(found.recipient_name));
     } catch (e) {
       setRecipient(null);
-      if (e instanceof ApiError && e.code === "NOT_FOUND") setCodeProblem("Không có lớp nào dùng mã này. Hỏi lại giáo viên để lấy đúng mã.");
+      if (e instanceof ApiError && e.code === "NOT_FOUND") setCodeProblem(t.badCode);
       else setFailure(e);
     }
+  }
+
+  /** Nút luôn bấm được; còn thiếu gì thì nói rõ và đưa con trỏ tới đó. */
+  function proceed() {
+    setAgreed([]);
+    setFailure(null);
+    setTodo("");
+    if (!active.has("app_use") && !chosen.includes("app_use")) {
+      setTodo(t.needUse);
+      return goTo("scope-app_use");
+    }
+    if (!picked.length) return setTodo(t.needAny);
+    // Bố mẹ phải thấy tên người nhận trước khi đồng ý chia sẻ (§13.3)
+    if (picked.includes("teacher_csv_share") && !recipient) return void find();
+    setStep(0);
   }
 
   async function save(yes: Scope[]) {
@@ -82,43 +106,43 @@ export function Consent() {
   }
 
   const leaving = data?.deletion_due_at;
-  const needsClass = chosen.includes("teacher_csv_share") && !recipient;
   return (
-    <Page title="Đồng ý sử dụng" back={{ href: "/family/", label: "Về hồ sơ gia đình" }}>
+    <Page title={t.title} back={toFamily}>
       <p>
-        Mỗi mục là một lựa chọn riêng và rút lại được bất cứ lúc nào. Sau khi bố mẹ chọn, đưa máy để con tự trả lời.{" "}
-        <a href="/privacy/" className="font-bold underline underline-offset-4">Đọc chi tiết về dữ liệu của con</a>
+        {t.lead}{" "}
+        <a href="/privacy/" className="font-bold underline underline-offset-4">{t.more}</a>
       </p>
       <Problem error={error ?? failure} />
-      {leaving && <Notice>Đã nhận yêu cầu xóa. Toàn bộ dữ liệu của con sẽ được xóa trước ngày {day(leaving)}, nên không thể đồng ý thêm.</Notice>}
-      {data && offered.length === 0 && <p>Đã đồng ý đủ các mục.</p>}
+      {leaving && <Notice>{adult.deletionDue(day(leaving))} {t.noMore}</Notice>}
+      {data && offered.length === 0 && <p>{t.allDone}</p>}
       {data && !leaving && offered.map((s) => {
         const on = chosen.includes(s);
         return (
-          <Card key={s} className={cx("flex flex-col gap-3", on && "!border-bo-600")}>
+          <Card key={s} chosen={on} className="flex flex-col gap-3">
             <label className="flex min-h-touch cursor-pointer items-start gap-3">
-              <input type="checkbox" checked={on} onChange={() => setChosen(on ? chosen.filter((x) => x !== s) : [...chosen, s])} className="mt-1 size-6 shrink-0 accent-bo-600" />
+              <input id={`scope-${s}`} type="checkbox" checked={on} onChange={() => { setChosen(on ? chosen.filter((x) => x !== s) : [...chosen, s]); setTodo(""); }} className="mt-1 size-6 shrink-0 accent-bo-600" />
               <span>
-                <span className="block text-lg font-bold">{SCOPES[s].title}{SCOPES[s].required && " (cần để bắt đầu)"}</span>
+                <span className="block text-lg font-bold">{SCOPES[s].title}{SCOPES[s].required && ` ${t.required}`}</span>
                 <span className="block">{SCOPES[s].body}</span>
               </span>
             </label>
             {s === "teacher_csv_share" && on && (
               <div className="flex flex-col gap-3 pl-9">
                 <div className="flex items-end gap-3">
-                  <div className="flex-1"><Field id="class-code" label="Mã lớp giáo viên gửi" value={code} error={codeProblem} autoCapitalize="characters" onChange={(e) => { setCode(e.target.value.toUpperCase()); setRecipient(null); setCodeProblem(""); }} /></div>
-                  <Button tone="paper" className="!min-h-touch !text-lg" isDisabled={code.trim().length < 6} onPress={() => void find()}>Tìm lớp</Button>
+                  <div className="flex-1"><Field id="class-code" label={t.code} value={code} error={codeProblem} autoCapitalize="characters" onChange={(e) => { setCode(e.target.value.toUpperCase()); setRecipient(null); setCodeProblem(""); setTodo(""); }} /></div>
+                  <Button tone="paper" size="sm" onPress={() => void find()}>{t.find}</Button>
                 </div>
-                {recipient && <p className="font-semibold">Người nhận dữ liệu: {recipient.name}</p>}
+                {recipient && <p className="font-semibold">{t.recipient(recipient.name)}</p>}
               </div>
             )}
           </Card>
         );
       })}
       {!leaving && offered.length > 0 && (
-        <Button isDisabled={!picked.length || needsClass || (!active.has("app_use") && !chosen.includes("app_use"))} onPress={() => { setAgreed([]); setFailure(null); setStep(0); }}>
-          Đồng ý, đưa máy cho con
-        </Button>
+        <>
+          {todo && <Notice tone={recipient && todo === t.checkRecipient(recipient.name) ? "info" : "warn"}>{todo}</Notice>}
+          <Button onPress={proceed}>{t.submit}</Button>
+        </>
       )}
     </Page>
   );
@@ -138,11 +162,11 @@ function AskKid({ scope, saving, onAnswer }: { scope: Scope; saving: boolean; on
     <main className="paper-grid grid min-h-dvh place-items-center p-5">
       <div className="flex w-full max-w-md flex-col items-center gap-5 text-center text-kid">
         <Bo mood="talking" className="h-52" />
-        <h1 ref={title} tabIndex={-1} className="text-3xl outline-none">Bơ hỏi con nè</h1>
+        <h1 ref={title} tabIndex={-1} className="text-3xl outline-none">{t.askKid}</h1>
         <p className="text-bubble font-semibold">{SCOPES[scope].kid}</p>
-        <p>Con nói “không” cũng được, và dừng lúc nào cũng được.</p>
+        <p>{t.kidFree}</p>
         <Button wide isDisabled={locked} onPress={() => onAnswer(true)}>{SCOPES[scope].kidYes}</Button>
-        <Button wide tone="paper" isDisabled={locked} onPress={() => onAnswer(false)}>Con không muốn</Button>
+        <Button wide tone="paper" isDisabled={locked} onPress={() => onAnswer(false)}>{t.kidNo}</Button>
       </div>
     </main>
   );

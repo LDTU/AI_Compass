@@ -15,7 +15,7 @@ import { Bo } from "../bo/Bo";
 import { Button, Notice, Sheet } from "../ui/ui";
 import { StaticBar } from "./FractionBar";
 import { NoteBadge } from "./Notebook";
-import { TruthCard } from "./TruthCard";
+import { CardPage } from "./TruthCard";
 
 const t = vi.pick;
 const DEMO = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
@@ -62,19 +62,14 @@ export function PickScreen() {
   const topic = data?.topics[0];
 
   // Bài cũ dừng lúc Bơ còn nói sai: bỏ bài đó thì vẫn phải thấy điều đúng trước
-  if (correcting && conflict?.card)
-    return (
-      <main className="paper-grid grid min-h-dvh place-items-center p-4">
-        <div className="w-full max-w-xl"><TruthCard card={conflict.card} onAck={startOver} /></div>
-      </main>
-    );
+  if (correcting && conflict?.card) return <CardPage card={conflict.card} onAck={startOver} />;
   return (
-    <main className="paper-grid min-h-dvh px-4 py-6">
+    <main className="paper-grid min-h-dvh px-4 py-6 text-kid">
       <div className="mx-auto flex max-w-3xl flex-col gap-6">
         <header className="flex items-end gap-4">
           <Bo mood="talking" className="h-32 shrink-0 sm:h-44" />
           <div className="mb-3 rounded-bubble rounded-bl-sm bg-bo-100 px-5 py-3">
-            <p className="text-kid font-semibold">{t.hello(auth.profile.nickname)}</p>
+            <p className="font-semibold">{t.hello(auth.profile.nickname)}</p>
             <h1 className="text-2xl sm:text-3xl">{t.title}</h1>
           </div>
         </header>
@@ -84,7 +79,7 @@ export function PickScreen() {
             {problem || vi.problem.offline} {isError && <Button tone="quiet" onPress={() => void refetch()}>{vi.problem.retry}</Button>}
           </Notice>
         )}
-        {!data && !isError && <p role="status" className="text-kid text-ink-soft">{t.loading}</p>}
+        {!data && !isError && <p role="status" className="text-ink-soft">{t.loading}</p>}
         {data && !topic?.concepts.length && <Notice>{t.empty}</Notice>}
         <ul className="flex flex-col gap-4">
           {topic?.concepts.map((c) => (
@@ -104,7 +99,7 @@ export function PickScreen() {
             </li>
           ))}
         </ul>
-        {DEMO && <Button tone="detective" icon="search" isDisabled={busy} onPress={() => void open({ concept_code: "so-sanh-phan-so", input_mode, demo: true })}>{t.demo}</Button>}
+        {DEMO && !!topic?.concepts.length && <Button tone="paper" icon="search" isDisabled={busy} onPress={() => void open({ concept_code: "so-sanh-phan-so", input_mode, demo: true })}>{t.demo}</Button>}
         <Button tone="quiet" className="self-center" onPress={() => setAuth(null)}>{t.leave}</Button>
       </div>
       <Sheet open={!!conflict && !correcting} title={conflict ? t.paused(conflict.name) : ""} onClose={() => setConflict(null)}>

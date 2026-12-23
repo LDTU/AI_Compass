@@ -1,8 +1,12 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { CHALLENGE_TEXT, LEVEL_TEXT, SCOPES } from "@/copy/parent";
+import { crash, lost } from "@/copy/crash";
+import * as parent from "@/copy/parent";
+import { shared } from "@/copy/shared";
+import * as site from "@/copy/site";
 import { vi } from "@/copy/vi";
 import { inAppBrowser } from "@/lib/browser";
+import { bubble } from "@/lib/bubble";
 import { moodOf, type MoodInput } from "@/lib/mood";
 import { readSse } from "@/lib/sse";
 
@@ -25,6 +29,30 @@ describe("readSse", () => {
   });
   it("đọc đúng khi mỗi gói chỉ một byte", async () => {
     expect(await collect(stream(...Array.from(bytes, (b) => Uint8Array.of(b))))).toEqual(want);
+  });
+});
+
+describe("bong bóng của Bơ", () => {
+  const line = (text: string) => ({ text });
+  const claim = line("1/3 lớn hơn 1/2");
+  const reply = [line("Bơ ghi lời bạn nhỏ"), line("Tới giờ làm thám tử"), claim];
+  const texts = (...args: Parameters<typeof bubble>) => bubble(...args).map((l) => l.text);
+
+  it.each([
+    ["chưa kịp nói câu nào", { talking: true, current: null }, ["Bơ ghi lời bạn nhỏ"]],
+    ["đang báo trước", { talking: true, current: "Tới giờ làm thám tử" }, ["Tới giờ làm thám tử"]],
+    ["đang nói câu sai", { talking: true, current: claim.text }, [claim.text]],
+    ["nói xong", { talking: false, current: null }, [claim.text]],
+  ])("câu sai chỉ hiện khi Bơ nói tới nó: %s", (_, talk, want) => expect(texts(reply, talk, claim, false)).toEqual(want));
+  it("câu sai đứng yên trên các câu gợi mở sau đó", () => {
+    expect(texts([line("Vì sao vậy?")], { talking: true, current: "Vì sao vậy?" }, claim, false)).toEqual([claim.text, "Vì sao vậy?"]);
+    expect(texts([claim, line("Bơ chờ nè")], { talking: false, current: null }, claim, false)).toEqual([claim.text, "Bơ chờ nè"]);
+  });
+  it("nhiều câu thì đi theo câu đang đọc", () => {
+    const lines = ["a", "b", "c"].map(line);
+    expect(texts(lines, { talking: true, current: "b" }, null, false)).toEqual(["a", "b"]);
+    expect(texts(lines, { talking: false, current: null }, null, false)).toEqual(["b", "c"]);
+    expect(texts(lines, { talking: false, current: null }, null, true)).toEqual(["c"]);
   });
 });
 
@@ -52,11 +80,11 @@ it("nhận ra trình duyệt trong Zalo và Facebook", () => {
 describe("chữ trên giao diện", () => {
   const strings = (v: unknown): string[] => (typeof v === "string" ? [v] : typeof v === "function" ? [] : Object.values(v as object).flatMap(strings));
   const kid = strings(vi);
-  const all = [...kid, ...strings([SCOPES, LEVEL_TEXT, CHALLENGE_TEXT])];
+  const all = [...kid, ...strings([{ ...parent }, shared, { ...site }, crash, lost])];
 
   it("không chê, không xếp loại", () => {
     const banned = /điểm kém|\byếu\b|kém cỏi|thành thạo|thất bại|sai rồi|xếp hạng|dốt/i;
-    expect(all.filter((s) => banned.test(s))).toEqual([]);
+    expect(all.filter((s) => banned.test(s.replace("không xếp hạng", "")))).toEqual([]); // trang đầu hứa là không xếp hạng
   });
   it("câu cho bé ngắn", () => {
     expect(kid.filter((s) => s.split(/(?<=[.!?…])\s/).some((x) => x.split(/\s+/).length > 20))).toEqual([]);

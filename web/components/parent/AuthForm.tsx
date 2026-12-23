@@ -6,17 +6,19 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
+import { adult } from "@/copy/parent";
 import { post } from "@/lib/api";
 import { setAuth } from "@/lib/auth";
 import { auth } from "@/lib/schemas";
 import { Button } from "../ui/ui";
 import { Field, Page, Problem } from "./ui";
 
+const t = adult.auth;
 const form = z.object({
   role: z.enum(["parent", "teacher"]),
-  login_id: z.string().trim().refine((v) => /.@./.test(v) || /^[\d\s+.-]{9,16}$/.test(v), "Nhập email hoặc số điện thoại."),
-  password: z.string().min(8, "Mật khẩu cần ít nhất 8 ký tự."),
-  nickname: z.string().trim().min(1, "Nhập tên muốn hiển thị.").max(40),
+  login_id: z.string().trim().refine((v) => /.@./.test(v) || /^[\d\s+.-]{9,16}$/.test(v), t.needLoginId),
+  password: z.string().min(8, t.needPassword),
+  nickname: z.string().trim().min(1, t.needNickname).max(40),
   teacher_invite_code: z.string().trim(),
 });
 type Values = z.infer<typeof form>;
@@ -48,24 +50,24 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
   }
 
   return (
-    <Page title={signup ? "Tạo tài khoản" : "Đăng nhập"}>
+    <Page title={signup ? t.register : t.login}>
       <form noValidate onSubmit={handleSubmit(submit)} className="flex flex-col gap-5">
         {signup && (
-          <Field id="role" label="Bạn là" {...register("role")}>
-            <option value="parent">Bố, mẹ hoặc người giám hộ</option>
-            <option value="teacher">Giáo viên</option>
+          <Field id="role" label={t.role} {...register("role")}>
+            <option value="parent">{t.parent}</option>
+            <option value="teacher">{t.teacher}</option>
           </Field>
         )}
-        {signup && <Field id="nickname" label="Tên hiển thị" hint={teacher ? "Phụ huynh sẽ thấy tên này khi được hỏi chia sẻ dữ liệu, ví dụ “Cô Hoa”." : "Ví dụ “Mẹ Mun”."} error={errors.nickname?.message} autoComplete="nickname" {...register("nickname")} />}
-        <Field id="login_id" label="Email hoặc số điện thoại" error={errors.login_id?.message} autoComplete="username" {...register("login_id")} />
-        <Field id="password" type="password" label="Mật khẩu" hint={signup ? "Ít nhất 8 ký tự." : undefined} error={errors.password?.message} autoComplete={signup ? "new-password" : "current-password"} {...register("password")} />
-        {teacher && <Field id="teacher_invite_code" label="Mã mời giáo viên" hint="Mã do đội Học Trò AI gửi." {...register("teacher_invite_code")} />}
+        {signup && <Field id="nickname" label={t.nickname} hint={teacher ? t.nicknameTeacher : t.nicknameParent} error={errors.nickname?.message} autoComplete="nickname" {...register("nickname")} />}
+        <Field id="login_id" label={t.loginId} error={errors.login_id?.message} autoComplete="username" {...register("login_id")} />
+        <Field id="password" type="password" label={t.password} hint={signup ? t.passwordHint : undefined} error={errors.password?.message} autoComplete={signup ? "new-password" : "current-password"} {...register("password")} />
+        {teacher && <Field id="teacher_invite_code" label={t.inviteCode} hint={t.inviteCodeHint} {...register("teacher_invite_code")} />}
         <Problem error={failure} />
-        <Button type="submit" isDisabled={isSubmitting}>{signup ? "Tạo tài khoản" : "Đăng nhập"}</Button>
+        <Button type="submit" isDisabled={isSubmitting}>{signup ? t.register : t.login}</Button>
       </form>
       <p>
-        {signup ? "Đã có tài khoản? " : "Chưa có tài khoản? "}
-        <Link className="inline-block py-3 font-bold underline underline-offset-4" href={signup ? "/login/" : "/register/"}>{signup ? "Đăng nhập" : "Tạo tài khoản"}</Link>
+        {signup ? t.hasAccount : t.noAccount}{" "}
+        <Link className="inline-block py-3 font-bold underline underline-offset-4" href={signup ? "/login/" : "/register/"}>{signup ? t.login : t.register}</Link>
       </p>
     </Page>
   );

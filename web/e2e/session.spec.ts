@@ -130,9 +130,12 @@ test("câu Bơ nói sai vẫn nằm trên màn khi bé trả lời chưa rõ", a
   await startLesson(page, (await family()).kid);
   await toChallenge(page);
   const claim = page.getByText("Bơ nghĩ 1/3 lớn hơn 1/2");
-  await expect(claim).toBeVisible();
+  const asked = page.getByText("Thám tử ơi");
+  await expect(claim.or(asked)).toHaveCount(0); // Bơ báo trước đã, chưa nói câu sai
+  await expect(claim).toBeVisible({ timeout: 15_000 });
+  await expect(asked).toBeVisible();
   await say(page, "ừm");
-  await expect(page.getByText("Thám tử ơi")).toBeVisible();
+  await expect(asked).toBeVisible();
   await expect(claim).toBeVisible();
 });
 
@@ -141,7 +144,7 @@ test("lúc nói lại cho Bơ, bé mở xem lại thẻ được và biết cầ
   await toChallenge(page);
   await say(page, "Bơ nói sai, vì chia 3 phần thì miếng nhỏ hơn chia 2 phần nên 1/3 bé hơn 1/2");
   await button(page, "Đã xem xong").click();
-  await expect(page.getByText(/^Hoặc tô .* cho Bơ xem nha$/)).toBeVisible();
+  await expect(page.getByText(/^Tô .* cho Bơ xem nha$/)).toBeVisible();
   await expect(button(page, "Bỏ qua bước này")).toHaveCount(0); // phải thử một lần đã
   await button(page, "Xem lại thẻ").click();
   await expect(page.getByRole("heading", { name: "Thẻ Sự Thật" })).toBeFocused();
@@ -214,4 +217,52 @@ test("chạm đúp ở câu hỏi đầu không tính là con đồng ý câu sa
   await expect(button(page, "Đưa máy cho Mèo Mun")).toBeVisible();
   const { consents } = await call<{ consents: { scope: string }[] }>("GET", `/consents?student_id=${f.studentId}`, undefined, f.parent);
   expect(consents.map((c) => c.scope)).toEqual(["app_use"]);
+});
+
+test("chỉ dùng bàn phím: sang bước mới thì focus đi theo, không rơi về đầu trang", async ({ page }) => {
+  const press = async (name: string | RegExp) => { await button(page, name).focus(); await page.keyboard.press("Enter"); };
+  const region = (name: string) => expect(page.getByRole("region", { name, exact: true })).toBeFocused();
+  await startLesson(page, (await family()).kid);
+  await toChallenge(page);
+  await say(page, "Bơ nói sai, vì chia 3 phần thì miếng nhỏ hơn chia 2 phần nên 1/3 bé hơn 1/2");
+  await expect(page.getByRole("heading", { name: "Thẻ Sự Thật" })).toBeFocused();
+  await press("Đã xem xong");
+  await region("Bắt lỗi");
+  await press(/^Phần 1,/);
+  await press("Cho Bơ xem hình");
+  await expect(button(page, "Cho Bơ làm bài")).toBeVisible();
+  await region("Bơ làm bài");
+  await press("Cho Bơ làm bài");
+  await expect(button(page, "Bơ làm đúng")).toBeVisible();
+  await region("Bơ làm bài");
+  await press("Nghỉ");
+  await page.getByRole("dialog").getByRole("button", { name: "Nghỉ" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: /^(Bơ nghỉ một lát|Thẻ Sự Thật)$/ })).toBeFocused();
+});
+
+test("đồng ý: nút luôn bấm được và nói rõ còn thiếu gì", async ({ page }) => {
+  const f = await family([]);
+  const login = `${crypto.randomUUID()}@example.com`;
+  const { access_token } = await call<{ access_token: string }>("POST", "/auth/register", { role: "teacher", login_id: login, password: "mat-khau-1", nickname: "Cô Hoa", teacher_invite_code: "GIAOVIEN" });
+  const { invite_code } = await call<{ invite_code: string }>("POST", "/classes", { name: "4A3" }, access_token);
+  await signIn(page, f.login);
+  await page.getByRole("link", { name: "Xem và đồng ý" }).click();
+  const submit = button(page, "Đồng ý, đưa máy cho con");
+  await submit.click();
+  await expect(page.getByText("Con cần mục này để vào học")).toBeVisible();
+  const use = page.getByLabel(/^Dùng Học Trò AI/);
+  await expect(use).toBeFocused();
+  await use.check();
+  await page.getByLabel(/^Chia sẻ tiến độ/).check();
+  await submit.click();
+  const code = page.getByLabel("Mã lớp giáo viên gửi");
+  await expect(code).toBeFocused();
+  await expect(code).toHaveAccessibleDescription(/Nhập mã lớp gồm 6 ký tự/);
+  await code.fill(invite_code);
+  await submit.click(); // chưa thấy tên người nhận thì chưa được đi tiếp
+  await expect(page.getByText("Người nhận dữ liệu: Cô Hoa")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Bơ hỏi con nè" })).toHaveCount(0);
+  await submit.click();
+  await expect(page.getByRole("heading", { name: "Bơ hỏi con nè" })).toBeVisible();
 });

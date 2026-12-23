@@ -7,14 +7,15 @@ import { inAppBrowser } from "@/lib/browser";
 import { checkMic, micDenied, useMic } from "@/lib/mic";
 import { canRecord, startRecording } from "@/lib/recorder";
 import { sendTurn, useLearn } from "@/lib/learn-store";
-import { Button, IconButton, Notice, Sheet } from "../ui/ui";
+import { Button, cx, IconButton, Notice, Sheet } from "../ui/ui";
 import { FractionBar } from "./FractionBar";
 import { PttButton } from "./PttButton";
 
 type Mode = "voice" | "text" | "widget";
 const IDLE_MS = 35_000;
 
-export function TalkControls({ onAttend }: { onAttend: (on: boolean) => void }) {
+/** `claimed`: Bơ đã nói tới câu cần bắt lỗi chưa, có rồi mới mời bé chọn đúng hay sai. */
+export function TalkControls({ onAttend, claimed }: { onAttend: (on: boolean) => void; claimed: boolean }) {
   const { session, busy, hint, lastCard, problem } = useLearn();
   const cardWidget = lastCard?.reinforce_widget;
   const talking = useTalk((s) => s.talking);
@@ -55,7 +56,7 @@ export function TalkControls({ onAttend }: { onAttend: (on: boolean) => void }) 
   }
 
   const t = vi.learn;
-  const placeholder = step === "QUIZ_REPAIR" ? t.typeRepair : step === "REINFORCE" ? t.typeReinforce : t.typeHere;
+  const placeholder = step === "QUIZ_REPAIR" ? t.typeRepair : step === "REINFORCE" ? t.typeReinforce : step === "CHALLENGE_ACTIVE" ? t.typeChallenge : t.typeHere;
   const others = (["voice", "text", "widget"] as const).filter((m) => m !== mode && (m !== "voice" || voiceOk));
   const switcher = {
     voice: { icon: "mic", label: t.openVoice },
@@ -70,9 +71,9 @@ export function TalkControls({ onAttend }: { onAttend: (on: boolean) => void }) 
     <div className="flex flex-col gap-3">
       {voiceAllowed && mic.denied && <Notice>{vi.mic.denied}</Notice>}
       {step === "CHALLENGE_ACTIVE" && mode !== "widget" && text === "" && (
-        <div className="flex flex-wrap justify-center gap-3">
-          <Button tone="paper" className="!min-h-touch !px-4 !text-lg" onPress={() => start("Bơ nói đúng, vì ")}>Bơ đúng, vì…</Button>
-          <Button tone="paper" className="!min-h-touch !px-4 !text-lg" onPress={() => start("Bơ nói sai, vì ")}>Bơ sai, vì…</Button>
+        <div className={cx("flex flex-wrap justify-center gap-3", !claimed && "invisible")}>
+          <Button tone="paper" size="sm" onPress={() => start(t.startRight)}>{t.sayRight}</Button>
+          <Button tone="paper" size="sm" onPress={() => start(t.startWrong)}>{t.sayWrong}</Button>
         </div>
       )}
       {mode === "text" && (
@@ -91,9 +92,7 @@ export function TalkControls({ onAttend }: { onAttend: (on: boolean) => void }) 
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } }}
             className="min-h-14 flex-1 resize-none rounded-3xl border-2 border-line-strong bg-white px-4 py-3 text-kid placeholder:text-ink-soft"
           />
-          <Button type="submit" aria-label={t.send} isDisabled={!!busy || !text.trim()} className="!px-4" icon="send">
-            <span className="sr-only">{t.send}</span>
-          </Button>
+          <Button type="submit" size="icon" icon="send" aria-label={t.send} isDisabled={!!busy || !text.trim()} />
         </form>
       )}
       {mode === "widget" && (
@@ -119,7 +118,7 @@ export function TalkControls({ onAttend }: { onAttend: (on: boolean) => void }) 
           <div className="justify-self-end">{switches[1]}</div>
         </div>
       ) : (
-        <div className="flex justify-center gap-6">{switches}</div>
+        <div className="flex justify-center gap-6 typing:hidden">{switches}</div>
       )}
       <MicSheet open={voiceAllowed && mic.status === "ask"} onClose={(ok) => useMic.setState({ status: ok ? "ok" : "off" })} onDenied={micDenied} />
     </div>

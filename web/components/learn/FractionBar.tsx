@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { shared } from "@/copy/shared";
 import { vi } from "@/copy/vi";
 import { Button, cx, Frac, IconButton, MathText } from "../ui/ui";
 
@@ -10,7 +11,7 @@ export const EQUAL = "grid auto-cols-fr grid-flow-col overflow-hidden border-ink
 /** Thanh phân số chỉ để nhìn. */
 export function StaticBar({ n, d, tone = "bg-truth-600" }: { n: number; d: number; tone?: string }) {
   return (
-    <div role="img" aria-label={vi.widget.shaded(n, d)} className={cx(EQUAL, "h-9 w-full gap-0.5 rounded-lg border-2")}>
+    <div role="img" aria-label={shared.shaded(n, d)} className={cx(EQUAL, "h-9 w-full gap-0.5 rounded-lg border-2")}>
       {Array.from({ length: d }, (_, i) => (
         <span key={i} className={i < n ? tone : "bg-white"} />
       ))}
@@ -32,11 +33,11 @@ export function FractionBar({ parts: initial, target, lockParts, busy, onSend }:
         ) : (
           <div role="group" aria-label={t.parts} className="flex items-center gap-1">
             <IconButton name="minus" label={t.less} isDisabled={parts <= 1} onPress={() => setParts(parts - 1)} className="border-2 border-line-strong bg-paper" />
-            <span className="min-w-24 text-center font-semibold leading-tight">{parts} phần</span>
+            <span className="min-w-24 text-center font-semibold leading-tight">{t.count(parts)}</span>
             <IconButton name="plus" label={t.more} isDisabled={parts >= 12} onPress={() => setParts(parts + 1)} className="border-2 border-line-strong bg-paper" />
           </div>
         )}
-        <span aria-live="polite" className="text-3xl text-bo-600">
+        <span aria-live="polite" className="text-2xl text-bo-600">
           <Frac n={shaded} d={parts} />
         </span>
       </div>

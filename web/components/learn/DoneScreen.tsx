@@ -6,7 +6,7 @@ import { vi } from "@/copy/vi";
 import { speak, stopSpeaking, useTalk } from "@/lib/audio";
 import { readFinished, resetLearn, type Finished } from "@/lib/learn-store";
 import { Bo } from "../bo/Bo";
-import { Button, Frac, MathText } from "../ui/ui";
+import { Button, focusHere } from "../ui/ui";
 import { Notebook } from "./Notebook";
 
 let cached: Finished | null | undefined;
@@ -28,19 +28,16 @@ export function DoneScreen() {
   const { summary } = done;
   const t = vi.done;
   return (
-    <main className="paper-grid min-h-dvh px-4 py-6">
-      <div className="mx-auto flex max-w-2xl flex-col gap-6 text-kid">
+    <main className="paper-grid flex min-h-dvh flex-col text-kid">
+      <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-5 px-4 py-6">
         <header className="flex flex-col items-center gap-3 text-center">
-          <Bo mood="happy" talk={level} className="h-56" />
-          <h1 className="text-3xl">{t.title}</h1>
-          <p className="max-w-prose"><MathText>{summary.text}</MathText></p>
+          <Bo mood="happy" talk={level} className="h-44" />
+          <h1 ref={focusHere} tabIndex={-1} className="text-3xl outline-none">{t.title}</h1>
+          <div className="flex flex-col gap-1 rounded-bubble bg-bo-100 px-5 py-3 text-balance text-bubble font-semibold leading-normal">
+            <p>{summary.text}</p>
+            {summary.quiz.total > 0 && <p>{t.quiz(summary.quiz.bo_correct, summary.quiz.total)}</p>}
+          </div>
         </header>
-        {summary.quiz.total > 0 && (
-          <p className="flex items-center justify-center gap-4">
-            <span className="text-5xl text-bo-600"><Frac n={summary.quiz.bo_correct} d={summary.quiz.total} /></span>
-            <span className="max-w-72">{t.quiz(summary.quiz.bo_correct, summary.quiz.total)}</span>
-          </p>
-        )}
         {summary.ai_lesson && (
           <section className="rounded-card border-[3px] border-detective-600 bg-detective-50 p-5">
             <h2 className="text-2xl text-detective-600">{t.ai}</h2>
@@ -50,9 +47,13 @@ export function DoneScreen() {
         <section className="rounded-card border-2 border-line bg-paper p-5">
           <h2 className="mb-2 text-2xl">{vi.learn.notebook}</h2>
           <Notebook notes={summary.notebook} />
+          <p className="mt-2 rounded-bubble bg-bo-100 px-5 py-3 text-bubble font-semibold leading-normal">{summary.closing.text}</p>
         </section>
-        <Button wide onPress={() => { resetLearn(); router.push("/pick/"); }}>{t.finish}</Button>
       </div>
+      {/* Lối ra luôn ở chân màn, bé không phải cuộn đi tìm */}
+      <footer className="sticky bottom-0 border-t-2 border-line bg-bg px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <div className="mx-auto max-w-2xl"><Button wide onPress={() => { resetLearn(); router.push("/pick/"); }}>{t.finish}</Button></div>
+      </footer>
     </main>
   );
 }

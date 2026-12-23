@@ -18,6 +18,11 @@ describe("MathText", () => {
     const { container } = render(<MathText inline>Bơ nghĩ 1/3 lớn hơn 1/2.</MathText>);
     expect(container.textContent).toBe("Bơ nghĩ 1/3 lớn hơn 1/2.");
   });
+  it("dấu câu sau phân số dính liền với nó, không rơi xuống đầu dòng", () => {
+    const { container } = render(<MathText>So sánh 3/8 và 2/8: cách viết nào đúng?</MathText>);
+    expect([...container.querySelectorAll(".whitespace-nowrap")].map((e) => e.textContent!.slice(-1))).toEqual(["8", ":"]);
+    expect(container.textContent).toMatch(/: cách viết nào đúng\?$/);
+  });
   it("chỉ vẽ thanh cho phân số hợp lệ, không trùng", () => {
     expect(fractionsIn("1/3 < 1/2 vì 1/3, 5/4 và 7/20")).toEqual([[1, 3], [1, 2]]);
   });
@@ -43,6 +48,11 @@ describe("QuizSheet", () => {
     render(<QuizSheet item={item} total={3} />);
     expect(screen.queryByText("Đáp án đúng")).toBeNull();
     expect(screen.getByText("Bơ chọn")).toBeTruthy();
+  });
+  it("ô Bơ chọn và đáp án đúng có nền riêng, mỗi ô chỉ một màu nền", () => {
+    const { container } = render(<QuizSheet item={{ ...item, resolved: true, correct_option_id: "B" }} total={3} />);
+    const fills = [...container.querySelectorAll("li")].map((e) => [...e.classList].filter((c) => c.startsWith("bg-")));
+    expect(fills).toEqual([["bg-bo-100"], ["bg-done-bg"]]);
   });
   it("Bơ chưa được dạy thì không đánh dấu lựa chọn nào", () => {
     render(<QuizSheet item={{ ...item, verify_mode: "teach_now" }} total={3} />);

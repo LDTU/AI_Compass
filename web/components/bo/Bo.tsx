@@ -1,18 +1,8 @@
+import { shared } from "@/copy/shared";
+
 /** Bơ: nửa quả bơ, hạt là cái bụng, bút chì cài đầu. Vẽ gốc bằng SVG, 9 biểu cảm (§14.7.1). */
 export const MOODS = ["idle", "listening", "thinking", "talking", "confused", "happy", "proud", "detective", "sleepy"] as const;
 export type Mood = (typeof MOODS)[number];
-
-const LABEL: Record<Mood, string> = {
-  idle: "Bơ đang chờ bạn nhỏ",
-  listening: "Bơ đang lắng nghe",
-  thinking: "Bơ đang nghĩ",
-  talking: "Bơ đang nói",
-  confused: "Bơ hơi khó hiểu",
-  happy: "Bơ vui vì đã hiểu",
-  proud: "Bơ đang rất tự tin",
-  detective: "Bơ cầm kính lúp",
-  sleepy: "Bơ đang ngái ngủ vì mạng chậm",
-};
 
 type Eyes = "open" | "up" | "side" | "arc" | "half" | "smug";
 type Mouth = "smile" | "small" | "wave" | "grin" | "smirk" | "flat";
@@ -40,12 +30,13 @@ export function Bo({ mood = "idle", talk = 0, still = false, className }: { mood
   const look = LOOKS[mood];
   const inFront = mood === "thinking" || mood === "proud"; // tay chống cằm, chống hông
   return (
-    <svg viewBox="0 0 240 292" role="img" aria-label={LABEL[mood]} className={className} data-mood={mood}>
+    <svg viewBox="0 0 240 292" role="img" aria-label={shared.mood[mood]} className={className} data-mood={mood}>
       <ellipse cx="120" cy="280" rx="66" ry="8" fill="var(--color-ink)" opacity=".1" />
-      <g className={still ? undefined : "animate-breathe"} style={{ transformOrigin: "120px 276px" }}>
+      {/* `key`: đổi biểu cảm thì nhịp thở và chớp mắt bắt đầu lại */}
+      <g key={mood} className={still ? undefined : "animate-breathe"} style={{ transformOrigin: "120px 276px" }}>
         <path d="M96 262v14M144 262v14" {...stroke} strokeWidth={13} />
         <path d="M96 262v13M144 262v13" stroke="var(--color-bo-500)" strokeWidth={6} strokeLinecap="round" />
-        <g transform={`rotate(${look.tilt ?? 0} 120 250)`} style={{ transition: "transform .25s ease" }}>
+        <g transform={`rotate(${look.tilt ?? 0} 120 250)`}>
           {!inFront && <Arm d={look.left} />}
           {!inFront && <Arm d={look.right} />}
           {/* vỏ và thịt quả */}
@@ -56,7 +47,7 @@ export function Bo({ mood = "idle", talk = 0, still = false, className }: { mood
           <ellipse cx="78" cy="131" rx="8" ry="5" fill="var(--color-seed-300)" opacity=".5" />
           <ellipse cx="162" cy="131" rx="8" ry="5" fill="var(--color-seed-300)" opacity=".5" />
           <Brows at={look.brows} />
-          <EyePair kind={look.eyes} />
+          <EyePair kind={look.eyes} blink={!still && look.eyes === "open" && mood !== "detective"} />
           <MouthShape kind={look.mouth} talk={talk} />
           {inFront && <Arm d={look.left} />}
           {inFront && <Arm d={look.right} />}
@@ -126,11 +117,11 @@ function Brows({ at }: { at: Look["brows"] }) {
   return <path d={`M84 ${ly - ls}L106 ${ly + ls}M134 ${ry - rs}L156 ${ry + rs}`} {...ink} />;
 }
 
-function EyePair({ kind }: { kind: Eyes }) {
+function EyePair({ kind, blink }: { kind: Eyes; blink: boolean }) {
   if (kind === "arc") return <path d="M82 116q13-16 26 0M132 116q13-16 26 0" {...ink} strokeWidth={5.5} />;
   const [dx, dy] = ({ open: [0, 0], up: [3, -5], side: [5, -2], half: [0, 2], smug: [0, 1] } as const)[kind];
   return (
-    <g>
+    <g className={blink ? "animate-blink" : undefined} style={{ transformOrigin: "120px 113px" }}>
       {[95, 145].map((x) => (
         <g key={x}>
           <ellipse cx={x} cy="112" rx="13" ry="14.5" fill="var(--color-white)" stroke="var(--color-ink)" strokeWidth="3.5" />

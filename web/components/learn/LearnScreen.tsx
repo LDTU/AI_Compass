@@ -4,19 +4,21 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { vi } from "@/copy/vi";
 import { setMuted, stopSpeaking, unlockAudio, useTalk } from "@/lib/audio";
+import { bubble } from "@/lib/bubble";
 import {
   currentItem, finish, forgetNote, judge, nextItem, openQuiz, openSession, pauseOnLeave, resetLearn, sendEvent, takeBreak, useLearn, whyNot,
 } from "@/lib/learn-store";
 import { moodOf } from "@/lib/mood";
 import { useRememberedOpen } from "@/lib/open-options";
-import type { Note, Spoken } from "@/lib/schemas";
+import type { Note } from "@/lib/schemas";
+import { useMedia } from "@/lib/use-media";
 import { Bo, type Mood } from "../bo/Bo";
-import { Button, cx, IconButton, MathText, Notice, Sheet } from "../ui/ui";
+import { Button, cx, focusHere, IconButton, MathText, Notice, Sheet } from "../ui/ui";
 import { LessonBar } from "./LessonBar";
 import { Notebook } from "./Notebook";
 import { JudgeButtons, QuizSheet } from "./QuizPanel";
 import { TalkControls } from "./TalkControls";
-import { TruthCard } from "./TruthCard";
+import { CardActions, CardPage, TruthCard } from "./TruthCard";
 
 const t = vi.learn;
 let leavingPage: ReturnType<typeof setTimeout> | undefined;
@@ -48,7 +50,7 @@ function Welcome() {
   }, [router]);
   return (
     <Center mood="happy">
-      <h1 className="text-3xl">{t.resume}</h1>
+      <h1 ref={focusHere} tabIndex={-1} className="text-3xl outline-none">{t.resume}</h1>
       {problem && <Notice tone="warn">{problem}</Notice>}
       <Button
         isDisabled={!options}
@@ -79,15 +81,18 @@ function Center({ mood, still, children }: { mood: Mood; still?: boolean; childr
 function Safety() {
   const lines = useLearn((s) => s.lines);
   const router = useRouter();
+  const said = lines.length ? lines : [{ text: vi.safety.listened }];
+  const note = vi.safety.callNote; // câu của Bơ có thể đã nói đúng ý này
   return (
     <main className="grid min-h-dvh place-items-center bg-bg p-5">
       <div className="flex w-full max-w-md flex-col items-center gap-5 text-center text-kid">
         <Bo mood="idle" still className="h-44" />
-        {(lines.length ? lines : [{ text: vi.safety.listened }]).map((l) => <p key={l.text} className="text-bubble font-semibold">{l.text}</p>)}
+        <h1 ref={focusHere} tabIndex={-1} className="sr-only">{vi.safety.title}</h1>
+        {said.map((l) => <p key={l.text} className="text-bubble font-semibold">{l.text}</p>)}
         <a href="tel:111" className="flex min-h-14 w-full flex-col items-center justify-center rounded-full bg-truth-600 px-6 py-2 font-display text-2xl font-bold leading-tight text-white">
           {vi.safety.call}
         </a>
-        <p className="text-ink-soft">{vi.safety.callNote}</p>
+        {!said.some((l) => l.text.toLowerCase().includes(note.toLowerCase())) && <p className="text-ink-soft">{note}</p>}
         <Button tone="paper" onPress={() => { router.push("/pick/"); resetLearn(); }}>{vi.safety.done}</Button>
       </div>
     </main>
@@ -100,15 +105,10 @@ function Paused() {
   const exitCard = useLearn((s) => s.exitCard);
   const p = vi.pause;
   // Bơ đang nói sai mà bé nghỉ: phải cho thấy điều đúng trước khi rời đi (S16)
-  if (exitCard)
-    return (
-      <main className="paper-grid grid min-h-dvh place-items-center p-4">
-        <div className="w-full max-w-xl"><TruthCard card={exitCard} onAck={() => useLearn.setState({ exitCard: null })} /></div>
-      </main>
-    );
+  if (exitCard) return <CardPage card={exitCard} onAck={() => useLearn.setState({ exitCard: null })} />;
   return (
     <Center mood="sleepy" still>
-      <h1 className="text-3xl">{p.title}</h1>
+      <h1 ref={focusHere} tabIndex={-1} className="text-3xl outline-none">{p.title}</h1>
       <p>{p.body}</p>
       {options && <Button wide onPress={() => { unlockAudio(); openSession(options).catch(() => router.push("/pick/")); }}>{p.again}</Button>}
       <Button tone="paper" wide onPress={() => { router.push("/pick/"); resetLearn(); }}>{p.home}</Button>
@@ -141,11 +141,20 @@ function Lesson() {
   const item = s.settled ?? currentItem(s);
   const notebookOpen = state === "WARMUP" || state === "TEACHING" || step === "HINT_REVIEW";
   const inQuiz = !!item && (state === "QUIZ" ? step !== "QUIZ_ITEM" : !!s.settled);
-  const wordy = Math.max(...s.lines.map((l) => l.text.length), 0) + (s.kidText?.length ?? 0) > 90;
-  const small = !!card || inQuiz || restating || step === "HINT_REVIEW";
+  const claim = detective ? session.fake_fact : null;
+  const said = bubble(s.lines, talk, claim, !!card);
+  const claimed = !claim || said.some((l) => l.text === claim.text); // Bơ đã nói tới câu sai chưa
 
-  let action: ReactNode = <TalkControls onAttend={setAttending} />;
-  if (card) action = null;
+  // Lời cũ của bé nhường chỗ cho câu Bơ vừa nói sai và cho thẻ
+  const kidText = card || s.lines.some((l) => l.text === claim?.text) ? null : s.kidText;
+  const wordy = Math.max(...s.lines.map((l) => l.text.length), 0) + (kidText?.length ?? 0) > 90;
+  const side = !!card || inQuiz || restating || step === "HINT_REVIEW";
+  // Màn thấp thì Bơ cũng đứng cạnh bong bóng: đứng trên thì mặt Bơ bị đẩy khỏi màn
+  const low = useMedia("(max-height: 45rem)");
+  const small = side || low || !!s.problem;
+
+  let action: ReactNode = <TalkControls onAttend={setAttending} claimed={claimed} />;
+  if (card) action = <CardActions card={card} busy={!!s.busy} onAck={() => (s.card ? void sendEvent(state === "QUIZ" ? "ack_quiz_card" : "ack_truth_card") : setReviewing(""))} />;
   else if (state === "SUMMARY") action = <Button wide isDisabled={!!s.busy} onPress={() => void finish(() => router.push("/done/"))}>{t.seeSummary}</Button>;
   else if (s.settled) action = <Button wide isDisabled={!!s.busy} onPress={nextItem}>{vi.quiz.next}</Button>;
   else if (step === "QUIZ_ITEM") action = <Button wide isDisabled={!!s.busy} onPress={() => void openQuiz()}>{t.openQuiz}</Button>;
@@ -153,48 +162,61 @@ function Lesson() {
   else if (step === "HINT_REVIEW") action = <Button wide isDisabled={!!s.busy} onPress={() => void sendEvent("close_hint")}>{t.hintDone}</Button>;
   const skip = card || s.settled ? null : step === "QUIZ_REPAIR" ? ("skip_repair" as const) : step === "REINFORCE" && session.can_skip_reinforce ? ("skip_reinforce" as const) : null;
 
-  // Lời mới của Bơ hoặc thẻ mới phải nằm trong tầm nhìn
+  // Có thẻ hoặc tờ bài thì xem từ đầu; đang nói chuyện thì phần cuối câu Bơ hỏi phải nằm trong tầm nhìn,
+  // kể cả khi bé mở thanh phân số hay bàn phím làm sân khấu thấp đi. Bơ dính ở mép trên nên không trôi mất.
   const stage = useRef<HTMLDivElement>(null);
-  const showLatest = () => {
-    const el = stage.current;
-    if (el) el.scrollTop = small ? 0 : el.scrollHeight;
-  };
-  useEffect(showLatest, [small, s.lines, card, step]);
+  useEffect(() => {
+    const el = stage.current!;
+    const settle = () => { el.scrollTop = side ? 0 : el.scrollHeight; };
+    settle();
+    const resized = new ResizeObserver(settle);
+    resized.observe(el);
+    return () => resized.disconnect();
+  }, [side, s.lines, card, step]);
 
-  const claim = detective ? session.fake_fact : null;
-  const said = visibleLines(s.lines, talk.current, !!card || detective);
+  // Sang bước mới thì nút vừa bấm biến mất: đưa bàn phím và trình đọc màn hình tới đầu bước mới.
+  // Focus còn ở một ô đang dùng được (ô gõ chữ, nút nói) thì để yên.
+  const place = [state, step, item?.item_id, !!s.settled, !!card].join();
+  useEffect(() => {
+    if (s.busy) return;
+    const at = document.activeElement;
+    if (!at || at === document.body || (at instanceof HTMLButtonElement && at.disabled)) focusHere(stage.current);
+  }, [place, s.busy]);
+
   return (
-    <main aria-busy={!!s.busy} className={cx("flex h-dvh flex-col transition-colors duration-500 lg:grid lg:grid-rows-1", notebookOpen && "lg:grid-cols-[3fr_2fr]", detective ? "bg-detective-50" : "bg-bg")}>
-      <div className="flex min-h-0 flex-1 flex-col">
-        <header className="flex items-center gap-1 px-2 pt-[max(.25rem,env(safe-area-inset-top))]">
-          <IconButton name="back" label={t.leave} onPress={() => setLeaving(true)} />
-          <h1 className="min-w-0 flex-1 truncate text-xl">{session.concept.name}</h1>
-          <IconButton name={talk.muted ? "mute" : "sound"} label={talk.muted ? t.unmute : t.mute} onPress={() => setMuted(!talk.muted)} />
-          <IconButton name={notebookOpen ? "notebook" : "lock"} label={t.notebook} onPress={() => setBook(true)} className={cx(notebookOpen && "lg:hidden")} />
-        </header>
-        <LessonBar state={state} />
+    <main aria-busy={!!s.busy} className={cx("flex h-dvh flex-col text-kid transition-colors duration-500 lg:grid lg:grid-rows-1", notebookOpen && "lg:grid-cols-[3fr_2fr]", detective ? "bg-detective-50" : "bg-bg")}>
+      <div className={cx("flex min-h-0 flex-1 flex-col flat:grid flat:grid-rows-[auto_minmax(0,1fr)]", card ? "flat:grid-cols-[3fr_2fr]" : "flat:grid-cols-2")}>
+        <div className="flat:col-span-2 flat:flex flat:items-center">
+          <header className="flex items-center gap-1 px-2 pt-[max(.25rem,env(safe-area-inset-top))] flat:min-w-0 flat:flex-1">
+            <IconButton name="back" label={t.leave} onPress={() => setLeaving(true)} />
+            <h1 className="min-w-0 flex-1 truncate text-xl">{session.concept.name}</h1>
+            <IconButton name={talk.muted ? "mute" : "sound"} label={talk.muted ? t.unmute : t.mute} onPress={() => setMuted(!talk.muted)} />
+            <IconButton name={notebookOpen ? "notebook" : "lock"} label={t.notebook} onPress={() => setBook(true)} className={cx(notebookOpen && "lg:hidden")} />
+          </header>
+          <LessonBar state={state} className="typing:hidden flat:w-1/2 flat:pb-0" />
+        </div>
 
-        <div ref={stage} onTransitionEnd={(e) => { if (e.propertyName === "height") showLatest(); }} className={cx("flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto border-t-2 border-line px-4 py-4", detective ? "bg-detective-50" : "paper-grid")}>
-          <div className={cx("mx-auto flex w-full max-w-2xl gap-x-3 gap-y-3", !small && "mt-auto", small ? "flex-row items-end" : "flex-col items-center")}>
-            <Bo mood={mood} talk={talk.level} className={cx("shrink-0 transition-[height] duration-300", small ? "h-28" : wordy ? "h-[25dvh] min-h-36" : "h-[36dvh] min-h-40 max-h-96")} />
+        <div ref={stage} role="region" aria-label={vi.phase[state as keyof typeof vi.phase]} tabIndex={0} className={cx("flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto border-t-2 border-line px-4 py-4 -outline-offset-4", detective ? "bg-detective-50" : "paper-grid")}>
+          <div className={cx("mx-auto flex w-full max-w-2xl gap-3", !side && "mt-auto", small ? "flex-row items-start" : "flex-col items-center")}>
+            <Bo mood={mood} talk={talk.level} className={cx("shrink-0", small ? cx("sticky top-0 h-28", !side && "lg:h-40") : wordy ? "h-[25dvh] min-h-36" : "h-[36dvh] min-h-40 max-h-96")} />
             <Bubble side={small ? "left" : "top"} detective={detective}>
               {waiting || said.length === 0 ? (
                 <p className="text-ink-soft">{slow ? t.slow : t.waiting}</p>
               ) : (
-                (claim && said.every((l) => l.text !== claim.text) ? [claim, ...said] : said).map((l, i) => <p key={i}><MathText inline>{l.text}</MathText></p>)
+                said.map((l, i) => <p key={i}><MathText inline>{l.text}</MathText></p>)
               )}
             </Bubble>
           </div>
-          {s.kidText && (
+          {kidText && (
             <p className="mx-auto w-full max-w-2xl text-right text-kid">
               <span className="inline-block rounded-bubble rounded-br-sm border-2 border-line bg-white px-4 py-2 text-left">
                 <span className="sr-only">{t.you}: </span>
-                <MathText inline>{s.kidText}</MathText>
+                <MathText inline>{kidText}</MathText>
               </span>
             </p>
           )}
-          <div className={cx("mx-auto flex w-full max-w-2xl flex-col gap-3", !small && "mb-auto")}>
-            {card && <TruthCard card={card} busy={!!s.busy} onAck={() => (s.card ? void sendEvent(state === "QUIZ" ? "ack_quiz_card" : "ack_truth_card") : setReviewing(""))} />}
+          <div className={cx("mx-auto flex w-full max-w-2xl flex-col gap-3", !side && "mb-auto")}>
+            {card && <TruthCard card={card} />}
             {inQuiz && !card && item && <QuizSheet item={item} total={s.items.length} />}
             {step === "HINT_REVIEW" && (
               <section className="rounded-card border-2 border-line bg-paper p-5">
@@ -205,7 +227,7 @@ function Lesson() {
           </div>
         </div>
 
-        <footer className={cx("border-t-2 border-line", !action && !s.problem && "hidden")}>
+        <footer className="border-t-2 border-line flat:overflow-y-auto flat:border-l-2">
           <div className="mx-auto flex w-full max-w-2xl flex-col gap-3 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
           {s.problem && (
             <Notice tone="warn">
@@ -214,7 +236,7 @@ function Lesson() {
               {s.problem.message === "signedOut" && <Button tone="paper" className="mt-2" onPress={() => router.push("/login/")}>{vi.problem.login}</Button>}
             </Notice>
           )}
-          {detective && <p className="text-center font-display text-xl font-bold leading-tight text-detective-600">{t.detectiveOn}</p>}
+          {detective && <p className="text-center font-display text-xl font-bold leading-tight text-balance text-detective-600">{claimed ? t.detectiveOn : t.detectiveSoon}</p>}
           {action}
           <div className="flex justify-center gap-4 empty:hidden">
             {restating && !card && !s.settled && s.lastCard && <Button tone="quiet" onPress={() => { stopSpeaking(); setReviewing(step); }}>{vi.card.again}</Button>}
@@ -229,8 +251,8 @@ function Lesson() {
       </div>
 
       {notebookOpen && (
-      <aside aria-label={t.notebook} className="paper-grid hidden overflow-y-auto border-l-[3px] border-ink p-6 lg:block">
-        <h2 className="mb-3 text-3xl">{t.notebook}</h2>
+      <aside aria-label={t.notebook} className="hidden flex-col gap-3 overflow-y-auto border-l-[3px] border-ink bg-paper p-6 lg:flex">
+        <h2 className="text-3xl">{t.notebook}</h2>
         <BookPages open={notebookOpen} canForget={state === "TEACHING"} />
       </aside>
       )}
@@ -247,13 +269,6 @@ function Lesson() {
   );
 }
 
-/** Bơ nói nhiều câu thì bong bóng chạy theo câu đang nói, để Bơ và ô trả lời không bị đẩy khỏi màn. */
-function visibleLines(lines: Spoken[], current: string | null, focusLast: boolean): Spoken[] {
-  const at = lines.findIndex((l) => l.text === current);
-  if (at >= 0 && lines.length > 2) return lines.slice(Math.max(0, at - 1), at + 1);
-  return lines.slice(focusLast && at < 0 ? -1 : -2);
-}
-
 function BookPages({ open, canForget, onDone }: { open: boolean; canForget: boolean; onDone?: () => void }) {
   const { notebook, busy } = useLearn();
   if (!open) return <p className="text-kid">{vi.notebook.locked}</p>;
@@ -267,8 +282,8 @@ function BookPages({ open, canForget, onDone }: { open: boolean; canForget: bool
 
 function Bubble({ side, detective, children }: { side: "top" | "left"; detective: boolean; children: ReactNode }) {
   return (
-    <div className={cx("relative min-w-0 rounded-bubble px-5 py-3 text-bubble font-semibold leading-normal md:text-2xl md:leading-normal", detective ? "bg-white" : "bg-bo-100", side === "left" ? "mb-6 flex-1" : "max-w-xl")}>
-      <span aria-hidden className={cx("absolute size-5 rotate-45 rounded-[3px]", detective ? "bg-white" : "bg-bo-100", side === "left" ? "-left-2 bottom-6" : "-top-2 left-1/2 -translate-x-1/2")} />
+    <div className={cx("relative min-w-0 text-pretty rounded-bubble px-5 py-3 text-bubble font-semibold leading-normal md:text-2xl md:leading-normal", detective ? "bg-white" : "bg-bo-100", side === "left" ? "flex-1" : "max-w-xl")}>
+      <span aria-hidden className={cx("absolute size-5 rotate-45 rounded-[3px]", detective ? "bg-white" : "bg-bo-100", side === "left" ? "-left-2 top-4" : "-top-2 left-1/2 -translate-x-1/2")} />
       <div aria-live="polite" className="relative flex flex-col gap-1">{children}</div>
     </div>
   );

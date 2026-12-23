@@ -61,9 +61,10 @@ export async function say(page: Page, text: string): Promise<void> {
 export const RULES = ["cùng mẫu số thì tử số lớn hơn là phân số lớn hơn", "cùng tử số thì mẫu số càng lớn phân số càng bé"];
 
 export async function toChallenge(page: Page): Promise<void> {
+  const detective = page.getByText(/^(Bơ sắp nói một câu|Thám tử ơi)/); // báo trước, rồi mới hỏi đúng hay sai
   for (const line of [...RULES, "ví dụ 1/3 bé hơn 1/2", "ví dụ 1/3 bé hơn 1/2"]) {
-    if (await page.getByText("Thám tử ơi").isVisible()) return;
+    if (await detective.isVisible()) return;
     await say(page, line);
   }
-  await page.getByText("Thám tử ơi").waitFor();
+  await detective.waitFor();
 }

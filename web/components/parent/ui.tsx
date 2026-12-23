@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
+import { adult } from "@/copy/parent";
+import { shared } from "@/copy/shared";
 import { ApiError } from "@/lib/api";
 import { setAuth } from "@/lib/auth";
 import { cx, Notice } from "../ui/ui";
@@ -11,10 +13,10 @@ export function Page({ title, back, signOut, children }: { title: string; back?:
   return (
     <main className="mx-auto flex min-h-dvh max-w-2xl flex-col gap-6 px-4 py-6 text-base">
       <nav className="flex min-h-touch items-center justify-between font-semibold">
-        <Link href={back?.href ?? "/"} className="py-3 underline underline-offset-4">{back?.label ?? "Học Trò AI"}</Link>
+        <Link href={back?.href ?? "/"} className="py-3 underline underline-offset-4">{back?.label ?? shared.brand}</Link>
         {signOut && (
           <button type="button" className="min-h-touch underline underline-offset-4" onClick={() => setAuth(null)}>
-            Đăng xuất
+            {adult.signOut}
           </button>
         )}
       </nav>
@@ -41,13 +43,18 @@ export function Field({ label, hint, error, id, children, ...input }: ComponentP
   );
 }
 
-export const Card = ({ children, className }: { children: ReactNode; className?: string }) => (
-  <section className={cx("rounded-2xl border-2 border-line bg-white p-5", className)}>{children}</section>
+export const Card = ({ children, className, chosen }: { children: ReactNode; className?: string; chosen?: boolean }) => (
+  <section className={cx("rounded-2xl border-2 bg-white p-5", chosen ? "border-bo-600" : "border-line", className)}>{children}</section>
 );
+
+export const toFamily = { href: "/family/", label: adult.toFamily };
+
+/** Đưa con trỏ tới ô cần sửa. */
+export const goTo = (id: string) => document.getElementById(id)?.focus();
 
 export const day = (iso: string) => new Date(iso).toLocaleDateString("vi-VN");
 
 export function Problem({ error }: { error: unknown }) {
   if (!error) return null;
-  return <Notice tone="warn">{error instanceof ApiError ? error.message : "Có lỗi, thử lại sau."}</Notice>;
+  return <Notice tone="warn">{error instanceof ApiError ? error.message : shared.oops}</Notice>;
 }

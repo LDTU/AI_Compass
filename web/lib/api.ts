@@ -1,3 +1,4 @@
+import { shared } from "@/copy/shared";
 import type * as z from "zod/mini";
 import { getAuth, setAuth } from "./auth";
 
@@ -13,7 +14,7 @@ export class ApiError extends Error {
   }
 }
 
-const OFFLINE = () => new ApiError("OFFLINE", "Không kết nối được. Kiểm tra mạng rồi thử lại.");
+const OFFLINE = () => new ApiError("OFFLINE", shared.offline);
 
 export async function request(path: string, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers);
@@ -31,7 +32,7 @@ export async function request(path: string, init: RequestInit = {}): Promise<Res
   const body = await response.json().catch(() => null);
   const error = body?.error;
   if (response.status === 401 && token && error?.code === "UNAUTHENTICATED") setAuth(null);
-  throw new ApiError(error?.code ?? "UNKNOWN", error?.message ?? "Có lỗi, thử lại sau.", error?.details);
+  throw new ApiError(error?.code ?? "UNKNOWN", error?.message ?? shared.oops, error?.details);
 }
 
 async function json<S extends z.ZodMiniType>(schema: S, method: string, path: string, body?: unknown): Promise<z.infer<S>> {

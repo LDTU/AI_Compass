@@ -14,7 +14,7 @@ const STYLE: Record<NoteDisplay, string> = {
 /** Trạng thái luôn có hình + chữ + màu, không chỉ màu. */
 export function NoteBadge({ display }: { display: NoteDisplay }) {
   return (
-    <span className={cx("inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-base font-bold leading-none", STYLE[display])}>
+    <span className={cx("inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-kid font-bold leading-none", STYLE[display])}>
       <svg viewBox="0 0 16 16" aria-hidden className="size-4">
         <circle cx="8" cy="8" r="6.2" fill={display === "bo_da_hieu" ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2.4" />
         {display === "dang_mo" && <path d="M8 1.800a6.200 6.200 0 0 1 0 12.400Z" fill="currentColor" />}
@@ -48,7 +48,7 @@ export function Notebook({ notes, onForget, hintsFirst }: { notes: Note[]; onFor
             </p>
           )}
           {onForget && n.display !== "chua_hoc" && (
-            <Button tone="quiet" className="self-start !px-0" onPress={() => onForget(n.ku_code)}>
+            <Button tone="quiet" size="flush" className="self-start" onPress={() => onForget(n.ku_code)}>
               {t.forget}
             </Button>
           )}

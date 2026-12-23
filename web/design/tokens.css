@@ -44,7 +44,9 @@
   --spacing-ptt: 5.5rem;
   --spacing-touch: 3rem;
 
-  --animate-breathe: breathe 3.6s ease-in-out infinite;
+  /* Khoảng 30 giây rồi đứng yên, tới biểu cảm kế tiếp lại bắt đầu */
+  --animate-breathe: breathe 3.6s ease-in-out 8;
+  --animate-blink: blink 9s linear 3;
   --animate-nudge: nudge 0.3s ease-in-out 1;
   --animate-rise: rise 0.28s cubic-bezier(0.2, 0.8, 0.3, 1) 1;
   --animate-spin-slow: spin 1.4s linear infinite;
@@ -52,6 +54,11 @@
 
 @keyframes breathe {
   50% { transform: scale(1.015, 0.99); }
+}
+/* Chớp mắt sau 3,6 giây, rồi 4,7 giây, rồi 4,3 giây: không đều để không giống máy */
+@keyframes blink {
+  0%, 38%, 42%, 90%, 94%, 100% { transform: none; }
+  40%, 92% { transform: scaleY(0.08); }
 }
 @keyframes nudge {
   25% { transform: translateX(-6px); }
@@ -70,6 +77,10 @@
   :focus-visible { outline: 3px solid var(--color-truth-600); outline-offset: 3px; }
   input, select { font: inherit; }
 }
+
+/* Màn học khi chỗ hẹp: `flat` là điện thoại xoay ngang, `typing` là lúc bàn phím ảo chiếm nửa màn dọc */
+@custom-variant flat (@media (max-height: 30rem) and (min-width: 36rem));
+@custom-variant typing (@media (max-height: 30rem) and (max-width: 35.99rem));
 
 /* Giấy "vở ô ly": ô vuông nhỏ, cứ 4 ô một dòng kẻ đậm, đúng loại vở bé viết toán mỗi ngày. */
 @utility paper-grid {

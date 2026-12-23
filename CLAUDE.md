@@ -15,7 +15,7 @@
 - DDL (§12) và prompt (Phụ lục B) sửa **trong plan**, rồi chạy `uv run python ../scripts/check_plan_sync.py --write` từ `api/`.
 - File plan dùng CRLF; giữ nguyên.
 - Sửa nội dung trong `content/` thì tăng `content_version`; chỉ giáo viên cố vấn được đổi `teacher_approved`.
-- Chữ hiển thị nằm trong `web/copy/`, màu và cỡ chữ trong `web/design/tokens.css`. Không viết cứng ở component.
+- Chữ hiển thị nằm trong `web/copy/`, màu và cỡ chữ trong `web/design/tokens.css`. Không viết cứng ở component; ESLint chặn chữ tiếng Việt ngoài `web/copy/`.
 - `/learn` và `/pick` có trần 200 KB JS (gzip), hiện sát trần; `npm run build` báo lỗi khi vượt. `lib/schemas.ts` dùng `zod/mini`; hộp thoại tải khi mở.
 - Đổi giao diện phía bé: chạy `npx playwright test`; ảnh chuẩn cập nhật bằng `--update-snapshots` sau khi đã nhìn ảnh mới.
 - `@playwright/test` ghim đúng phiên bản vì ảnh chuẩn phụ thuộc trình duyệt.

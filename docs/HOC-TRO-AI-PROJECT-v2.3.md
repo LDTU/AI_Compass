@@ -1907,7 +1907,7 @@ Kèm nút **"Dừng Bơ"** luôn hiển thị: dừng phát, ghi log JSON (`even
 | Tô | Chạm 1 ô để đổi trạng thái tô/bỏ tô của ô đó. `M` = số ô đang tô |
 | Payload | `{"parts": N, "shaded": M}` với `1 ≤ N ≤ 12`, `0 ≤ M ≤ N` (Pydantic + CHECK ở DB) |
 | Kích thước | Các ô **rộng bằng nhau tuyệt đối** (có test đo). Ô tối thiểu 28px với N = 12 trên màn 360px; để đủ chỗ, thanh 11–12 phần lấn ra lề 8px mỗi bên |
-| Hiển thị | Dưới thanh hiện chữ `M/N` để bé đối chiếu |
+| Hiển thị | Phía trên thanh, bên phải, hiện phân số `M/N` dạng chồng để bé đối chiếu |
 | Ngữ nghĩa ở engine | Lượt Widget không tự nâng KU. Khi bé **nói tiếp** một phân số ngay sau đó, engine ghép thành `Claim(kind = "shade", left = <phân số bé nói>, target = RawFraction(M, N))`. Ghi `turns.input_mode = 'widget'` |
 | Lộ trình | **Schema `{parts, shaded}` là P0** (API, DB, engine). UI gắn vào vòng repair ở **M3**. Tự nâng lên P0 nếu STT trượt cổng Tuần 2 |
 
@@ -3119,7 +3119,7 @@ Giá trị `next`: `repair_prompt` (bé giảng lại qua `POST /turn`, khi đó
   "session_id": "5f0e1a2b-2222-4000-8000-000000000002",
   "state": "SUMMARY",
   "summary": {
-    "text": "Hôm nay Bơ học được: so sánh phân số cùng mẫu số. Bơ cần luyện thêm phần ví dụ cùng bạn nhỏ nha!",
+    "text": "Hôm nay Bơ học được 2 điều bạn nhỏ dạy! Lần sau bạn nhỏ dạy thêm cho Bơ phần: nêu được ví dụ so sánh đúng nha!",
     "notebook": [ { "ku_code": "ku_ss_vi_du", "display": "dang_mo" } ]
   },
   "report": { "report_id": "88a1c2d0-4444-4000-8000-000000000088", "status": "queued" }
@@ -3388,7 +3388,7 @@ AI_Compass/
 | Biểu tượng | Bộ icon **vẽ riêng** cho phía bé (cùng nét với Bơ); Lucide cho phía phụ huynh | Phía bé cần nhận ra không cần chữ | — |
 | Form phụ huynh | React Hook Form + Zod | Consent nhiều scope cần validate chặt | — |
 | Kiểm dữ liệu API | `zod/mini` cho mọi response (`lib/schemas.ts`) | Phát hiện sớm khi API và web lệch nhau; bản `mini` để `/learn` không vượt ngân sách | — |
-| Nội dung chữ | Toàn bộ chuỗi giao diện trong `copy/vi.ts`, giáo viên cố vấn duyệt cùng `stock_lines.yaml` | Văn phong là một phần của thiết kế | Viết chữ rải trong component |
+| Nội dung chữ | Toàn bộ chuỗi giao diện trong `web/copy/` (`vi.ts` cho bé, `parent.ts` cho người lớn, `site.ts` cho trang giới thiệu và tiêu đề trang, `shared.ts`, `crash.ts`), giáo viên cố vấn duyệt cùng `stock_lines.yaml`. ESLint chặn chữ tiếng Việt viết thẳng trong component | Văn phong là một phần của thiết kế | Viết chữ rải trong component |
 | Công cụ | **Storybook** (mọi component × mọi trạng thái), Playwright (E2E + visual regression), Lighthouse CI | §14.9 | — |
 | Mobile (GĐ2) | Capacitor 8: `@capacitor/app`, `@capacitor/haptics`, plugin status bar, plugin ghi âm native (chọn và đánh giá khi vào GĐ2) | — | — |
 
@@ -3400,7 +3400,7 @@ AI_Compass/
 
 | # | Nguyên tắc | Nghĩa cụ thể | Ví dụ vi phạm cần tránh |
 |---|---|---|---|
-| 1 | **Bơ là trung tâm** | Bơ luôn nhìn thấy được, chiếm ≥ 35% chiều cao màn học trên điện thoại; mọi phản hồi "cảm xúc" đi qua Bơ, không qua popup | Toast "Sai rồi!" góc màn hình |
+| 1 | **Bơ là trung tâm** | Bơ luôn nhìn thấy được, chiếm ≥ 35% chiều cao màn học trên điện thoại khi đang nói chuyện (thu nhỏ khi có thẻ, tờ bài, hoặc màn thấp, xem §14.8.2); mọi phản hồi "cảm xúc" đi qua Bơ, không qua popup | Toast "Sai rồi!" góc màn hình |
 | 2 | **Nghe nhiều, đọc ít** | Mọi câu Bơ đều có audio + chữ hiển thị đồng thời; mỗi dòng chữ ≤ 12 từ; không đoạn văn dài ở phía bé | Hướng dẫn 3 đoạn ở màn đầu |
 | 3 | **Một việc mỗi màn** | Mỗi trạng thái chỉ có **1 hành động chính** nổi bật; hành động phụ nhỏ hơn rõ rệt | Nút PTT và nút Gửi cùng kích thước, cùng màu |
 | 4 | **Không bao giờ làm bé xấu hổ** | Không màu đỏ, không dấu ✗, không âm thanh "buzzer" khi sai; người "sai" luôn là Bơ; ngôn ngữ "Bơ cần luyện thêm" | Màn hình đỏ khi bé bắt nhầm |
@@ -3470,7 +3470,7 @@ Lưới: khoảng cách theo bội số 4 px (`4, 8, 12, 16, 24, 32, 48`). Bo g�
 - Câu ngắn, động từ trước: "Giữ nút để nói", "Chạm để tô".
 - Lỗi kỹ thuật cũng nói bằng giọng Bơ, không mã lỗi: *"Ơ, mạng chập chờn rồi. Bạn nhỏ gõ chữ cho Bơ nha!"*
 - Phía phụ huynh: trung tính, rõ ràng, luôn có câu "tín hiệu luyện tập, không phải điểm số" (§11.8.1).
-- Mọi chuỗi trong `copy/vi.ts` đi qua lint ngôn ngữ cấm (§11.8.1) như template báo cáo.
+- Mọi chuỗi trong `web/copy/` đi qua lint ngôn ngữ cấm (§11.8.1) như template báo cáo.
 
 #### 14.6.7. Âm thanh & phản hồi xúc giác
 
@@ -3541,7 +3541,7 @@ Có nút tắt hiệu ứng âm thanh riêng (giữ giọng Bơ). Tổng dung l�
 
 | Sự kiện client / SSE | Biểu cảm Bơ | Ghi chú |
 |---|---|---|
-| Vào màn học, chờ bé | `idle` (thở nhẹ, chớp mắt ngẫu nhiên 3–6 s) | — |
+| Vào màn học, chờ bé | `idle` (thở nhẹ và chớp mắt trong khoảng 30 giây đầu của mỗi biểu cảm rồi đứng yên) | Chuyển động không dứt làm bé phân tâm và trái WCAG 2.2.2 |
 | Bé nhấn giữ PTT / đang gõ | `listening` (nghiêng đầu, tay khum tai) | Phản hồi tức thì < 100 ms |
 | Thả nút → chờ phản hồi | `thinking` (mắt nhìn lên, hạt bơ xoay chậm) + tiếng đệm | Che độ trễ §10.4 |
 | `event: sentence` + `audio` đang phát | `talking`, miệng theo biên độ âm thanh | §14.7.3 |
@@ -3627,12 +3627,19 @@ Lý do: H1 (trẻ thích dạy Bơ) cần được kiểm ở Wizard-of-Oz **tr�
 
 **Chi tiết chốt khi dựng (v2.3):**
 - Bong bóng dài hơn 2 dòng thì chỉ hiện câu đang được đọc, để bé nhìn đúng câu mình nghe.
-- Câu Bơ nói sai (`fake_fact`) nằm yên trong bong bóng suốt `CHALLENGE_ACTIVE`; câu gợi mở của Bơ hiện bên dưới nó. `done` còn mang `fake_fact` và `can_skip_reinforce` như snapshot phiên, và `quiz` khi lượt vừa khép một câu quiz.
+- Câu Bơ nói sai (`fake_fact`) **chỉ hiện khi Bơ nói tới nó**; trước đó màn ghi *"Bơ sắp nói một câu có thể sai đó!"* và chưa mời bé trả lời. Từ lúc đó câu sai nằm yên trong bong bóng suốt `CHALLENGE_ACTIVE`; câu gợi mở của Bơ hiện bên dưới nó. `done` còn mang `fake_fact` và `can_skip_reinforce` như snapshot phiên, và `quiz` khi lượt vừa khép một câu quiz.
 - Bé im lặng thì câu hỏi đang có vẫn ở trên màn, lời nhắc của Bơ nằm thêm bên dưới.
 - Lúc bé nói lại cho Bơ (`REINFORCE`, `QUIZ_REPAIR`), Bơ thu nhỏ để lời Bơ và ô trả lời cùng nằm trong màn, có nút *"Xem lại thẻ"* và ghi rõ cần tô phân số nào.
 - Ở pha thử thách, khi gõ chữ có sẵn hai câu mở đầu *"Bơ đúng, vì…"* và *"Bơ sai, vì…"*: cùng cỡ, cùng màu, không gợi ý câu nào đúng.
 - Bé không thao tác 35 giây sau khi Bơ nói xong thì client gửi lượt `silence`. *(§11.1.6 ghi 10 giây; trẻ đang nghĩ cách giải thích thường im lâu hơn thế, và bị nhắc sau 10 giây là bị giục.)*
 - Quyền mic hỏi một lần mỗi lần mở app; từ chối thì chuyển sang gõ chữ, không hỏi lại.
+- **Màn thấp** (cao dưới 720 px, hoặc bàn phím đang mở): Bơ thu nhỏ đứng cạnh bong bóng. Câu dài thì phần cuối câu hỏi luôn nằm trong tầm nhìn, Bơ dính ở mép trên nên không trôi mất. Bàn phím mở thì ẩn thanh tiến trình và nút đổi cách trả lời.
+- **Điện thoại xoay ngang** (cao dưới 480 px): hai cột, trái là Bơ và thẻ, phải là chỗ trả lời.
+- Nút chính luôn nằm ở đáy màn, kể cả *"Đã xem xong"* của Thẻ Sự Thật và *"Xong rồi!"* ở màn tổng kết: thẻ dài thì cuộn thẻ, không cuộn nút.
+- Tờ bài Quiz là một tờ giấy có các dòng A, B, C ngăn bằng kẻ ngang. Bé chấm bài Bơ chứ không chọn đáp án, nên các dòng không được trông như nút.
+- Sang bước mới mà nút vừa bấm biến mất thì focus chuyển tới đầu bước mới, để bàn phím và trình đọc màn hình không rơi về đầu trang. Bé đang gõ thì để yên.
+- Màn tổng kết: Bơ nói bằng câu, *"Bơ làm đúng 2 trong 3 câu"*, không viết phân số lớn vì bé sẽ đọc thành điểm.
+- Nút không bấm được phải nói lý do. Phía phụ huynh, nút đồng ý luôn bấm được và chỉ ra mục còn thiếu.
 
 #### 14.8.3. Sáu trạng thái hình ảnh của nút PTT
 

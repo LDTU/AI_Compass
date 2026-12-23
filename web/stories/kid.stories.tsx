@@ -6,13 +6,14 @@ import { LessonBar } from "@/components/learn/LessonBar";
 import { Notebook } from "@/components/learn/Notebook";
 import { PttFace, type PttState } from "@/components/learn/PttButton";
 import { JudgeButtons, QuizSheet } from "@/components/learn/QuizPanel";
-import { TruthCard } from "@/components/learn/TruthCard";
+import { CardActions, TruthCard } from "@/components/learn/TruthCard";
 import { Button, IconButton, Notice } from "@/components/ui/ui";
 import type { QuizItemData } from "@/lib/schemas";
 
 export default { title: "Màn của bé" } satisfies Meta;
 type Story = StoryObj;
 const nothing = () => {};
+const sample = { card_code: "k", rule_text: "Hai phân số có cùng tử số: phân số có mẫu số lớn hơn thì bé hơn.", example_text: "1/3 < 1/2 vì chia 3 phần thì mỗi phần nhỏ hơn.", common_trap: "Mẫu số lớn hơn không có nghĩa là phân số lớn hơn.", source_ref: "SGK Toán 4", audio_ref: "", reinforce_widget: null };
 
 export const ChinBieuCam: Story = {
   name: "Bơ: 9 biểu cảm",
@@ -86,7 +87,8 @@ export const TheSuThat: Story = {
   name: "Thẻ Sự Thật",
   render: () => (
     <div className="max-w-lg">
-      <TruthCard onAck={nothing} card={{ card_code: "k", rule_text: "Hai phân số có cùng tử số: phân số có mẫu số lớn hơn thì bé hơn.", example_text: "1/3 < 1/2 vì chia 3 phần thì mỗi phần nhỏ hơn.", common_trap: "Mẫu số lớn hơn không có nghĩa là phân số lớn hơn.", source_ref: "SGK Toán 4", audio_ref: "", reinforce_widget: null }} />
+      <TruthCard card={sample} />
+      <CardActions card={sample} onAck={nothing} />
     </div>
   ),
 };
