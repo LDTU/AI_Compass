@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import "./globals.css";
-import { Providers } from "./providers";
+import { ServiceWorker } from "./service-worker";
 
 export const metadata: Metadata = {
   title: { default: "Học Trò AI", template: "%s | Học Trò AI" },
@@ -18,7 +18,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="vi">
       <body>
-        <Providers>{children}</Providers>
+        {children}
+        <ServiceWorker />
       </body>
     </html>
   );

@@ -55,6 +55,8 @@ Xem, tắt từng mục, xóa toàn bộ ngay trong mục "Dữ liệu của con
 - [ ] Lưu điều khoản của từng nhà cung cấp vào `docs/`.
 - [ ] Voice Spike và Wizard-of-Oz: phiếu đồng ý giấy riêng (`research_voice_spike`, `wizard_of_oz`), xóa mẫu sau khi chốt cổng.
 
+Phụ huynh muốn xóa tài khoản: xóa hết hồ sơ con trong ứng dụng trước, sau đó người vận hành chạy `process_deletions.py --account <email hoặc SĐT> --apply`.
+
 | Người viết | Người duyệt | Ngày |
 |---|---|---|
 | | | |

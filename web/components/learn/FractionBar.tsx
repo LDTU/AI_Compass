@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { vi } from "@/copy/vi";
-import { Button, cx, Frac, IconButton } from "../ui/ui";
+import { Button, cx, Frac, IconButton, MathText } from "../ui/ui";
 
 /** Vạch chia là khe hở của lưới, không phải viền của ô: nhờ vậy mọi phần rộng đúng bằng nhau. */
 export const EQUAL = "grid auto-cols-fr grid-flow-col overflow-hidden border-ink bg-ink";
@@ -19,7 +19,7 @@ export function StaticBar({ n, d, tone = "bg-truth-600" }: { n: number; d: numbe
 }
 
 /** Thanh phân số bé tự chia và tô (§11.6.5). */
-export function FractionBar({ parts: initial, lockParts, busy, onSend }: { parts: number; lockParts?: boolean; busy?: boolean; onSend: (w: { parts: number; shaded: number }) => void }) {
+export function FractionBar({ parts: initial, target, lockParts, busy, onSend }: { parts: number; target?: number; lockParts?: boolean; busy?: boolean; onSend: (w: { parts: number; shaded: number }) => void }) {
   const [parts, setParts] = useState(initial);
   const [on, setOn] = useState<ReadonlySet<number>>(new Set());
   const shaded = [...on].filter((i) => i < parts).length;
@@ -28,7 +28,7 @@ export function FractionBar({ parts: initial, lockParts, busy, onSend }: { parts
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2">
         {lockParts ? (
-          <span className="font-semibold">{t.tapToShade}</span>
+          <span className="font-semibold">{target ? <MathText>{t.shadeTarget(target, parts)}</MathText> : t.tapToShade}</span>
         ) : (
           <div role="group" aria-label={t.parts} className="flex items-center gap-1">
             <IconButton name="minus" label={t.less} isDisabled={parts <= 1} onPress={() => setParts(parts - 1)} className="border-2 border-line-strong bg-paper" />

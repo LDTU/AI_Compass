@@ -7,14 +7,15 @@ import { vi } from "@/copy/vi";
 import { ApiError, get } from "@/lib/api";
 import { unlockAudio } from "@/lib/audio";
 import { setAuth } from "@/lib/auth";
-import { openSession, resetLearn, type OpenOptions } from "@/lib/learn-store";
+import { openSession, resetLearn, whyNot, type OpenOptions } from "@/lib/learn-store";
 import { rememberOpen } from "@/lib/open-options";
-import { topics as topicsSchema } from "@/lib/schemas";
+import { topics as topicsSchema, truthCard, type TruthCardData } from "@/lib/schemas";
 import { useRole } from "@/lib/use-auth";
 import { Bo } from "../bo/Bo";
 import { Button, Notice, Sheet } from "../ui/ui";
 import { StaticBar } from "./FractionBar";
 import { NoteBadge } from "./Notebook";
+import { TruthCard } from "./TruthCard";
 
 const t = vi.pick;
 const DEMO = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
@@ -30,7 +31,8 @@ export function PickScreen() {
   const router = useRouter();
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
-  const [conflict, setConflict] = useState<{ wanted: OpenOptions; code: string; name: string } | null>(null);
+  const [conflict, setConflict] = useState<{ wanted: OpenOptions; code: string; name: string; card: TruthCardData | null } | null>(null);
+  const [correcting, setCorrecting] = useState(false);
   const { data, isError, refetch } = useQuery({ queryKey: ["topics", auth?.profile.user_id], queryFn: () => get(topicsSchema, "/topics?grade=4"), enabled: !!auth, staleTime: 0 });
   if (!auth) return null;
   const voice = auth.consents_active?.includes("voice_stt") ?? false;
@@ -47,13 +49,25 @@ export function PickScreen() {
     } catch (error) {
       setBusy(false);
       if (error instanceof ApiError && ["PAUSED_CONFLICT", "SESSION_OPEN_OTHER_CONCEPT"].includes(error.code)) {
-        setConflict({ wanted: options, code: String(error.details.concept_code), name: String(error.details.concept_name) });
-      } else setProblem(error instanceof ApiError ? error.message : vi.problem.oops!);
+        setConflict({ wanted: options, code: String(error.details.concept_code), name: String(error.details.concept_name), card: truthCard.safeParse(error.details.truth_card).data ?? null });
+      } else setProblem(whyNot(error));
     }
+  }
+  function startOver() {
+    if (conflict) void open({ ...conflict.wanted, replace_paused: true });
+    setConflict(null);
+    setCorrecting(false);
   }
   const input_mode = voice ? "voice_ptt" : "text";
   const topic = data?.topics[0];
 
+  // Bài cũ dừng lúc Bơ còn nói sai: bỏ bài đó thì vẫn phải thấy điều đúng trước
+  if (correcting && conflict?.card)
+    return (
+      <main className="paper-grid grid min-h-dvh place-items-center p-4">
+        <div className="w-full max-w-xl"><TruthCard card={conflict.card} onAck={startOver} /></div>
+      </main>
+    );
   return (
     <main className="paper-grid min-h-dvh px-4 py-6">
       <div className="mx-auto flex max-w-3xl flex-col gap-6">
@@ -70,6 +84,8 @@ export function PickScreen() {
             {problem || vi.problem.offline} {isError && <Button tone="quiet" onPress={() => void refetch()}>{vi.problem.retry}</Button>}
           </Notice>
         )}
+        {!data && !isError && <p role="status" className="text-kid text-ink-soft">{t.loading}</p>}
+        {data && !topic?.concepts.length && <Notice>{t.empty}</Notice>}
         <ul className="flex flex-col gap-4">
           {topic?.concepts.map((c) => (
             <li key={c.code}>
@@ -89,12 +105,12 @@ export function PickScreen() {
           ))}
         </ul>
         {DEMO && <Button tone="detective" icon="search" isDisabled={busy} onPress={() => void open({ concept_code: "so-sanh-phan-so", input_mode, demo: true })}>{t.demo}</Button>}
-        <Button tone="quiet" className="self-center" onPress={() => { setAuth(null); router.push("/login/"); }}>{t.leave}</Button>
+        <Button tone="quiet" className="self-center" onPress={() => setAuth(null)}>{t.leave}</Button>
       </div>
-      <Sheet open={!!conflict} title={conflict ? t.paused(conflict.name) : ""} onClose={() => setConflict(null)}>
+      <Sheet open={!!conflict && !correcting} title={conflict ? t.paused(conflict.name) : ""} onClose={() => setConflict(null)}>
         <p className="text-kid">{t.pausedBody}</p>
         <Button onPress={() => { setConflict(null); if (conflict) void open({ concept_code: conflict.code, input_mode }); }}>{t.continue}</Button>
-        <Button tone="paper" onPress={() => { setConflict(null); if (conflict) void open({ ...conflict.wanted, replace_paused: true }); }}>{t.replace}</Button>
+        <Button tone="paper" onPress={() => (conflict?.card ? setCorrecting(true) : startOver())}>{t.replace}</Button>
       </Sheet>
     </main>
   );

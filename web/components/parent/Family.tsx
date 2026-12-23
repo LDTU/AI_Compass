@@ -11,8 +11,8 @@ import { setAuth } from "@/lib/auth";
 import { auth, child as childSchema, type Child } from "@/lib/schemas";
 import { useRole } from "@/lib/use-auth";
 import { Bo } from "../bo/Bo";
-import { Button, ButtonLink, Sheet } from "../ui/ui";
-import { Card, Field, Page, Problem } from "./ui";
+import { Button, ButtonLink, Notice, Sheet } from "../ui/ui";
+import { Card, day, Field, Page, Problem } from "./ui";
 
 const list = z.object({ students: z.array(childSchema) });
 
@@ -44,16 +44,19 @@ function ChildCard({ child }: { child: Child }) {
   const router = useRouter();
   const [asking, setAsking] = useState(false);
   const [pin, setPin] = useState("");
+  const [entering, setEntering] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
   const ready = child.consents_active.includes("app_use");
   const q = `?student=${child.student_id}`;
 
   async function enter(withPin?: string) {
     setFailure(null);
+    setEntering(true);
     try {
       setAuth(await post(auth, "/auth/login", { grant_type: "child_profile", student_id: child.student_id, pin: withPin }));
       router.push("/pick/");
     } catch (error) {
+      setEntering(false);
       setFailure(error);
     }
   }
@@ -63,26 +66,26 @@ function ChildCard({ child }: { child: Child }) {
         <h2 className="text-2xl">{child.nickname}</h2>
         {child.classes.length > 0 && <p className="text-ink-soft">Lớp {child.classes.map((c) => c.name).join(", ")}</p>}
       </div>
-      {ready ? (
-        <>
-          <Button onPress={() => (child.has_pin ? setAsking(true) : void enter())}>Đưa máy cho {child.nickname}</Button>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <ButtonLink tone="paper" href={`/report/${q}`}>Báo cáo</ButtonLink>
-            <ButtonLink tone="paper" href={`/data/${q}`}>Dữ liệu và đồng ý</ButtonLink>
-          </div>
-        </>
+      {child.deletion_due_at ? (
+        <Notice>Đã nhận yêu cầu xóa. Toàn bộ dữ liệu của con sẽ được xóa trước ngày {day(child.deletion_due_at)}.</Notice>
+      ) : ready ? (
+        <Button isDisabled={entering} onPress={() => (child.has_pin ? setAsking(true) : void enter())}>Đưa máy cho {child.nickname}</Button>
       ) : (
         <>
-          <p>Trước buổi học đầu tiên, bố mẹ và con cần đồng ý.</p>
+          <p>Để con vào học, bố mẹ và con cần đồng ý.</p>
           <ButtonLink href={`/consent/${q}`}>Xem và đồng ý</ButtonLink>
         </>
       )}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <ButtonLink tone="paper" href={`/report/${q}`}>Báo cáo</ButtonLink>
+        <ButtonLink tone="paper" href={`/data/${q}`}>Dữ liệu và đồng ý</ButtonLink>
+      </div>
       {!asking && <Problem error={failure} />}
       <Sheet title={`Mã PIN của ${child.nickname}`} open={asking} onClose={() => setAsking(false)}>
         <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); void enter(pin); }}>
           <Field id="pin" label="4 chữ số" inputMode="numeric" autoComplete="off" maxLength={4} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} />
           <Problem error={failure} />
-          <Button type="submit" isDisabled={pin.length !== 4}>Vào học</Button>
+          <Button type="submit" isDisabled={pin.length !== 4 || entering}>Vào học</Button>
         </form>
       </Sheet>
     </Card>

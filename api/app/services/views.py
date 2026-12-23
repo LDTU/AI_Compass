@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from app.engine.stock_lines import StockLibrary, StockLine, card_audio_ref
-from app.engine.types import CORRECT, NOT_TAUGHT, Concept, KnowledgeCard, Memory, status_of
+from app.engine.stock_lines import StockLibrary, StockLine, card_audio_ref, misconception_audio_ref
+from app.engine.types import CORRECT, NOT_TAUGHT, Concept, KnowledgeCard, Memory, Step, status_of
 from app.models import QuizAttempt
+from app.services.state import Snapshot
 
 DISPLAY = {NOT_TAUGHT: "chua_hoc", CORRECT: "bo_da_hieu"}  # sai và mờ đều hiện "đang mờ": không lộ, không chê
 
@@ -48,6 +49,22 @@ def truth_card(card: KnowledgeCard) -> dict[str, Any]:
 
 def spoken(stock: StockLibrary, line: StockLine) -> dict[str, Any]:
     return {"text": line.text, "audio_ref": stock.audio_ref(line), "stock_line_id": line.id}
+
+
+def open_false_fact(snap: Snapshot) -> dict[str, Any] | None:
+    """Câu Bơ nói mà bé đang phải xét đúng sai: màn hình giữ câu này suốt bước bắt lỗi."""
+    ch = snap.challenge_view()
+    if snap.session.phase_step != Step.CHALLENGE_ACTIVE or not (ch and ch.misconception):
+        return None
+    return {"text": ch.misconception.statement, "audio_ref": misconception_audio_ref(ch.misconception.code)}
+
+
+def can_skip_reinforce(snap: Snapshot) -> bool:
+    return bool(snap.challenge and snap.challenge.reinforce_attempts)
+
+
+def quiz(snap: Snapshot) -> dict[str, Any]:
+    return {"items": [quiz_item(a, snap.concept_of(a)) for a in snap.attempts]}
 
 
 def quiz_item(attempt: QuizAttempt, concept: Concept) -> dict[str, Any]:

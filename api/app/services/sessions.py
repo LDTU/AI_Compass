@@ -87,6 +87,8 @@ async def create(
         )
         for s in list(open_ones):
             if s.state == State.SUMMARY:
+                if s.concept_id == concept.id and not (demo or s.is_demo):  # tải lại trang trước khi xem tổng kết
+                    return await describe(db, app, s, warnings=warnings, resumed=True), False
                 _close(s, State.SUMMARY, "completed")
             elif s.state == State.PAUSED and s.resume_expires_at and s.resume_expires_at < now():
                 _close(s, State.ABORTED, "idle_timeout")
@@ -253,10 +255,10 @@ async def describe(
             "widget_suggest": dict(concept.anchor_widget) if concept.anchor_widget else None,
         },
         "bo_lines": await _last_lines(db, app, snap),
-        "fake_fact": _open_false_fact(snap),
+        "fake_fact": views.open_false_fact(snap),
         "truth_card": None,
-        "can_skip_reinforce": bool(snap.challenge and snap.challenge.reinforce_attempts),
-        "quiz": None,
+        "can_skip_reinforce": views.can_skip_reinforce(snap),
+        "quiz": views.quiz(snap) if snap.attempts else None,
         "summary": None,
         "warnings": warnings or [],
     }
@@ -264,11 +266,9 @@ async def describe(
         challenge = snap.challenge_view()
         if challenge and challenge.card:
             out["truth_card"] = views.truth_card(challenge.card)
-    if snap.attempts:
-        out["quiz"] = {"items": [views.quiz_item(a, snap.concept_of(a)) for a in snap.attempts]}
-        attempt = snap.current_attempt
-        if attempt and attempt.card_shown_at and s.phase_step in (Step.QUIZ_CARD, Step.QUIZ_REPAIR):
-            out["truth_card"] = _attempt_card(snap, attempt)
+    attempt = snap.current_attempt
+    if attempt and attempt.card_shown_at and s.phase_step in (Step.QUIZ_CARD, Step.QUIZ_REPAIR):
+        out["truth_card"] = _attempt_card(snap, attempt)
     if s.state == State.SUMMARY:
         out["summary"] = await _summary(db, app, snap)
     return out
@@ -288,14 +288,6 @@ async def _last_lines(db: AsyncSession, app: Container, snap: Snapshot) -> list[
         if turn.speaker == "bo":
             lines.append({"text": turn.masked_text, "audio_ref": _audio_of(app, snap, turn)})
     return lines[::-1]
-
-
-def _open_false_fact(snap: Snapshot) -> dict[str, Any] | None:
-    """Câu Bơ nói mà bé đang phải xét đúng sai: màn hình giữ câu này suốt bước bắt lỗi."""
-    ch = snap.challenge_view()
-    if snap.session.phase_step != Step.CHALLENGE_ACTIVE or not (ch and ch.misconception):
-        return None
-    return {"text": ch.misconception.statement, "audio_ref": misconception_audio_ref(ch.misconception.code)}
 
 
 def _audio_of(app: Container, snap: Snapshot, turn: Turn) -> str | None:
@@ -349,14 +341,14 @@ async def handle_event(app: Container, student_id: UUID, session_id: UUID, event
             result["truth_card"] = _attempt_card(snap, attempt)
         if out.advance_quiz:
             result["next_action"] = advance_quiz(snap)
-        category = out.stock_category or ("quiz_move_on" if result["next_action"] == "next_item" else None)
+        category = out.stock_category or ("quiz_move_on" if out.advance_quiz else None)
         if category:
             result["bo_reply"] = await _stock_reply(db, app, s, category, "QUIZ_REACT" if attempt else "REINFORCE_PROMPT")
         snap.refresh_concept_state()
         await db.flush()
         result |= {"state": s.state, "phase_step": s.phase_step, "remaining_items": snap.remaining_items}
         if snap.attempts:
-            result["quiz"] = {"items": [views.quiz_item(a, snap.concept_of(a)) for a in snap.attempts]}
+            result["quiz"] = views.quiz(snap)
         return result
 
 
@@ -395,7 +387,7 @@ async def open_quiz(app: Container, student_id: UUID, session_id: UUID) -> dict[
         return {
             "state": s.state,
             "phase_step": s.phase_step,
-            "items": [views.quiz_item(a, snap.concept_of(a)) for a in snap.attempts],
+            **views.quiz(snap),
         }
 
 

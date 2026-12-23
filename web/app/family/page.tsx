@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
+import { Queries } from "@/components/Queries";
 import { Family } from "@/components/parent/Family";
 
 export const metadata: Metadata = { title: "Gia đình" };
 
 export default function Page() {
   return (
-    <Suspense>
+    <Queries>
       <Family />
-    </Suspense>
+    </Queries>
   );
 }

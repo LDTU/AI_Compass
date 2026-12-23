@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import type { ComponentProps, ReactNode } from "react";
 import { ApiError } from "@/lib/api";
 import { setAuth } from "@/lib/auth";
@@ -9,13 +8,12 @@ import { cx, Notice } from "../ui/ui";
 
 /** Khung chung phía người lớn: chữ 16px, không nhân vật chen ngang việc đọc. */
 export function Page({ title, back, signOut, children }: { title: string; back?: { href: string; label: string }; signOut?: boolean; children: ReactNode }) {
-  const router = useRouter();
   return (
     <main className="mx-auto flex min-h-dvh max-w-2xl flex-col gap-6 px-4 py-6 text-base">
       <nav className="flex min-h-touch items-center justify-between font-semibold">
         <Link href={back?.href ?? "/"} className="py-3 underline underline-offset-4">{back?.label ?? "Học Trò AI"}</Link>
         {signOut && (
-          <button type="button" className="min-h-touch underline underline-offset-4" onClick={() => { setAuth(null); router.push("/login/"); }}>
+          <button type="button" className="min-h-touch underline underline-offset-4" onClick={() => setAuth(null)}>
             Đăng xuất
           </button>
         )}
@@ -46,6 +44,8 @@ export function Field({ label, hint, error, id, children, ...input }: ComponentP
 export const Card = ({ children, className }: { children: ReactNode; className?: string }) => (
   <section className={cx("rounded-2xl border-2 border-line bg-white p-5", className)}>{children}</section>
 );
+
+export const day = (iso: string) => new Date(iso).toLocaleDateString("vi-VN");
 
 export function Problem({ error }: { error: unknown }) {
   if (!error) return null;

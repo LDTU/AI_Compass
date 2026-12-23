@@ -70,6 +70,7 @@ export const session = z.object({
   notebook: z.array(note),
   opening: z.extend(spoken, { widget_suggest: z.nullable(fractionWidget) }),
   bo_lines: z.array(spoken),
+  fake_fact: z.nullable(spoken),
   truth_card: z.nullable(truthCard),
   can_skip_reinforce: z.boolean(),
   quiz: z.nullable(quiz),
@@ -84,7 +85,9 @@ export const doneEvent = z.object({
   action: z.string(),
   notebook: z.array(note),
   ui_hint: z.nullable(z.string()),
-  quiz_next: z.nullable(z.string()),
+  fake_fact: z.nullable(spoken),
+  can_skip_reinforce: z.boolean(),
+  quiz: z.nullable(quiz),
 });
 export type DoneEvent = z.infer<typeof doneEvent>;
 
@@ -138,6 +141,7 @@ export const child = z.object({
   has_pin: z.boolean(),
   consents_active: z.array(z.string()),
   classes: z.array(z.object({ name: z.string(), invite_code: z.string() })),
+  deletion_due_at: z.nullish(z.string()),
 });
 export type Child = z.infer<typeof child>;
 

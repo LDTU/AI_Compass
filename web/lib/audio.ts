@@ -17,6 +17,7 @@ let analyser: AnalyserNode | null = null;
 let context: AudioContext | null = null;
 let queue: Item[] = [];
 let running = false;
+let stops = 0;
 let stopCurrent: (() => void) | null = null;
 let manifest: Promise<Record<string, string>> | null = null;
 
@@ -40,7 +41,8 @@ export function unlockAudio(): void {
 async function resolve(ref: string | null | undefined): Promise<string | undefined> {
   if (!ref) return undefined;
   manifest ??= fetch("/audio/manifest.json").then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
-  return ref in (await manifest) ? ref : undefined;
+  const hash = (await manifest)[ref];
+  return hash && `${ref}?v=${hash.slice(0, 8)}`; // câu dựng lại thì đổi địa chỉ, máy bé không phát bản cũ
 }
 
 export function speak(text: string, ref?: string | null): void {
@@ -56,6 +58,7 @@ export function speakBase64(text: string, b64: string): void {
 
 export function stopSpeaking(): void {
   queue = [];
+  stops++;
   stopCurrent?.();
 }
 
@@ -71,7 +74,9 @@ async function run(): Promise<void> {
   running = true;
   useTalk.setState({ talking: true });
   for (let item = queue.shift(); item; item = queue.shift()) {
+    const before = stops;
     const src = await item.src;
+    if (before !== stops) continue; // bé đã chen vào trong lúc tải tiếng
     useTalk.setState({ current: item.text });
     await play(item.text, src);
   }
@@ -84,7 +89,10 @@ function play(text: string, src: string | undefined): Promise<void> {
     const started = performance.now();
     let frame = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let finished = false;
     const finish = () => {
+      if (finished) return;
+      finished = true;
       cancelAnimationFrame(frame);
       clearTimeout(timer);
       stopCurrent = null;
@@ -96,6 +104,7 @@ function play(text: string, src: string | undefined): Promise<void> {
       done();
     };
     const byTimer = () => {
+      if (finished || timer) return; // dừng giữa chừng cũng làm play() báo lỗi: không được đụng tới câu kế
       timer = setTimeout(finish, Math.max(0, readingMs(text) - (performance.now() - started)));
     };
     stopCurrent = finish;

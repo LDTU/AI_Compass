@@ -10,6 +10,6 @@ createServer((req, res) => {
   let file = join("out", path);
   if (existsSync(file) && statSync(file).isDirectory()) file = join(file, "index.html");
   const found = existsSync(file);
-  res.writeHead(found ? 200 : 404, { "Content-Type": TYPES[extname(found ? file : ".html")] ?? "application/octet-stream" });
+  res.writeHead(found ? 200 : 404, { "Content-Type": TYPES[extname(found ? file : "404.html")] ?? "application/octet-stream" });
   createReadStream(found ? file : "out/404.html").pipe(res);
 }).listen(port, () => console.log(`http://localhost:${port}`));

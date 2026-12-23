@@ -15,7 +15,8 @@ type Mode = "voice" | "text" | "widget";
 const IDLE_MS = 35_000;
 
 export function TalkControls({ onAttend }: { onAttend: (on: boolean) => void }) {
-  const { session, busy, hint, cardWidget } = useLearn();
+  const { session, busy, hint, lastCard, problem } = useLearn();
+  const cardWidget = lastCard?.reinforce_widget;
   const talking = useTalk((s) => s.talking);
   const step = session?.phase_step ?? "";
   const voiceAllowed = session?.input_mode === "voice_ptt";
@@ -30,7 +31,7 @@ export function TalkControls({ onAttend }: { onAttend: (on: boolean) => void }) 
   const suggested: Mode = hint === "suggest_widget" || (step === "REINFORCE" && cardWidget) ? "widget" : hint === "suggest_typing" || !voiceOk ? "text" : "voice";
   const mode = picked ?? suggested;
 
-  useIdleNudge(!busy && !talking && text === "", () => void sendTurn({ kind: "silence" }));
+  useIdleNudge(!busy && !talking && !problem && text === "", () => void sendTurn({ kind: "silence" }));
 
   useEffect(() => {
     if (voiceAllowed) void checkMic();
@@ -99,6 +100,7 @@ export function TalkControls({ onAttend }: { onAttend: (on: boolean) => void }) 
         <FractionBar
           key={`${step}-${cardWidget?.parts}`}
           parts={(step === "REINFORCE" || step === "QUIZ_REPAIR") && cardWidget ? cardWidget.parts : (session?.opening.widget_suggest?.parts ?? 4)}
+          target={step === "REINFORCE" ? cardWidget?.target_shaded : undefined}
           lockParts={step === "REINFORCE" && !!cardWidget}
           busy={!!busy}
           onSend={(widget) => go({ kind: "widget", widget })}

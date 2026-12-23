@@ -20,12 +20,19 @@ export async function family(scopes = ["app_use"]): Promise<Family> {
   const login = `${crypto.randomUUID()}@example.com`;
   const parent = (await call<Auth>("POST", "/auth/register", { login_id: login, password: "mat-khau-1", nickname: "Mẹ Mun" })).access_token;
   const { student_id } = await call<{ student_id: string }>("POST", "/students", { nickname: "Mèo Mun", birth_year: 2017 }, parent);
-  await call("POST", "/consents", {
+  if (scopes.length) await call("POST", "/consents", {
     action: "grant", student_id, policy_version: "privacy-2027-01",
     scopes: scopes.map((scope) => ({ scope, child_assent: { assented: true } })),
   }, parent);
-  const kid = await call<Auth>("POST", "/auth/login", { grant_type: "child_profile", student_id }, parent);
+  const kid = scopes.length ? await call<Auth>("POST", "/auth/login", { grant_type: "child_profile", student_id }, parent) : ({} as Auth);
   return { login, parent, studentId: student_id, kid };
+}
+
+export async function signIn(page: Page, login: string): Promise<void> {
+  await page.goto("/login/");
+  await page.getByLabel("Email hoặc số điện thoại").fill(login);
+  await page.getByLabel("Mật khẩu").fill("mat-khau-1");
+  await button(page, "Đăng nhập").click();
 }
 
 /** Mở app với hồ sơ bé đã chọn sẵn. */

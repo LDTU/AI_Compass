@@ -43,6 +43,7 @@ export const vi = {
     more: "Thêm một phần",
     less: "Bớt một phần",
     tapToShade: "Chạm để tô",
+    shadeTarget: (n: number, d: number) => `Hoặc tô ${n}/${d} cho Bơ xem nha`,
     shaded: (n: number, d: number) => `Đã tô ${n} trên ${d} phần`,
     cell: (i: number, on: boolean) => `Phần ${i}, ${on ? "đã tô" : "chưa tô"}`,
     send: "Cho Bơ xem hình",
@@ -52,7 +53,7 @@ export const vi = {
     quote: "Bạn nhỏ dạy:",
     hint: "Gợi ý:",
     forget: "Bảo Bơ quên để dạy lại",
-    locked: "Bơ đang làm bài nên Sổ tay tạm đóng.",
+    locked: "Sổ tay đang đóng. Xong phần này mình mở lại nha!",
     close: "Đóng",
   },
   card: {
@@ -61,6 +62,7 @@ export const vi = {
     trap: "Nhớ nha:",
     ack: "Đã xem xong",
     listen: "Nghe thẻ",
+    again: "Xem lại thẻ",
   },
   quiz: {
     review: "Câu ôn bài trước",
@@ -74,7 +76,7 @@ export const vi = {
     teachNow: "Dạy Bơ câu này",
     next: "Câu tiếp theo",
   },
-  safety: { call: "Gọi 111", callNote: "Miễn phí, lúc nào cũng có người nghe", done: "Xong" },
+  safety: { listened: "Cảm ơn bạn nhỏ đã kể. Bạn nhỏ hãy nói với một người lớn mà mình tin nha.", call: "Gọi 111", callNote: "Miễn phí, lúc nào cũng có người nghe", done: "Xong" },
   pause: { title: "Bơ nghỉ một lát", body: "Bơ nhớ hết rồi. Bạn nhỏ quay lại trong 24 giờ thì học tiếp từ chỗ này.", again: "Dạy tiếp", home: "Về danh sách bài" },
   leaveDialog: { title: "Nghỉ một lát nha?", body: "Bơ sẽ nhớ chỗ đang học.", yes: "Nghỉ", no: "Học tiếp" },
   problem: {
@@ -84,7 +86,9 @@ export const vi = {
     tooLong: "Câu này dài quá, bạn nhỏ chia làm hai lần nói nha!",
     slowDown: "Bơ chưa theo kịp, bạn nhỏ chờ một chút rồi gửi lại nha!",
     signedOut: "Buổi học đã hết giờ đăng nhập. Nhờ bố mẹ đăng nhập lại nha!",
+    cantOpen: "Chưa mở được bài. Bạn nhỏ kiểm tra mạng rồi thử lại nha!",
     retry: "Gửi lại",
+    login: "Về trang đăng nhập",
   } as Record<string, string>,
   mic: {
     title: "Cho Bơ nghe bạn nhỏ nha",
@@ -101,6 +105,8 @@ export const vi = {
   },
   pick: {
     title: "Hôm nay mình dạy Bơ bài gì?",
+    loading: "Bơ đang soạn vở…",
+    empty: "Bài học đang được thầy cô duyệt. Bạn nhỏ quay lại sau nha!",
     hello: (name: string) => `Chào ${name}!`,
     paused: (name: string) => `Bơ đang học dở bài “${name}”`,
     pausedBody: "Học tiếp bài đó, hoặc bỏ để bắt đầu bài mới.",

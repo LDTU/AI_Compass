@@ -1,5 +1,6 @@
 /** Trạng thái màn học. Server là nguồn sự thật: mỗi phản hồi ghi đè `state`, `phase_step`, Sổ tay và câu quiz. */
 import { create } from "zustand";
+import { vi } from "@/copy/vi";
 import { speak, speakBase64, stopSpeaking } from "./audio";
 import { ApiError, get, patch, post, request } from "./api";
 import {
@@ -26,8 +27,8 @@ type Learn = {
   boAction: string | null;
   hint: string | null;
   card: TruthCardData | null;
-  /** Thanh phân số bé cần tô để chốt lại Thẻ vừa xem */
-  cardWidget: TruthCardData["reinforce_widget"];
+  /** Thẻ gần nhất của câu đang học, để bé mở xem lại khi nói lại cho Bơ */
+  lastCard: TruthCardData | null;
   items: QuizItemData[];
   /** Câu vừa chấm xong, giữ trên màn cho tới khi bé bấm sang câu kế */
   settled: QuizItemData | null;
@@ -38,7 +39,7 @@ type Learn = {
 };
 
 const EMPTY: Learn = {
-  session: null, notebook: [], lines: [], kidText: null, boAction: null, hint: null, card: null, cardWidget: null, items: [], settled: null, exitCard: null,
+  session: null, notebook: [], lines: [], kidText: null, boAction: null, hint: null, card: null, lastCard: null, items: [], settled: null, exitCard: null,
   busy: null, problem: null,
 };
 
@@ -59,16 +60,24 @@ export async function openSession(options: OpenOptions): Promise<void> {
   lines.forEach((l) => speak(l.text, l.audio_ref));
 }
 
+/** Vì sao không mở được bài, bằng lời cho bé. */
+export function whyNot(error: unknown): string {
+  if (!(error instanceof ApiError) || error.code === "OFFLINE") return vi.problem.cantOpen!;
+  return error.code === "UNAUTHENTICATED" ? vi.problem.signedOut! : error.message;
+}
+
 function adopt(s: Session): void {
+  const items = s.quiz?.items ?? [];
+  const judging = s.phase_step === "QUIZ_VERIFY" && currentItem({ items });
   set({
     ...EMPTY,
     session: s,
     notebook: s.notebook,
-    lines: s.bo_lines.length ? s.bo_lines : s.state === "WARMUP" ? [s.opening] : [],
+    lines: judging ? [{ text: judging.bo_answer.explanation }] : s.bo_lines.length ? s.bo_lines : s.state === "WARMUP" ? [s.opening] : [],
     boAction: s.phase_step === "CHALLENGE_ACTIVE" ? "FAKE_FACT" : null,
     card: s.truth_card && ["TRUTH_CARD", "QUIZ_CARD"].includes(s.phase_step) ? s.truth_card : null,
-    cardWidget: s.truth_card?.reinforce_widget ?? null,
-    items: s.quiz?.items ?? [],
+    lastCard: s.truth_card,
+    items,
   });
 }
 
@@ -77,9 +86,12 @@ async function resync(): Promise<void> {
   if (session) adopt(await get(sessionSchema, `/sessions/${session.session_id}`));
 }
 
-function move(state: Session["state"], phase_step: string, extra: Partial<Learn> = {}): void {
+type Moved = Pick<Session, "state" | "phase_step"> & Partial<Pick<Session, "fake_fact" | "can_skip_reinforce">>;
+function move(to: Moved, extra: Partial<Learn> = {}): void {
   const { session } = now();
-  if (session) set({ session: { ...session, state, phase_step }, ...extra });
+  if (!session) return;
+  const { state, phase_step, fake_fact = session.fake_fact, can_skip_reinforce = session.can_skip_reinforce } = to;
+  set({ session: { ...session, state, phase_step, fake_fact, can_skip_reinforce }, ...extra });
 }
 
 function say(line: Spoken | null): void {
@@ -97,23 +109,22 @@ export async function sendTurn(turn: KidTurn): Promise<void> {
 
 /** Gửi lại dùng đúng `client_turn_id` cũ, nên server không tính bé nói hai lần. */
 async function deliver(turn: KidTurn, id: string): Promise<void> {
-  const { session } = now();
+  const { session, lines: before, hint } = now();
   if (!session) return;
   stopSpeaking();
-  set({ busy: "turn", problem: null, hint: null, kidText: turn.kind === "utterance" ? turn.text : null });
+  // Bé im lặng: câu hỏi và cách trả lời đang có trên màn phải còn nguyên, Bơ chỉ nhắc thêm
+  const silent = turn.kind === "silence";
+  const kept = silent ? before.slice(-1) : [];
+  const said: Spoken[] = [];
+  set({ busy: "turn", problem: null, hint: silent ? hint : null, lines: kept, kidText: turn.kind === "utterance" ? turn.text : null });
   try {
     const response = await openStream(`/sessions/${session.session_id}/turn`, encode(turn, id));
     let finished = false;
-    let first = true;
-    const said: Spoken[] = [];
     for await (const { event, data } of readSse(response.body!)) {
       if (event === "transcript") set({ kidText: (data as { masked_text: string }).masked_text || null });
       else if (event === "sentence") {
-        if (first) set({ lines: [] });
-        first = false;
-        const line = spoken.parse(data);
-        said.push(line);
-        set({ lines: [...said] });
+        said.push(spoken.parse(data));
+        set({ lines: [...kept, ...said] });
       } else if (event === "audio") {
         const { idx, audio_ref, b64 } = data as { idx: number; audio_ref?: string; b64?: string };
         flush(said, idx);
@@ -123,23 +134,24 @@ async function deliver(turn: KidTurn, id: string): Promise<void> {
         else speak(text, audio_ref);
       } else if (event === "truth_card") {
         const card = truthCard.parse(data);
-        set({ card, cardWidget: card.reinforce_widget });
-      }
-      else if (event === "error") {
+        set({ card, lastCard: card });
+      } else if (event === "error") {
         const { code, message } = data as { code?: string; message?: string };
         throw new ApiError(code === "INVALID_PHASE" ? code : "TURN_FAILED", message ?? "");
-      }
-      else if (event === "done") {
+      } else if (event === "done") {
         flush(said, said.length);
         const done = doneEvent.parse(data);
         finished = true;
-        move(done.state, done.phase_step, { notebook: done.notebook, hint: done.ui_hint, boAction: done.action });
-        if (done.quiz_next === "next_item" || done.quiz_next === "summary") settleCurrent();
+        move(done, {
+          notebook: done.notebook, boAction: done.action, hint: done.ui_hint ?? (silent ? hint : null), ...settle(done.quiz?.items),
+          ...(done.state === "PAUSED" && { card: null, exitCard: now().card }),
+        });
       }
     }
     if (!finished) throw new ApiError("OFFLINE", "");
     set({ busy: null });
   } catch (error) {
+    if (!said.length) set({ lines: before });
     await failed(error, () => deliver(turn, id));
   }
 }
@@ -182,7 +194,7 @@ async function failed(error: unknown, retry: () => Promise<void>): Promise<void>
   if (!(error instanceof ApiError)) console.error(error);
   const kinds: Record<string, string> = { CLIP_TOO_SHORT: "tooShort", CLIP_TOO_LARGE: "tooLong", RATE_LIMITED: "slowDown", UNAUTHENTICATED: "signedOut" };
   const kind = kinds[code];
-  set({ problem: { message: kind ?? (code === "OFFLINE" ? "offline" : "oops"), retry: kind ? undefined : retry } });
+  set({ problem: { message: kind ?? (code === "OFFLINE" ? "offline" : "oops"), retry: kind && kind !== "slowDown" ? undefined : retry } });
 }
 
 async function action(run: (path: string) => Promise<void>): Promise<void> {
@@ -204,17 +216,15 @@ type EventName = "ack_truth_card" | "skip_reinforce" | "close_hint" | "ack_quiz_
 
 export const sendEvent = (event: EventName) =>
   action(async (path) => {
-    const before = currentItem(now());
     const out = await post(eventResult, `${path}/event`, { event });
-    const settled = out.quiz && before ? (out.quiz.items.find((i) => i.item_id === before.item_id && i.resolved) ?? null) : null;
-    move(out.state, out.phase_step, { card: out.truth_card, items: out.quiz?.items ?? now().items, settled });
+    move(out, { card: out.truth_card, ...settle(out.quiz?.items), ...(out.truth_card && { lastCard: out.truth_card }) });
     say(out.bo_reply);
   });
 
 export const openQuiz = () =>
   action(async (path) => {
     const out = await post(quizOpened, `${path}/quiz`);
-    move(out.state, out.phase_step, { items: out.items, settled: null, lines: [], kidText: null });
+    move(out, { items: out.items, settled: null, lastCard: null });
     explainCurrent();
   });
 
@@ -222,14 +232,13 @@ export const judge = (item: QuizItemData, signal: "correct" | "wrong" | "skipped
   action(async (path) => {
     const out = await post(verified, `${path}/quiz/${item.item_id}/verify`, { signal });
     const items = now().items.map((i) => (i.item_id === out.item.item_id ? out.item : i));
-    if (out.truth_card) set({ cardWidget: out.truth_card.reinforce_widget });
-    move(out.state, out.phase_step, { items, card: out.truth_card, settled: out.item.resolved ? out.item : null });
+    move(out, { items, card: out.truth_card, lastCard: out.truth_card, settled: out.item.resolved ? out.item : null });
     say(out.bo_reply);
   });
 
 export function nextItem(): void {
   stopSpeaking();
-  set({ settled: null, lines: [], kidText: null });
+  set({ settled: null, lastCard: null });
   explainCurrent();
 }
 
@@ -240,11 +249,10 @@ function explainCurrent(): void {
 
 export const currentItem = (s: Pick<Learn, "items">) => s.items.find((i) => !i.resolved) ?? null;
 
-function settleCurrent(): void {
-  const item = currentItem(now());
-  if (!item) return;
-  const resolved = { ...item, resolved: true };
-  set({ items: now().items.map((i) => (i === item ? resolved : i)), settled: resolved });
+/** Danh sách câu mới từ server. Câu đang làm vừa khép thì còn nằm trên màn để bé xem đáp án đúng. */
+function settle(items: QuizItemData[] | undefined): Partial<Learn> {
+  const before = currentItem(now());
+  return items ? { items, settled: items.find((i) => i.item_id === before?.item_id && i.resolved) ?? null } : {};
 }
 
 export const forgetNote = (ku_code: string) =>
@@ -259,25 +267,25 @@ export const forgetNote = (ku_code: string) =>
 const DONE_KEY = "hta.done";
 export type Finished = { summary: Summary; concept: string; nickname: string };
 
-export async function finish(): Promise<boolean> {
-  let ok = false;
-  await action(async (path) => {
+export const finish = (then: () => void) =>
+  action(async (path) => {
     const out = await post(ended, `${path}/end`, { reason: "completed" });
     const { session } = now();
     if (!out.summary || !session) return;
     const finished: Finished = { summary: out.summary, concept: session.concept.name, nickname: session.nickname };
     sessionStorage.setItem(DONE_KEY, JSON.stringify(finished));
-    ok = true;
+    then();
   });
-  return ok;
-}
 
 export const readFinished = (): Finished | null => JSON.parse(sessionStorage.getItem(DONE_KEY) ?? "null");
 
 export const takeBreak = () =>
   action(async (path) => {
-    const out = await post(ended, `${path}/end`, { reason: "user_exit" });
-    move(out.state, "NONE", { card: null, exitCard: out.truth_card });
+    const { session, settled } = now();
+    // Bé đang nhìn đáp án Bơ chọn mà nghỉ: báo server để câu sai của Bơ được đính chính ngay
+    const seen = session?.phase_step === "QUIZ_VERIFY" && !settled ? currentItem(now())?.item_id : undefined;
+    const out = await post(ended, `${path}/end`, { reason: "user_exit", quiz_item_id: seen });
+    move({ state: out.state, phase_step: "NONE" }, { card: null, exitCard: out.truth_card });
   });
 
 /** Đóng tab: báo server tạm dừng. `keepalive` gửi được cả header đăng nhập, `sendBeacon` thì không. */

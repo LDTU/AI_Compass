@@ -3,6 +3,12 @@ import { auth, type Auth } from "./schemas";
 
 const KEY = "hta.auth";
 let current: Auth | null | undefined;
+const listeners = new Set<() => void>();
+
+export function onAuthChange(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
 
 export function getAuth(): Auth | null {
   if (current === undefined) {
@@ -25,4 +31,5 @@ export function setAuth(value: Auth | null): void {
   } catch {
     // vẫn dùng được trong bộ nhớ
   }
+  listeners.forEach((listener) => listener());
 }

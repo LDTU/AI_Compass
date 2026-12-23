@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { button, call, enter, family, RULES, say, startLesson, toChallenge } from "./helpers";
+import { button, call, enter, family, RULES, say, signIn, startLesson, toChallenge } from "./helpers";
 
 test("gia đình mới: đăng ký, đồng ý, học trọn buổi, đọc báo cáo", async ({ page }) => {
   const login = `${crypto.randomUUID()}@example.com`;
@@ -17,7 +17,7 @@ test("gia đình mới: đăng ký, đồng ý, học trọn buổi, đọc báo
   await button(page, "Con muốn dạy Bơ").click();
   await button(page, "Đưa máy cho Mèo Mun").click();
   await button(page, /So sánh phân số/).click();
-  await expect(page.getByText("Có hai cái bánh bằng nhau")).toBeVisible();
+  await expect(page.getByText("Có hai cái bánh to bằng nhau")).toBeVisible();
 
   await toChallenge(page);
   await expect(button(page, "Sổ tay Bơ")).toBeVisible();
@@ -116,10 +116,7 @@ test("phiên trình diễn vào thẳng phần Bắt lỗi", async ({ page }) =>
 
 test("rút đồng ý thì con không vào học được nữa", async ({ page }) => {
   const f = await family();
-  await page.goto("/login/");
-  await page.getByLabel("Email hoặc số điện thoại").fill(f.login);
-  await page.getByLabel("Mật khẩu").fill("mat-khau-1");
-  await button(page, "Đăng nhập").click();
+  await signIn(page, f.login);
   await page.getByRole("link", { name: "Dữ liệu và đồng ý" }).click();
   await button(page, "Rút đồng ý").click();
   await page.getByRole("dialog").getByRole("button", { name: "Rút đồng ý" }).click();
@@ -127,4 +124,94 @@ test("rút đồng ý thì con không vào học được nữa", async ({ page 
   await page.getByRole("link", { name: "Về hồ sơ gia đình" }).click();
   await expect(page.getByRole("link", { name: "Xem và đồng ý" })).toBeVisible();
   await expect(button(page, "Đưa máy cho Mèo Mun")).toHaveCount(0);
+});
+
+test("câu Bơ nói sai vẫn nằm trên màn khi bé trả lời chưa rõ", async ({ page }) => {
+  await startLesson(page, (await family()).kid);
+  await toChallenge(page);
+  const claim = page.getByText("Bơ nghĩ 1/3 lớn hơn 1/2");
+  await expect(claim).toBeVisible();
+  await say(page, "ừm");
+  await expect(page.getByText("Thám tử ơi")).toBeVisible();
+  await expect(claim).toBeVisible();
+});
+
+test("lúc nói lại cho Bơ, bé mở xem lại thẻ được và biết cần tô bao nhiêu", async ({ page }) => {
+  await startLesson(page, (await family()).kid);
+  await toChallenge(page);
+  await say(page, "Bơ nói sai, vì chia 3 phần thì miếng nhỏ hơn chia 2 phần nên 1/3 bé hơn 1/2");
+  await button(page, "Đã xem xong").click();
+  await expect(page.getByText(/^Hoặc tô .* cho Bơ xem nha$/)).toBeVisible();
+  await expect(button(page, "Bỏ qua bước này")).toHaveCount(0); // phải thử một lần đã
+  await button(page, "Xem lại thẻ").click();
+  await expect(page.getByRole("heading", { name: "Thẻ Sự Thật" })).toBeFocused();
+  await button(page, "Đã xem xong").click();
+  await button(page, "Cho Bơ xem hình").click(); // chưa tô ô nào
+  await button(page, "Bỏ qua bước này").click();
+  await expect(button(page, "Cho Bơ làm bài")).toBeVisible();
+});
+
+test("bấm Quay lại rồi chọn bài khác: thấy Thẻ Sự Thật của bài cũ trước khi sang bài mới", async ({ page }) => {
+  await startLesson(page, (await family()).kid);
+  await toChallenge(page);
+  await page.goBack();
+  await button(page, /Khái niệm phân số/).click();
+  await button(page, "Bắt đầu bài mới").click();
+  await expect(page.getByRole("heading", { name: "Thẻ Sự Thật" })).toBeVisible();
+  await button(page, "Đã xem xong").click();
+  await expect(page.getByRole("heading", { level: 1, name: "Khái niệm phân số" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Buổi học: Khởi động" })).toBeVisible();
+});
+
+test("hết giờ đăng nhập giữa buổi: có lối về trang đăng nhập", async ({ page }) => {
+  await startLesson(page, (await family()).kid);
+  await page.route("**/turn", (route) => route.fulfill({ status: 401, json: { error: { code: "UNAUTHENTICATED", message: "x" } }, headers: { "Access-Control-Allow-Origin": "*" } }));
+  await page.locator("textarea").fill(RULES[0]!);
+  await button(page, "Gửi cho Bơ").click();
+  await button(page, "Về trang đăng nhập").click();
+  await expect(page).toHaveURL(/login/);
+});
+
+test("trang phụ huynh hết giờ đăng nhập thì về trang đăng nhập, không để màn trống", async ({ page }) => {
+  const { login } = await family();
+  await signIn(page, login);
+  await expect(button(page, "Đưa máy cho Mèo Mun")).toBeVisible();
+  await page.route("**/consents*", (route) => route.fulfill({ status: 401, json: { error: { code: "UNAUTHENTICATED", message: "x" } }, headers: { "Access-Control-Allow-Origin": "*" } }));
+  await page.getByRole("link", { name: "Dữ liệu và đồng ý" }).click();
+  await expect(page).toHaveURL(/login/);
+  await expect(page.getByLabel("Mật khẩu")).toBeVisible();
+});
+
+test("đã yêu cầu xóa dữ liệu: hồ sơ hiện hạn xóa, không mời đồng ý lại", async ({ page }) => {
+  const f = await family();
+  await signIn(page, f.login);
+  await page.getByRole("link", { name: "Dữ liệu và đồng ý" }).click();
+  await button(page, "Yêu cầu xóa").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Yêu cầu xóa" }).click();
+  await expect(page.getByText("Đã nhận yêu cầu xóa")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Thêm mục đồng ý" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Về hồ sơ gia đình" }).click();
+  await expect(page.getByText("Đã nhận yêu cầu xóa")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Xem và đồng ý" })).toHaveCount(0);
+  await page.goto(`/consent/?student=${f.studentId}`);
+  await expect(page.getByText("không thể đồng ý thêm")).toBeVisible();
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
+});
+
+test("chạm đúp ở câu hỏi đầu không tính là con đồng ý câu sau", async ({ page }) => {
+  const f = await family([]);
+  await signIn(page, f.login);
+  await page.getByRole("link", { name: "Xem và đồng ý" }).click();
+  await page.getByLabel(/^Dùng Học Trò AI/).check();
+  await page.getByLabel(/^Nói chuyện bằng giọng/).check();
+  await button(page, "Đồng ý, đưa máy cho con").click();
+  const yes = page.locator("main button").first();
+  await expect(yes).toBeEnabled();
+  const box = (await yes.boundingBox())!;
+  await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(page.getByRole("heading", { name: "Bơ hỏi con nè" })).toBeVisible();
+  await button(page, "Con không muốn").click();
+  await expect(button(page, "Đưa máy cho Mèo Mun")).toBeVisible();
+  const { consents } = await call<{ consents: { scope: string }[] }>("GET", `/consents?student_id=${f.studentId}`, undefined, f.parent);
+  expect(consents.map((c) => c.scope)).toEqual(["app_use"]);
 });

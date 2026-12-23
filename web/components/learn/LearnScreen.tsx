@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { vi } from "@/copy/vi";
 import { setMuted, stopSpeaking, unlockAudio, useTalk } from "@/lib/audio";
 import {
-  currentItem, finish, forgetNote, judge, nextItem, openQuiz, openSession, pauseOnLeave, resetLearn, sendEvent, takeBreak, useLearn,
+  currentItem, finish, forgetNote, judge, nextItem, openQuiz, openSession, pauseOnLeave, resetLearn, sendEvent, takeBreak, useLearn, whyNot,
 } from "@/lib/learn-store";
 import { moodOf } from "@/lib/mood";
 import { useRememberedOpen } from "@/lib/open-options";
@@ -19,14 +19,16 @@ import { TalkControls } from "./TalkControls";
 import { TruthCard } from "./TruthCard";
 
 const t = vi.learn;
+let leavingPage: ReturnType<typeof setTimeout> | undefined;
 
 export function LearnScreen() {
   const session = useLearn((s) => s.session);
   useEffect(() => {
+    clearTimeout(leavingPage); // StrictMode gỡ rồi gắn lại ngay: không phải bé rời trang
     addEventListener("pagehide", pauseOnLeave);
     return () => {
       removeEventListener("pagehide", pauseOnLeave);
-      stopSpeaking();
+      leavingPage = setTimeout(() => { pauseOnLeave(); resetLearn(); }); // nút Quay lại của máy cũng là nghỉ
     };
   }, []);
   if (!session) return <Welcome />;
@@ -38,7 +40,7 @@ export function LearnScreen() {
 /** Mở lại trang: cần một cú chạm để trình duyệt cho phát tiếng, tiện thể chào lại bé. */
 function Welcome() {
   const router = useRouter();
-  const [failed, setFailed] = useState(false);
+  const [problem, setProblem] = useState("");
   const options = useRememberedOpen();
   useEffect(() => {
     if (!sessionStorage.getItem("hta.open")) router.replace("/pick/");
@@ -46,17 +48,18 @@ function Welcome() {
   return (
     <Center mood="happy">
       <h1 className="text-3xl">{t.resume}</h1>
-      {failed && <Notice tone="warn">{vi.problem.offline}</Notice>}
+      {problem && <Notice tone="warn">{problem}</Notice>}
       <Button
         isDisabled={!options}
         onPress={() => {
           unlockAudio();
-          setFailed(false);
-          if (options) openSession(options).catch(() => setFailed(true));
+          setProblem("");
+          if (options) openSession(options).catch((error) => setProblem(whyNot(error)));
         }}
       >
         {t.start}
       </Button>
+      {problem && <Button tone="paper" onPress={() => router.push("/pick/")}>{vi.pause.home}</Button>}
     </Center>
   );
 }
@@ -79,7 +82,7 @@ function Safety() {
     <main className="grid min-h-dvh place-items-center bg-bg p-5">
       <div className="flex w-full max-w-md flex-col items-center gap-5 text-center text-kid">
         <Bo mood="idle" still className="h-44" />
-        {lines.map((l) => <p key={l.text} className="text-bubble font-semibold">{l.text}</p>)}
+        {(lines.length ? lines : [{ text: vi.safety.listened }]).map((l) => <p key={l.text} className="text-bubble font-semibold">{l.text}</p>)}
         <a href="tel:111" className="flex min-h-14 w-full flex-col items-center justify-center rounded-full bg-truth-600 px-6 py-2 font-display text-2xl font-bold leading-tight text-white">
           {vi.safety.call}
         </a>
@@ -122,41 +125,43 @@ function Lesson() {
   const [book, setBook] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const celebrate = useCelebrate(s.notebook);
-  const tried = useReinforceTried(step, s.busy === "turn", session.can_skip_reinforce);
-  const slow = useSlow(s.busy === "turn");
+  const waiting = s.busy === "turn" && s.lines.length === 0;
+  const slow = useSlow(waiting);
+  // Đang nói lại cho Bơ thì mở lại thẻ được, xem xong quay về đúng chỗ
+  const [reviewing, setReviewing] = useState("");
+  const restating = step === "REINFORCE" || step === "QUIZ_REPAIR";
+  const card = s.card ?? (restating && reviewing === step ? s.lastCard : null);
 
   const detective = step === "CHALLENGE_ACTIVE";
   const mood = moodOf({
-    state, step, action: s.boAction, hint: s.hint, attending, waiting: s.busy === "turn" && !talk.talking,
+    state, step, action: s.boAction, hint: s.hint, attending, waiting,
     talking: talk.talking, broken: !!s.problem?.retry, celebrate,
   });
   const item = s.settled ?? currentItem(s);
   const notebookOpen = state === "WARMUP" || state === "TEACHING" || step === "HINT_REVIEW";
-  const inQuiz = state === "QUIZ" && step !== "QUIZ_ITEM" && !!item;
+  const inQuiz = !!item && (state === "QUIZ" ? step !== "QUIZ_ITEM" : !!s.settled);
   const wordy = Math.max(...s.lines.map((l) => l.text.length), 0) + (s.kidText?.length ?? 0) > 90;
-  const small = !!s.card || inQuiz || step === "HINT_REVIEW";
-
-  async function wrapUp() {
-    if (await finish()) router.push("/done/");
-  }
+  const small = !!card || inQuiz || restating || step === "HINT_REVIEW";
 
   let action: ReactNode = <TalkControls onAttend={setAttending} />;
-  if (s.card) action = null;
-  else if (state === "SUMMARY") action = <Button wide isDisabled={!!s.busy} onPress={() => void wrapUp()}>{t.seeSummary}</Button>;
+  if (card) action = null;
+  else if (state === "SUMMARY") action = <Button wide isDisabled={!!s.busy} onPress={() => void finish(() => router.push("/done/"))}>{t.seeSummary}</Button>;
   else if (s.settled) action = <Button wide isDisabled={!!s.busy} onPress={nextItem}>{vi.quiz.next}</Button>;
   else if (step === "QUIZ_ITEM") action = <Button wide isDisabled={!!s.busy} onPress={() => void openQuiz()}>{t.openQuiz}</Button>;
   else if (step === "QUIZ_VERIFY" && item) action = <JudgeButtons item={item} busy={!!s.busy} onJudge={(signal) => void judge(item, signal)} />;
   else if (step === "HINT_REVIEW") action = <Button wide isDisabled={!!s.busy} onPress={() => void sendEvent("close_hint")}>{t.hintDone}</Button>;
-  const skip = s.card || s.settled ? null : step === "QUIZ_REPAIR" ? ("skip_repair" as const) : step === "REINFORCE" && tried ? ("skip_reinforce" as const) : null;
+  const skip = card || s.settled ? null : step === "QUIZ_REPAIR" ? ("skip_repair" as const) : step === "REINFORCE" && session.can_skip_reinforce ? ("skip_reinforce" as const) : null;
 
   // Lời mới của Bơ hoặc thẻ mới phải nằm trong tầm nhìn
   const stage = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  const showLatest = () => {
     const el = stage.current;
     if (el) el.scrollTop = small ? 0 : el.scrollHeight;
-  }, [small, s.lines, s.card, step]);
+  };
+  useEffect(showLatest, [small, s.lines, card, step]);
 
-  const waitingText = s.busy === "turn" && !talk.talking;
+  const claim = detective ? session.fake_fact : null;
+  const said = visibleLines(s.lines, talk.current, !!card || detective);
   return (
     <main aria-busy={!!s.busy} className={cx("flex h-dvh flex-col transition-colors duration-500 lg:grid lg:grid-rows-1", notebookOpen && "lg:grid-cols-[3fr_2fr]", detective ? "bg-detective-50" : "bg-bg")}>
       <div className="flex min-h-0 flex-1 flex-col">
@@ -168,14 +173,14 @@ function Lesson() {
         </header>
         <LessonBar state={state} />
 
-        <div ref={stage} className={cx("flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto border-t-2 border-line px-4 py-4", detective ? "bg-detective-50" : "paper-grid")}>
+        <div ref={stage} onTransitionEnd={(e) => { if (e.propertyName === "height") showLatest(); }} className={cx("flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto border-t-2 border-line px-4 py-4", detective ? "bg-detective-50" : "paper-grid")}>
           <div className={cx("mx-auto flex w-full max-w-2xl gap-x-3 gap-y-3", !small && "mt-auto", small ? "flex-row items-end" : "flex-col items-center")}>
             <Bo mood={mood} talk={talk.level} className={cx("shrink-0 transition-[height] duration-300", small ? "h-28" : wordy ? "h-[25dvh] min-h-36" : "h-[36dvh] min-h-40 max-h-96")} />
             <Bubble side={small ? "left" : "top"} detective={detective}>
-              {waitingText || s.lines.length === 0 ? (
+              {waiting || said.length === 0 ? (
                 <p className="text-ink-soft">{slow ? t.slow : t.waiting}</p>
               ) : (
-                visibleLines(s.lines, talk.current, !!s.card || detective).map((l, i) => <p key={i}><MathText inline>{l.text}</MathText></p>)
+                (claim && said.every((l) => l.text !== claim.text) ? [claim, ...said] : said).map((l, i) => <p key={i}><MathText inline>{l.text}</MathText></p>)
               )}
             </Bubble>
           </div>
@@ -188,8 +193,8 @@ function Lesson() {
             </p>
           )}
           <div className={cx("mx-auto flex w-full max-w-2xl flex-col gap-3", !small && "mb-auto")}>
-            {s.card && <TruthCard card={s.card} busy={!!s.busy} onAck={() => void sendEvent(state === "QUIZ" ? "ack_quiz_card" : "ack_truth_card")} />}
-            {inQuiz && !s.card && item && <QuizSheet item={item} total={s.items.length} />}
+            {card && <TruthCard card={card} busy={!!s.busy} onAck={() => (s.card ? void sendEvent(state === "QUIZ" ? "ack_quiz_card" : "ack_truth_card") : setReviewing(""))} />}
+            {inQuiz && !card && item && <QuizSheet item={item} total={s.items.length} />}
             {step === "HINT_REVIEW" && (
               <section className="rounded-card border-2 border-line bg-paper p-5">
                 <h2 className="mb-2 text-2xl">{t.hintLead}</h2>
@@ -205,15 +210,19 @@ function Lesson() {
             <Notice tone="warn">
               {vi.problem[s.problem.message]}
               {s.problem.retry && <Button tone="paper" icon="redo" className="mt-2" onPress={() => void s.problem?.retry?.()}>{vi.problem.retry}</Button>}
+              {s.problem.message === "signedOut" && <Button tone="paper" className="mt-2" onPress={() => router.push("/login/")}>{vi.problem.login}</Button>}
             </Notice>
           )}
           {detective && <p className="text-center font-display text-xl font-bold leading-tight text-detective-600">{t.detectiveOn}</p>}
           {action}
-          {skip && (
-            <Button tone="quiet" className="self-center" isDisabled={!!s.busy} onPress={() => void sendEvent(skip)}>
-              {skip === "skip_repair" ? t.skipRepair : t.skipReinforce}
-            </Button>
-          )}
+          <div className="flex justify-center gap-4 empty:hidden">
+            {restating && !card && !s.settled && s.lastCard && <Button tone="quiet" onPress={() => { stopSpeaking(); setReviewing(step); }}>{vi.card.again}</Button>}
+            {skip && (
+              <Button tone="quiet" isDisabled={!!s.busy} onPress={() => void sendEvent(skip)}>
+                {skip === "skip_repair" ? t.skipRepair : t.skipReinforce}
+              </Button>
+            )}
+          </div>
           </div>
         </footer>
       </div>
@@ -231,7 +240,7 @@ function Lesson() {
       <Sheet title={vi.leaveDialog.title} open={leaving} onClose={() => setLeaving(false)}>
         <p className="text-kid">{vi.leaveDialog.body}</p>
         <Button onPress={() => setLeaving(false)}>{vi.leaveDialog.no}</Button>
-        <Button tone="paper" isDisabled={!!s.busy} onPress={() => void takeBreak()}>{vi.leaveDialog.yes}</Button>
+        <Button tone="paper" isDisabled={!!s.busy} onPress={() => { setLeaving(false); void takeBreak(); }}>{vi.leaveDialog.yes}</Button>
       </Sheet>
     </main>
   );
@@ -279,13 +288,6 @@ function useCelebrate(notes: Note[]): boolean {
     return () => clearTimeout(timer);
   }, [on]);
   return on;
-}
-
-/** Nút "Bỏ qua" của bước chốt chỉ hiện sau lần thử đầu tiên. */
-function useReinforceTried(step: string, sending: boolean, before: boolean): boolean {
-  const [tried, setTried] = useState(before);
-  if (step === "REINFORCE" && sending && !tried) setTried(true);
-  return tried && !sending;
 }
 
 function useSlow(waiting: boolean): boolean {

@@ -6,6 +6,9 @@ import type { TruthCardData } from "@/lib/schemas";
 import { Button, Frac, fractionsIn, MathText } from "../ui/ui";
 import { StaticBar } from "./FractionBar";
 
+/** Thẻ vừa hiện thì trình đọc màn hình đọc từ đầu thẻ, bàn phím đi tiếp từ đó. */
+const focus = (title: HTMLElement | null) => title?.focus({ preventScroll: true });
+
 /** Giọng của sách, không phải của Bơ: giấy trắng viền chàm, phân số chồng, có nguồn. */
 export function TruthCard({ card, onAck, busy, ackLabel = vi.card.ack }: { card: TruthCardData; onAck: () => void; busy?: boolean; ackLabel?: string }) {
   const t = vi.card;
@@ -13,7 +16,7 @@ export function TruthCard({ card, onAck, busy, ackLabel = vi.card.ack }: { card:
   return (
     <section aria-labelledby="truth-title" className="animate-rise overflow-hidden rounded-card border-[3px] border-truth-600 bg-white text-kid">
       <header className="flex flex-wrap items-baseline justify-between gap-x-3 bg-truth-600 px-5 py-2.5 text-white">
-        <h2 id="truth-title" className="text-2xl">{t.title}</h2>
+        <h2 id="truth-title" ref={focus} tabIndex={-1} className="text-2xl outline-none">{t.title}</h2>
         <p className="text-base font-semibold">{t.from}</p>
       </header>
       <div className="flex flex-col gap-4 p-5">

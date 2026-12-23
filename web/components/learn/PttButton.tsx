@@ -45,10 +45,11 @@ export function PttButton({ waiting, speaking, disabled, onClip, onActive, onDen
   const [phase, setPhase] = useState<"off" | "on" | "short">("off");
   const [meter, setMeter] = useState({ level: 0, progress: 0 });
   const held = useRef(false);
+  const presses = useRef(0);
   const recording = useRef<Recording | null>(null);
   const since = useRef(0);
 
-  useEffect(() => () => recording.current?.cancel(), []);
+  useEffect(() => () => { held.current = false; recording.current?.cancel(); }, []);
   useEffect(() => {
     if (phase !== "on") return;
     const timer = setInterval(() => {
@@ -67,6 +68,7 @@ export function PttButton({ waiting, speaking, disabled, onClip, onActive, onDen
   async function press() {
     if (waiting || disabled || held.current) return;
     held.current = true;
+    const mine = ++presses.current;
     stopSpeaking();
     since.current = performance.now();
     setMeter({ level: 0, progress: 0 });
@@ -74,10 +76,11 @@ export function PttButton({ waiting, speaking, disabled, onClip, onActive, onDen
     onActive(true);
     try {
       const started = await startRecording();
-      // Bé đã thả tay trong lúc máy còn mở micro
-      if (held.current) recording.current = started;
+      // Bé đã thả tay (hoặc thả rồi bấm lại) trong lúc máy còn mở micro
+      if (held.current && mine === presses.current) recording.current = started;
       else started.cancel();
     } catch {
+      if (mine !== presses.current) return;
       held.current = false;
       setPhase("off");
       onActive(false);

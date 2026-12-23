@@ -2828,7 +2828,7 @@ Nếu caller là bé, mỗi concept có thêm `"practice_level": "chua_hoc|dang_
 ```
 `replace_paused: true` đóng phiên còn mở hoặc tạm dừng của khái niệm khác thay vì trả `409`. Lỗi `409` kèm `details.truth_card` khi phiên cũ còn câu sai của Bơ chưa đính chính, để hộp thoại hiện thẻ trước khi bé bỏ phiên đó. `demo: true` chỉ có tác dụng khi server bật `DEMO_MODE`. `class_invite_code` vẫn được nhận (tùy chọn) để gắn phiên với lớp.
 
-Response dưới đây rút gọn; bản đủ còn có `phase_step`, `concept`, `bo_lines`, `truth_card`, `can_skip_reinforce`, `quiz`, `summary`, `is_demo` để màn học dựng lại đúng chỗ khi tải lại trang.
+Response dưới đây rút gọn; bản đủ còn có `phase_step`, `concept`, `bo_lines`, `fake_fact`, `truth_card`, `can_skip_reinforce`, `quiz`, `summary`, `is_demo` để màn học dựng lại đúng chỗ khi tải lại trang. `fake_fact` là câu Bơ nói mà bé đang xét, chỉ có ở `CHALLENGE_ACTIVE`. Tải lại ở `SUMMARY` khi chưa xem tổng kết thì trả lại chính phiên đó, không mở phiên mới.
 
 **201 Created** (phiên mới) / **200 OK** (`resumed: true` nếu có phiên `PAUSED` cùng khái niệm với `resume_expires_at > now()`, xử lý trong transaction khóa hàng để giữ đúng bất biến tối đa 1 phiên mở + 1 phiên tạm dừng)
 ```json
@@ -3111,7 +3111,7 @@ Giá trị `next`: `repair_prompt` (bé giảng lại qua `POST /turn`, khi đó
 { "reason": "completed" }
 ```
 
-`reason ∈ {completed, user_exit, abandoned}`. Với `user_exit`, phiên chuyển `PAUSED` (`resume_expires_at = now() + 24h`) và **chưa** tạo báo cáo; nếu đang ở `CHALLENGE_ACTIVE` thì response kèm `truth_card` để client hiện trước khi rời màn. `abandoned` *(v2.3)* là bé chọn học bài khác: đóng hẳn, có báo cáo `partial`.
+`reason ∈ {completed, user_exit, abandoned}`. Với `user_exit`, phiên chuyển `PAUSED` (`resume_expires_at = now() + 24h`) và **chưa** tạo báo cáo; nếu Bơ còn câu sai chưa đính chính thì response kèm `truth_card` để client hiện trước khi rời màn. Bé nghỉ khi đang nhìn một câu quiz chưa chấm thì client gửi thêm `quiz_item_id` của câu đó (S16). `abandoned` *(v2.3)* là bé chọn học bài khác: đóng hẳn, có báo cáo `partial`.
 
 **202 Accepted**
 ```json
@@ -3200,7 +3200,7 @@ v2.2 không nói tài khoản, hồ sơ bé và lớp được tạo ở đâu, 
 |---|---|---|
 | `POST /auth/register` | `{role: parent\|teacher, login_id, password (≥ 8), nickname, real_name?, teacher_invite_code?}` | `201`, cùng khuôn với login. Giáo viên cần `TEACHER_INVITE_CODE` do đội cấp. `409 LOGIN_ID_TAKEN` |
 | `POST /students` | `{nickname, birth_year, relationship, real_name?, pin?}` | `201`. Tên thật chỉ để bộ lọc PII biết mà che |
-| `GET /students` | — | Hồ sơ bé, scope đang hiệu lực, lớp đã vào |
+| `GET /students` | — | Hồ sơ bé, scope đang hiệu lực, lớp đã vào, `deletion_due_at` nếu đã yêu cầu xóa |
 | `POST /classes` · `GET /classes` | `{name, grade, textbook_series}` | Mã mời 6 ký tự, không có ký tự dễ nhầm. Chỉ trả **sĩ số**, không trả danh sách bé |
 | `GET /classes/lookup?invite_code=` | — | `{class_name, grade, recipient_name}` để màn đồng ý hiện đúng tên người nhận |
 | `POST /classes/join` | `{student_id, invite_code}` | Vào lớp chưa phải là đồng ý chia sẻ dữ liệu |
@@ -3627,6 +3627,9 @@ Lý do: H1 (trẻ thích dạy Bơ) cần được kiểm ở Wizard-of-Oz **tr�
 
 **Chi tiết chốt khi dựng (v2.3):**
 - Bong bóng dài hơn 2 dòng thì chỉ hiện câu đang được đọc, để bé nhìn đúng câu mình nghe.
+- Câu Bơ nói sai (`fake_fact`) nằm yên trong bong bóng suốt `CHALLENGE_ACTIVE`; câu gợi mở của Bơ hiện bên dưới nó. `done` còn mang `fake_fact` và `can_skip_reinforce` như snapshot phiên, và `quiz` khi lượt vừa khép một câu quiz.
+- Bé im lặng thì câu hỏi đang có vẫn ở trên màn, lời nhắc của Bơ nằm thêm bên dưới.
+- Lúc bé nói lại cho Bơ (`REINFORCE`, `QUIZ_REPAIR`), Bơ thu nhỏ để lời Bơ và ô trả lời cùng nằm trong màn, có nút *"Xem lại thẻ"* và ghi rõ cần tô phân số nào.
 - Ở pha thử thách, khi gõ chữ có sẵn hai câu mở đầu *"Bơ đúng, vì…"* và *"Bơ sai, vì…"*: cùng cỡ, cùng màu, không gợi ý câu nào đúng.
 - Bé không thao tác 35 giây sau khi Bơ nói xong thì client gửi lượt `silence`. *(§11.1.6 ghi 10 giây; trẻ đang nghĩ cách giải thích thường im lâu hơn thế, và bị nhắc sau 10 giây là bị giục.)*
 - Quyền mic hỏi một lần mỗi lần mở app; từ chối thì chuyển sang gõ chữ, không hỏi lại.
@@ -4074,7 +4077,7 @@ concepts:
 ```yaml
 - quiz_item_id: q_ss_cung_mau_01
   concept_id: so-sanh-phan-so
-  question_text: "Dấu nào đúng giữa 3/8 và 2/8?"
+  question_text: "So sánh 3/8 và 2/8: cách viết nào đúng?"
   required_ku_ids: [ku_ss_cung_mau_quy_tac]
   correct_option_id: A
   not_taught_option_id: C
@@ -4085,7 +4088,7 @@ concepts:
     - { id: C, text: "Bơ chưa được dạy phần này", maps_to_misconception_id: not_taught }
 - quiz_item_id: q_ss_cung_mau_02
   concept_id: so-sanh-phan-so
-  question_text: "Dấu nào đúng giữa 4/9 và 7/9?"
+  question_text: "So sánh 4/9 và 7/9: cách viết nào đúng?"
   required_ku_ids: [ku_ss_cung_mau_quy_tac]
   correct_option_id: B
   not_taught_option_id: C
@@ -4096,7 +4099,7 @@ concepts:
     - { id: C, text: "Bơ chưa được dạy phần này", maps_to_misconception_id: not_taught }
 - quiz_item_id: q_ss_cung_tu_01
   concept_id: so-sanh-phan-so
-  question_text: "Dấu nào đúng giữa 1/4 và 1/6?"
+  question_text: "So sánh 1/4 và 1/6: cách viết nào đúng?"
   required_ku_ids: [ku_ss_cung_tu_quy_tac]
   correct_option_id: B
   not_taught_option_id: D

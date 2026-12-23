@@ -14,11 +14,13 @@ export function Teacher() {
   const client = useQueryClient();
   const [name, setName] = useState("");
   const [failure, setFailure] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
   const { data, error } = useQuery({ queryKey: ["classes"], queryFn: () => get(z.object({ classes: z.array(schoolClass) }), "/classes"), enabled: !!me });
   if (!me) return null;
   return (
     <Page title="Lớp của bạn" signOut>
       <Problem error={error ?? failure} />
+      {data?.classes.length === 0 && <p>Bạn chưa có lớp nào. Tạo lớp để lấy mã gửi phụ huynh.</p>}
       {data?.classes.map((c) => (
         <Card key={c.class_id} className="flex flex-wrap items-center justify-between gap-4">
           <div>
@@ -32,10 +34,14 @@ export function Teacher() {
         <form className="flex flex-col gap-4" onSubmit={(e) => {
           e.preventDefault();
           setFailure(null);
-          post(schoolClass, "/classes", { name: name.trim() }).then(() => { setName(""); void client.invalidateQueries({ queryKey: ["classes"] }); }, setFailure);
+          setBusy(true);
+          post(schoolClass, "/classes", { name: name.trim() })
+            .then(() => { setName(""); return client.invalidateQueries({ queryKey: ["classes"] }); })
+            .catch(setFailure)
+            .finally(() => setBusy(false));
         }}>
           <Field id="class-name" label="Thêm lớp" hint="Ví dụ “4A3”." value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
-          <Button type="submit" isDisabled={!name.trim()}>Tạo lớp</Button>
+          <Button type="submit" isDisabled={busy || !name.trim()}>Tạo lớp</Button>
         </form>
       </Card>
       <p>Gửi mã lớp cho phụ huynh. Bảng tiến độ chỉ gồm học sinh có phụ huynh và chính em đồng ý chia sẻ với bạn. Trong giai đoạn thử nghiệm, đội Học Trò AI xuất bảng và gửi cho bạn dưới dạng tệp có mật khẩu.</p>

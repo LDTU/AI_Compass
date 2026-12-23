@@ -398,3 +398,21 @@ async def test_closing_the_tab_as_bo_says_the_false_fact(api, monkeypatch):
     monkeypatch.undo()
     back = await kid.start(status=200)
     assert (back["state"], back["phase_step"]) == ("CHALLENGE", "TRUTH_CARD") and back["truth_card"]["rule_text"]
+
+
+async def test_turns_carry_what_the_lesson_screen_shows(api):
+    kid = await api.kid()
+    await kid.start("so-sanh-phan-so")
+    last = (await to_challenge(kid)).done
+    assert last["fake_fact"]["text"] == (await kid.snapshot())["fake_fact"]["text"]
+    assert last["can_skip_reinforce"] is False and last["quiz"] is None
+
+
+async def test_reloading_before_the_summary_does_not_start_over(api):
+    kid = await api.kid()
+    await finish_quiz(kid, await to_quiz(kid))
+    sid = kid.session["session_id"]
+    again = await kid.start("so-sanh-phan-so", status=200)
+    assert (again["session_id"], again["state"], again["resumed"]) == (sid, "SUMMARY", True)
+    assert (await kid.end())["summary"]
+    assert (await kid.start("so-sanh-phan-so"))["session_id"] != sid

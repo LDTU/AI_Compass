@@ -23,6 +23,8 @@ export function ReportPage() {
     queryFn: () => get(z.object({ reports: z.array(reportSchema) }), `/students/${student}/reports`),
     enabled: !!me && !!student,
     staleTime: 0,
+    // Báo cáo viết xong sau buổi học vài giây: tự hỏi lại trong khoảng một phút
+    refetchInterval: ({ state }) => (state.dataUpdateCount < 20 && !state.data?.reports[0]?.content ? 3000 : false),
   });
   if (!me) return null;
   const list = data?.reports ?? [];
@@ -33,9 +35,10 @@ export function ReportPage() {
       {data && !shown && <p>Chưa có báo cáo. Báo cáo xuất hiện ở đây vài giây sau khi con học xong một buổi.</p>}
       {list.length > 1 && (
         <Field id="which" label="Buổi học" value={shown?.report_id} onChange={(e) => setChosen((e.target as unknown as HTMLSelectElement).value)}>
-          {list.map((r) => <option key={r.report_id} value={r.report_id}>{when(r.created_at)}, {r.content?.concept.name}</option>)}
+          {list.map((r) => <option key={r.report_id} value={r.report_id}>{when(r.created_at)}{r.content && `, ${r.content.concept.name}`}</option>)}
         </Field>
       )}
+      {shown && !shown.content && <p role="status">Đang viết báo cáo của buổi này…</p>}
       {shown?.content && <ReportView content={shown.content} disclaimer={shown.disclaimer} />}
     </Page>
   );
