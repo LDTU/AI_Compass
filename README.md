@@ -9,7 +9,8 @@ Nguồn sự thật của dự án: [docs/HOC-TRO-AI-PROJECT-v2.3.md](docs/HOC-T
 ## Dùng thử trên trình duyệt, không cài gì
 
 1. Mở [trang tạo Codespace cho branch demo](https://codespaces.new/LDTU/AI_Compass/tree/demo), bấm **Create codespace**. Muốn Bơ dùng AI thật thì dán key Agnes vào ô `LLM_API_KEY`; bỏ trống thì Bơ chạy giả lập.
-2. Đợi lần đầu khoảng 5–10 phút, tới khi trình duyệt tự mở trang (hoặc vào tab **PORTS**, bấm cổng 3000).
+2. Vào tab **PORTS**, bấm cổng 3000. Lần đầu trang hiện tiến độ khoảng 5–10 phút rồi tự vào ứng dụng; hỏng thì hiện lỗi ngay trên trang.
+   Codespace tạo trước đó: mở **Terminal**, chạy `git pull && bash .devcontainer/start.sh`.
 3. Tạo tài khoản phụ huynh với email bất kỳ, thêm hồ sơ con, đồng ý, rồi vào học. Mã cho tài khoản giáo viên là `GIAOVIEN`.
 
 Chỉ bạn vào được địa chỉ này; đừng chuyển cổng sang Public. Dùng xong thì dừng hoặc xóa ở <https://github.com/codespaces> để khỏi tốn giờ miễn phí. Đừng nhập thông tin trẻ thật.

@@ -3,6 +3,25 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+LOG=/tmp/hoctroai.log
+rm -f "$LOG.failed"
+exec > >(tee "$LOG") 2>&1
+
+# Cổng 3000 mở ngay khi máy ảo bật, sớm hơn ứng dụng vài phút: cho nó một trang chờ thay vì lỗi 502
+waiting_page() {
+  pkill -f .devcontainer/progress.py || true
+  setsid nohup python3 .devcontainer/progress.py "$LOG" >/dev/null 2>&1 < /dev/null &
+}
+waiting_page
+failed() {
+  docker compose ps -a || true
+  docker compose logs --tail 25 --no-color || true
+  sleep 1  # để tee ghi xong
+  touch "$LOG.failed"
+  waiting_page
+}
+trap failed ERR
+
 [ -f .env ] || python3 scripts/gen_env.py
 python3 - <<'PY'
 import os
@@ -33,8 +52,11 @@ if ! docker_ready 40; then
   sudo update-alternatives --set iptables /usr/sbin/iptables-nft
   sudo update-alternatives --set ip6tables /usr/sbin/ip6tables-nft
   sudo /usr/local/share/docker-init.sh true
-  docker_ready 60 || { echo "Docker không khởi động được, xem /tmp/dockerd.log"; exit 1; }
+  docker_ready 60 || { tail -20 /tmp/dockerd.log; echo "Docker không khởi động được"; false; }
 fi
 
-docker compose up -d --build --wait --wait-timeout 300 web
+docker compose --progress plain build
+docker compose up -d --wait --wait-timeout 300 api
+pkill -f .devcontainer/progress.py || true  # nhường cổng 3000 cho ứng dụng
+docker compose up -d --wait --wait-timeout 60 web
 echo "Xong. Mở tab PORTS, bấm vào cổng 3000 (Học Trò AI)."
