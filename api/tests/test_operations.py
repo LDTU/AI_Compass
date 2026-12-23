@@ -84,3 +84,22 @@ async def test_safety_queue_lists_no_child_text(api, database):
     await kid.turn("bố đánh con đau lắm")
     text = database.run("../scripts/list_safety_queue.py")
     assert kid.session["session_id"] in text and "đau" not in text
+
+
+async def test_old_text_is_purged_but_signals_stay(api, database):
+    old, recent = await finished_kid(api), await finished_kid(api)
+    old_id, recent_id = old.session["session_id"], recent.session["session_id"]
+    await rows(api, database, "UPDATE sessions SET ended_at = now() - interval '400 days' WHERE id = $1::text::uuid", old_id)
+    left = "SELECT count(*) FROM turns WHERE session_id = $1::text::uuid AND (masked_text, reply_json) IS DISTINCT FROM (NULL, NULL)"
+    quotes = "SELECT count(evidence_quote), count(*) FROM student_memory_items WHERE last_session_id = $1::text::uuid"
+
+    assert "xem trước" in database.run("../scripts/purge_old_text.py")
+    assert (await rows(api, database, left, old_id))[0][0] > 0
+    database.run("../scripts/purge_old_text.py", "--apply")
+    assert (await rows(api, database, left, old_id))[0][0] == 0
+    assert (await rows(api, database, left, recent_id))[0][0] > 0
+    kept_quotes, signals = (await rows(api, database, quotes, old_id))[0]
+    assert kept_quotes == 0 and signals > 0
+    reports = "SELECT content_json->'evidence_notes' FROM reports WHERE session_id = $1::text::uuid"
+    assert (await rows(api, database, reports, old_id))[0][0] in ("[]", [])
+    assert (await rows(api, database, reports, recent_id))[0][0] not in ("[]", [])

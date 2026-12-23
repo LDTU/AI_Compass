@@ -1,0 +1,60 @@
+# Đánh giá tác động xử lý dữ liệu cá nhân (DPIA rút gọn)
+
+> **Bản nháp do đội kỹ thuật viết, không phải ý kiến pháp lý.** Phải đối chiếu văn bản gốc và có cố vấn ký trước khi tiếp xúc trẻ thật. Phiên bản điều khoản đang dùng: `privacy-2027-01`.
+
+| Mục | Nội dung |
+|---|---|
+| Bên kiểm soát dữ liệu | *Chưa điền: cá nhân hay pháp nhân nào chịu trách nhiệm* |
+| Đầu mối cho gia đình | *Chưa điền* |
+| Ai bị ảnh hưởng | Trẻ 9–11 tuổi, phụ huynh, giáo viên champion |
+| Mục đích | Cho bé luyện Toán bằng cách dạy lại; cho phụ huynh và giáo viên thấy tín hiệu luyện tập |
+| Căn cứ | Đồng ý của phụ huynh **và** của bé (từ 7 tuổi), riêng cho từng mục đích, rút được bất cứ lúc nào |
+
+## Dữ liệu nào, giữ bao lâu
+
+| Dữ liệu | Vì sao cần | Lưu thế nào | Giữ bao lâu | Ra khỏi hệ thống? |
+|---|---|---|---|---|
+| Tên thật của bé (không bắt buộc) | Để bộ lọc nhận ra và che | Mã hóa AES-256-GCM | Tới khi xóa tài khoản | Không |
+| Email/SĐT phụ huynh | Đăng nhập | Mã hóa; tra cứu bằng HMAC | Tới khi xóa tài khoản | Không |
+| Biệt danh, năm sinh | Gọi bé; biết có cần bé tự đồng ý | Bản rõ | Tới khi xóa | Biệt danh gửi cho LLM, và cho nhà cung cấp giọng nói khi mở lời nhắn thoại |
+| Giọng nói | Chuyển thành chữ | **Không lưu**, chỉ ở RAM vài giây | — | Nhà cung cấp giọng nói, chỉ khi có `voice_stt` |
+| Lời bé (đã che thông tin riêng) | Bơ trả lời, trích trong Sổ tay và báo cáo | Bản rõ trong DB | 12 tháng, hoặc kết thúc pilot + 3 tháng nếu sớm hơn | LLM |
+| Tín hiệu luyện tập, báo cáo | Cho phụ huynh, giáo viên | Bản rõ | Tới khi xóa | CSV cho đúng giáo viên được đồng ý |
+| Sự kiện an toàn | Bảo vệ trẻ | Chỉ mã luật | Tới khi xóa | Không |
+
+Không thu ảnh, vị trí, danh bạ, định danh quảng cáo. Không có SDK phân tích bên thứ ba.
+
+## Bên nhận dữ liệu
+
+| Bên | Nhận gì | Cần xác nhận trước khi dùng |
+|---|---|---|
+| Nhà cung cấp LLM (cấu hình sẵn: Anthropic) | Biệt danh, lời bé đã che, tên bài | Điều khoản về **sản phẩm cho trẻ em**, thời gian lưu, có dùng để huấn luyện không, nơi xử lý. Đây là chuyển dữ liệu ra nước ngoài |
+| Nhà cung cấp giọng nói (chưa chọn, Q1) | Đoạn ghi âm, lời Bơ | Như trên; thêm: có lưu giọng trẻ không |
+| Máy chủ/DB (chưa chọn) | Toàn bộ dữ liệu ở bảng trên | Nơi đặt, mã hóa đĩa, ai có quyền vào |
+| Giáo viên champion | CSV theo biệt danh, ZIP có mật khẩu | Cam kết không chuyển tiếp |
+
+## Rủi ro và cách giảm
+
+| Rủi ro | Mức | Đã làm trong code | Còn hở |
+|---|---|---|---|
+| Bé nói ra thông tin riêng | Cao | Bộ lọc chạy trước LLM và trước khi ghi DB; lượt có thông tin riêng không gửi đi đâu | Bộ lọc là luật, không bắt được hết. **Bộ lọc chạy sau khi chuyển giọng thành chữ**, nên nhà cung cấp giọng nói nghe được nguyên văn |
+| Lộ cơ sở dữ liệu | Cao | Tên và liên hệ mã hóa; tiến trình API không có quyền xóa người dùng hay sửa nội dung | Biệt danh và lời bé là bản rõ; dựa vào mã hóa đĩa của nơi đặt máy chủ |
+| Phụ huynh gây hại đọc được lời bé kể | Cao | `abuse_signal` không vào báo cáo, CSV | Cần người thật xem hàng đợi ([safeguarding-runbook](./safeguarding-runbook.md)) |
+| CSV gửi nhầm | Trung bình | Chỉ gồm bé có đồng ý cho đúng giáo viên; nhóm dưới 3 em bị ẩn số | Người gửi vẫn có thể nhầm |
+| Bé tin điều Bơ nói sai | Trung bình | Báo trước, chỉ câu đã duyệt, luôn kết thúc bằng Thẻ Sự Thật | Cần quan sát ở pilot |
+| Dữ liệu dùng để xếp loại bé | Trung bình | Không có điểm số; báo cáo ghi rõ là tín hiệu của một buổi | Phụ thuộc cách giáo viên dùng |
+| Máy dùng chung trong nhà | Thấp | Đăng nhập theo tab, hồ sơ bé 3 giờ, PIN tùy chọn, không lưu dữ liệu API trên máy | — |
+
+## Quyền của gia đình
+Xem, tắt từng mục, xóa toàn bộ ngay trong mục "Dữ liệu của con". Yêu cầu xóa được thực hiện trong 7 ngày bằng `scripts/process_deletions.py`. Bé muốn dừng thì bố mẹ tắt trong cùng trang đó. API đã phân biệt được bé tự rút (`revoked_by: child_assent`), nhưng **chưa có nút riêng cho bé** trên giao diện.
+
+## Phải xong trước khi có trẻ thật
+- [ ] Điền bên kiểm soát dữ liệu và đầu mối.
+- [ ] Đối chiếu bản gốc: Luật 91/2025/QH15, NĐ 356/2025, NĐ 330/2026, Luật AI 134/2025/QH15 (plan §15.1).
+- [ ] Hỏi cố vấn: có phải nộp hồ sơ đánh giá tác động, hồ sơ chuyển dữ liệu ra nước ngoài không; sản phẩm có thuộc nhóm AI rủi ro cao trong giáo dục không.
+- [ ] Lưu điều khoản của từng nhà cung cấp vào `docs/`.
+- [ ] Voice Spike và Wizard-of-Oz: phiếu đồng ý giấy riêng (`research_voice_spike`, `wizard_of_oz`), xóa mẫu sau khi chốt cổng.
+
+| Người viết | Người duyệt | Ngày |
+|---|---|---|
+| | | |

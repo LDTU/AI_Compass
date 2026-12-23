@@ -1,0 +1,91 @@
+# Học Trò AI
+
+Bé 9–11 tuổi hiểu Toán sâu hơn bằng cách **dạy lại cho Bơ**, một học trò AI hình quả bơ. Bơ chỉ làm bài theo đúng những gì bé dạy: dạy sai thì Bơ thi sai, rồi bé tự sửa. MVP là Toán lớp 4, chủ đề Phân số, 3 khái niệm.
+
+Nguồn sự thật của dự án: [docs/HOC-TRO-AI-PROJECT-v2.3.md](docs/HOC-TRO-AI-PROJECT-v2.3.md).
+
+> **Chưa được dùng với trẻ thật.** Nội dung bài học là bản nháp chưa có giáo viên duyệt. Bộ phân loại lời nói (Analyzer) chưa được đo với LLM thật. Chưa chọn nhà cung cấp giọng nói. Các việc phải xong trước nằm ở [cuối trang](#trước-khi-có-trẻ-thật).
+
+## Chạy thử bằng Docker
+
+```bash
+python3 scripts/gen_env.py
+```
+
+```bash
+docker compose up --build
+```
+
+Mở <http://localhost:3000>, tạo tài khoản phụ huynh, thêm hồ sơ con, đồng ý, rồi đưa máy cho con. Mặc định chạy với LLM và giọng nói giả lập: không cần khóa API, không tốn tiền, nhưng Bơ nhận ra ít cách diễn đạt.
+
+Muốn có tài khoản giáo viên thì đặt `TEACHER_INVITE_CODE` trong `.env` rồi nhập mã đó khi đăng ký.
+
+## Dùng LLM thật
+
+```bash
+ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
+```
+
+Đặt `LLM_PROVIDER=anthropic` trong `.env`. Chạy trong Docker thì container không thấy phiên đăng nhập trên máy, nên cần `ANTHROPIC_API_KEY`. Mỗi buổi học bị chặn ở 3.000đ (`SESSION_COST_CAP_VND`); chạm trần thì Bơ chuyển sang câu soạn sẵn, buổi học vẫn đi hết.
+
+## Phát triển
+
+Cần Python 3.12 với [uv](https://docs.astral.sh/uv/), Node 22, PostgreSQL 16.
+
+```bash
+docker compose up -d db migrate
+```
+
+```bash
+cd api && uv sync && uv run uvicorn app.main:create_app --factory --reload
+```
+
+```bash
+cd web && npm install && npm run dev
+```
+
+| Kiểm tra | Lệnh (chạy trong thư mục) |
+|---|---|
+| Test backend | `api`: `uv run pytest -q`. Phần cần DB chỉ chạy khi có `TEST_DATABASE_ADMIN_URL=postgresql://postgres:<mật khẩu>@localhost:5432/postgres` |
+| Kiểm toán nội dung | `api`: `PYTHONPATH=.:.. uv run python -m content.audit` |
+| Eval 50 + Red-team 20 | `api`: `uv run python -m evals.run`, thêm `--live` để gọi LLM thật |
+| Plan khớp code | `api`: `uv run python ../scripts/check_plan_sync.py` |
+| Test giao diện | `web`: `npm test`, `npm run lint`, `npm run typecheck` |
+| Trọn luồng trên trình duyệt | `web`: `NEXT_PUBLIC_DEMO_MODE=true NEXT_PUBLIC_API_URL=http://localhost:8765/v1 npm run build` rồi `npx playwright test` |
+| Xem từng thành phần giao diện | `web`: `npm run storybook` |
+
+## Có gì ở đâu
+
+| Thư mục | Nội dung |
+|---|---|
+| `api/app/engine` | Luật của buổi học, thuần Python: trạng thái, kiểm toán học, chọn đáp án của Bơ, lọc an toàn |
+| `api/app/services` | Nối engine với PostgreSQL; `routers` là lớp HTTP/SSE |
+| `content` | Bài học và câu thoại soạn sẵn (YAML) cùng bộ kiểm toán |
+| `web` | Ứng dụng cho bé, phụ huynh, giáo viên (Next.js xuất tĩnh, PWA) |
+| `scripts` | Nạp nội dung, dựng audio, xuất CSV, xóa dữ liệu, hàng đợi an toàn, đo giọng nói |
+| `docs` | Plan, [sơ đồ trạng thái](docs/state-machine.md), [runbook demo](docs/runbook-demo.md), [sự cố dữ liệu](docs/incident-runbook.md), [an toàn trẻ em](docs/safeguarding-runbook.md), [DPIA](docs/privacy-dpia.md) |
+
+## Việc chạy hằng ngày khi vận hành
+
+Chạy trong `api`, cần `DATABASE_OWNER_URL`:
+
+```bash
+uv run python ../scripts/list_safety_queue.py
+```
+
+```bash
+uv run python ../scripts/process_deletions.py --apply
+```
+
+```bash
+uv run python ../scripts/purge_old_text.py --apply
+```
+
+## Trước khi có trẻ thật
+
+- [ ] Giáo viên duyệt nội dung 3 khái niệm và 123 câu soạn sẵn, điền số trang SGK; đổi `teacher_approved: true` và tăng `content_version`.
+- [ ] Chạy `evals.run --live`: precision Analyzer ≥ 90%, độ phủ ≥ 70%.
+- [ ] Chỉ định người phụ trách an toàn trẻ em và điền vào [safeguarding-runbook](docs/safeguarding-runbook.md).
+- [ ] Hoàn tất [DPIA](docs/privacy-dpia.md), rà bản gốc các văn bản pháp luật ở plan §15.1 cùng cố vấn.
+- [ ] Đo và chọn nhà cung cấp giọng nói (`scripts/voice_spike_eval.py`), viết adapter trong `api/app/voice`, dựng audio bằng `scripts/build_stock_tts.py`.
+- [ ] `APP_ENV=prod`. Ở chế độ này server từ chối khởi động nếu còn dùng nội dung nháp hoặc LLM giả lập.
