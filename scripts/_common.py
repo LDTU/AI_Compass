@@ -9,7 +9,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT), str(ROOT / "api")]
+sys.path[:0] = [str(ROOT / "api"), str(ROOT)]
 
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine  # noqa: E402
 

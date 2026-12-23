@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT), str(ROOT / "api")]
+sys.path[:0] = [str(ROOT / "api"), str(ROOT)]
 
 from content.audit import audit_bundle, audit_stock  # noqa: E402
 from content.build import build_concepts, content_id  # noqa: E402
