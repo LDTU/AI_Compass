@@ -1,6 +1,10 @@
-docker/
-.venv/*
-.idea/*
-docker-compose.yml
-Dockerfile
-mount-data/
+.git
+.env
+**/.venv
+**/node_modules
+**/.next
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+web/out
+docs

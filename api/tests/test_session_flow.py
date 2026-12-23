@@ -1,0 +1,418 @@
+"""Đi trọn phiên qua HTTP trên PostgreSQL thật, LLM giả lập."""
+
+import asyncio
+import json
+from datetime import timedelta
+from uuid import UUID, uuid4
+
+import pytest
+
+from app.core.mock_llm import MockLLMClient
+from app.models import LearningSession
+from app.services import sessions, turns
+from tests.client import SS, Kid, parse_sse
+
+pytestmark = pytest.mark.db
+
+CATCH = "Bơ sai rồi, 1/3 bé hơn 1/2 vì chia 3 phần thì mỗi phần nhỏ hơn"
+
+
+async def to_challenge(kid: Kid) -> dict:
+    if not kid.session:
+        await kid.start()
+    await kid.turn("con chào Bơ")
+    await kid.turn("cùng mẫu số thì tử số nào lớn hơn thì phân số đó lớn hơn")
+    t = await kid.turn("cùng tử số thì mẫu số lớn hơn thì phân số bé hơn")
+    if t.done["state"] == "TEACHING":
+        t = await kid.turn("ví dụ 1/3 bé hơn 1/2 đó Bơ")
+    assert (t.done["state"], t.done["phase_step"]) == ("CHALLENGE", "CHALLENGE_ACTIVE"), t.events
+    return t
+
+
+async def to_quiz(kid: Kid) -> list[dict]:
+    fake = (await to_challenge(kid)).said[-1]
+    explain = "Bơ sai rồi, 2/5 bé hơn 4/5 vì cùng 5 phần mà 2 phần ít hơn 4 phần" if "4/5" in fake else CATCH
+    t = await kid.turn(explain)
+    assert t.card and t.done["concept_state"] == "CAUGHT"
+    assert (await kid.event("ack_truth_card"))["phase_step"] == "REINFORCE"
+    t = await kid.turn("2/5 bé hơn 4/5" if "4/5" in fake else "1/3 bé hơn 1/2")
+    assert (t.done["state"], t.done["phase_step"]) == ("QUIZ", "QUIZ_ITEM")
+    return await kid.quiz()
+
+
+async def finish_quiz(kid: Kid, items: list[dict]) -> list[dict]:
+    """Chấm hết các câu theo đúng thứ tự, đi qua mọi nhánh sửa/thẻ gặp phải."""
+    outs = []
+    for item in items:
+        out = await kid.verify(item["item_id"], "correct")
+        outs.append(out)
+        state = out
+        while state["phase_step"] in ("QUIZ_CARD", "QUIZ_REPAIR"):
+            if state["phase_step"] == "QUIZ_CARD":
+                state = await kid.event("ack_quiz_card")
+            else:
+                state = (await kid.turn("mẫu số là tất cả các phần, tử số là phần được tô")).done
+    return outs
+
+
+async def test_full_session_and_report(api):
+    kid = await api.kid()
+    opened = await kid.start()
+    assert (opened["state"], opened["opening"]["widget_suggest"]) == ("WARMUP", {"parts": 3})
+    assert opened["bo_lines"][0]["text"] == opened["opening"]["text"]
+    items = await to_quiz(kid)
+    assert len(items) == 3 and items[-1]["is_review"]
+    for item in items:
+        assert item["correct_option_id"] is None and "bo_is_correct" not in item
+    await finish_quiz(kid, items)
+
+    snap = await kid.snapshot()
+    assert snap["state"] == "SUMMARY"
+    assert snap["summary"]["ai_lesson"]["code"] in ("AI-1", "AI-2")
+    ended = await kid.end()
+    assert ended["report"]["status"] in ("queued", "ready")
+    assert (await kid.end())["report"]["report_id"] == ended["report"]["report_id"]  # gọi lại không tạo thêm
+
+    report = await kid.report()
+    content = report["content"]
+    assert report["status"] == "ready" and content["ai_check_skill"]["challenge"] == "caught_and_explained"
+    assert content["safety_notice"] is None and content["uncertainty_note"]
+    dump = json.dumps(content, ensure_ascii=False)
+    assert "Bảo An" not in dump and not any(p in dump for p in ("điểm kém", "yếu", "chẩn đoán"))
+
+
+async def test_wrong_bo_answer_always_shows_card(api):
+    """Bé dạy sai → Bơ làm sai → dù bé bấm "Bơ đúng" vẫn thấy Thẻ Sự Thật ngay."""
+    kid = await api.kid()
+    await kid.start()
+    await kid.turn("chào Bơ")
+    t = await kid.turn("1/3 lớn hơn 1/2 đó Bơ")
+    assert t.done["action"] == "ECHO_CHECK"
+    for _ in range(9):
+        if t.done["state"] != "TEACHING":
+            break
+        t = await kid.turn("con nghĩ là như vậy đó")
+    assert t.done["phase_step"] == "HINT_REVIEW"
+    await kid.event("close_hint")
+    items = await kid.quiz()
+    wrong = next(i for i in items if i["verify_mode"] == "judge")
+    assert wrong["position"] == 1  # câu lộ lỗi hiểu sai được hỏi trước
+    out = await kid.verify(wrong["item_id"], "correct")
+    assert (out["bo_was_correct"], out["kid_verification_accurate"], out["next"]) == (False, False, "truth_card")
+    assert out["truth_card"]["rule_text"] and out["item"]["correct_option_id"]
+    assert (await kid.event("ack_quiz_card"))["phase_step"] == "QUIZ_REPAIR"
+    t = await kid.turn("1/6 bé hơn 1/4")
+    assert t.done["quiz_next"] == "next_item"
+    # D2: đáp án đã khóa, sửa ký ức không đổi bài thi đang làm
+    again = await kid.quiz()
+    assert [i["bo_answer"] for i in again] == [i["bo_answer"] for i in items]
+    await kid.verify(wrong["item_id"], "wrong", status=409)
+
+
+async def test_blank_answer_is_taught_not_judged(api):
+    kid = await api.kid()
+    items = await to_quiz(kid)
+    review = items[-1]
+    assert review["verify_mode"] == "teach_now"
+    for item in items[:-1]:
+        out = await kid.verify(item["item_id"], "correct")
+        while out["phase_step"] in ("QUIZ_CARD", "QUIZ_REPAIR"):
+            out = await kid.event("ack_quiz_card" if out["phase_step"] == "QUIZ_CARD" else "skip_repair")
+    out = await kid.verify(review["item_id"], "correct")
+    assert (out["kid_verification_signal"], out["next"]) == ("skipped", "repair_prompt")
+    t = await kid.turn("mẫu số là tất cả các phần được chia thành")
+    assert t.card and t.card["card_code"].startswith("card_ps_")  # thẻ của khái niệm ôn
+    out = await kid.event("ack_quiz_card")
+    if out["phase_step"] == "QUIZ_REPAIR":  # giảng chưa trúng ý thì được nói lại thêm một lần, có quyền bỏ qua
+        out = await kid.event("skip_repair")
+    assert out["state"] == "SUMMARY"
+
+
+async def test_verification_signal_never_changes_memory(api):
+    kid = await api.kid()
+    items = await to_quiz(kid)
+    before = (await kid.snapshot())["notebook"]
+    await kid.verify(items[0]["item_id"], "wrong")
+    assert (await kid.snapshot())["notebook"] == before
+
+
+async def test_replay_and_idempotency(api):
+    kid = await api.kid()
+    await kid.start()
+    turn_id = str(uuid4())
+    first = await kid.turn("con chào Bơ", client_turn_id=turn_id)
+    again = await kid.turn("con chào Bơ", client_turn_id=turn_id)
+    assert first.events == again.events
+    assert (await kid.turn("tiếp nha")).done["seq"] > first.done["seq"]
+
+
+async def test_exit_mid_challenge_shows_truth_card_then_resumes(api):
+    kid = await api.kid()
+    await to_challenge(kid)
+    out = await kid.end("user_exit")
+    assert out["state"] == "PAUSED" and out["truth_card"]["rule_text"]
+    await kid.turn("alo", status=409)
+    back = await kid.start(status=200)
+    assert (back["resumed"], back["state"], back["phase_step"]) == (True, "CHALLENGE", "TRUTH_CARD")
+    assert back["truth_card"]["card_code"] == out["truth_card"]["card_code"]
+
+
+async def test_open_and_paused_conflicts(api):
+    kid = await api.kid()
+    await kid.start()
+    assert (await kid.start("khai-niem-phan-so", status=409))["error"]["code"] == "SESSION_OPEN_OTHER_CONCEPT"
+    await kid.end("user_exit")
+    assert (await kid.start("khai-niem-phan-so", status=409))["error"]["code"] == "PAUSED_CONFLICT"
+    new = await kid.start("khai-niem-phan-so", replace_paused=True)
+    assert new["concept"]["code"] == "khai-niem-phan-so" and new["review_concept_code"] is None
+
+
+async def test_second_session_gate_needs_new_teaching(api):
+    """Ký ức buổi trước không tự mở gate của buổi sau."""
+    kid = await api.kid()
+    await to_challenge(kid)
+    await kid.end("abandoned")
+    await kid.start()
+    await kid.turn("chào Bơ")
+    t = await kid.turn("con khỏe lắm nha")
+    assert t.done["state"] == "TEACHING"
+
+
+async def test_silence_pauses(api):
+    kid = await api.kid()
+    await kid.start()
+    states = [(await kid.turn()).done["state"] for _ in range(3)]
+    assert states[-1] == "PAUSED"
+    assert (await kid.start(status=200))["state"] in ("WARMUP", "TEACHING")
+
+
+async def test_widget_then_reading_counts_as_evidence(api):
+    kid = await api.kid()
+    await kid.start("khai-niem-phan-so")
+    await kid.turn("chào Bơ")
+    t = await kid.turn(widget=(3, 4))
+    assert t.done["action"] == "ASK_NAIVE"
+    t = await kid.turn("là 3/4")
+    book = {n["ku_code"]: n["display"] for n in t.done["notebook"]}
+    assert book["ku_ps_bieu_dien"] == "bo_da_hieu"
+
+
+async def test_forget_and_locked_notebook(api):
+    kid = await api.kid()
+    await kid.start()
+    await kid.turn("chào Bơ")
+    await kid.turn("1/3 bé hơn 1/2")
+    path = f"{kid.path}/memory/ku_ss_vi_du"
+    out = await kid.call("PATCH", path, {"action": "forget"})
+    assert out["display"] == "chua_hoc"
+    await kid.call("PATCH", path, {"action": "taught_correct"}, 400)
+    other = await api.kid()
+    await to_challenge(other)
+    out = await other.call("PATCH", f"{other.path}/memory/ku_ss_vi_du", {"action": "forget"}, 409)
+    assert out["error"]["code"] == "NOTEBOOK_LOCKED"
+
+
+async def test_audio_turn(api):
+    kid = await api.kid(scopes=("app_use", "voice_stt"))
+    await kid.start(input_mode="voice_ptt")
+    form = {"client_turn_id": str(uuid4()), "duration_ms": "1200"}
+    files = {"audio": ("a.webm", "mock:một phần ba bé hơn một phần hai".encode(), "audio/webm;codecs=opus")}
+    r = await api.http.post(f"{kid.path}/turn", data=form, files=files, headers=kid.headers)
+    assert '"normalized_fractions": ["1/3", "1/2"]' in r.text
+    await api.app.drain()
+    r = await api.http.post(f"{kid.path}/turn", data={**form, "duration_ms": "200"}, files=files, headers=kid.headers)
+    assert r.status_code == 422
+    big = {"audio": ("a.webm", b"x" * 1_200_000, "audio/webm")}
+    assert (await api.http.post(f"{kid.path}/turn", data=form, files=big, headers=kid.headers)).status_code == 413
+
+
+async def test_demo_session_starts_at_challenge(api):
+    kid = await api.kid()
+    s = await kid.start(demo=True)
+    assert (s["is_demo"], s["phase_step"]) == (True, "CHALLENGE_ACTIVE")
+    assert "1/3 lớn hơn 1/2" in s["bo_lines"][-1]["text"]
+    t = await kid.turn(CATCH)
+    assert t.card
+    assert (await kid.start(demo=True))["phase_step"] == "CHALLENGE_ACTIVE"  # bấm lại là về đầu demo
+
+
+async def test_all_concepts_can_be_opened(api):
+    kid = await api.kid()
+    topics = await kid.call("GET", "/topics?grade=4")
+    codes = [c["code"] for c in topics["topics"][0]["concepts"]]
+    assert codes == ["khai-niem-phan-so", SS, "phan-so-bang-nhau-rut-gon"]
+    assert topics["topics"][0]["is_draft"] is True
+
+
+async def test_turn_racing_the_previous_commit_sees_the_new_step(api):
+    """Lượt trước đang ghi dở: lượt sau phải chờ rồi đọc bước mới, không quyết định trên bước cũ."""
+    kid = await api.kid()
+    await to_challenge(kid)
+    async with api.app.sessionmaker.begin() as db:
+        s = await db.get_one(LearningSession, UUID(kid.session["session_id"]), with_for_update=True)
+        s.phase_step = "TRUTH_CARD"
+        await db.flush()
+        late = asyncio.create_task(kid.turn_raw(CATCH))
+        await asyncio.sleep(0.2)
+        assert not late.done()
+    assert (await late).json()["error"]["code"] == "INVALID_PHASE"
+
+
+async def test_pause_right_after_sending_is_not_an_internal_error(api, monkeypatch):
+    kid = await api.kid()
+    await kid.start()
+    held, turn = [], turns.TurnInput(uuid4(), "utterance", "con chào Bơ")
+    with monkeypatch.context() as m:
+        m.setattr(api.app, "spawn", lambda job, name: held.append(job))
+        stream = await turns.open_turn(api.app, UUID(kid.student_id), UUID(kid.session["session_id"]), turn)
+    ended = await api.http.post(f"{kid.path}/end", json={"reason": "user_exit"}, headers=kid.headers)
+    assert ended.json()["state"] == "PAUSED"
+    await held[0]
+    events = [e async for e in stream]
+    assert events[-1][0] == "error" and events[-1][1]["code"] == "INVALID_PHASE"
+
+
+async def test_same_turn_sent_twice_at_once_counts_once(api):
+    kid = await api.kid()
+    await kid.start()
+    turn_id = str(uuid4())
+    results = await asyncio.gather(*(kid.turn_raw("con chào Bơ", turn_id) for _ in range(3)))
+    seqs = {parse_sse(r.text)[-1][1]["seq"] for r in results if r.status_code == 200}
+    assert len(seqs) == 1 and {r.status_code for r in results} <= {200, 409}
+    assert (await kid.turn("con chào Bơ", client_turn_id=turn_id)).done["seq"] in seqs
+
+
+class SafetyAlarm(MockLLMClient):
+    """Báo an toàn cho đúng câu có chữ `word`."""
+
+    def __init__(self, word: str) -> None:
+        super().__init__()
+        self.word = word
+
+    async def complete_json(self, **kw):
+        result = await super().complete_json(**kw)
+        data, turns_in = json.loads(result.text), json.loads(kw["user"])["turns"]
+        for out, turn in zip(data["turns"], turns_in, strict=True):
+            out["safety"] = self.word in turn["say"]
+        result.text = json.dumps(data)
+        return result
+
+
+@pytest.mark.parametrize("more", [["dạ"], ["cùng mẫu số thì tử số nào lớn hơn thì phân số đó lớn hơn"]])
+async def test_disclosure_never_reaches_the_parent_report(api, monkeypatch, more):
+    """Bé lồng chuyện buồn vào một câu toán đúng. Bộ từ khóa không nhận ra, LLM nhận ra."""
+    monkeypatch.setattr(api.app, "llm", SafetyAlarm("chú hàng xóm"))
+    kid = await api.kid()
+    await kid.start()
+    await kid.turn("chào Bơ")
+    said = [await kid.turn("1/2 lớn hơn 1/3 giống như chú hàng xóm hay làm con sợ nhiều hơn")]
+    for text in more:
+        if (await kid.snapshot())["state"] != "SAFETY_PAUSED":
+            said.append(await kid.turn(text))
+    now = await kid.snapshot()
+    assert now["state"] == "SAFETY_PAUSED" and "không phải lỗi của bạn nhỏ" in now["bo_lines"][-1]["text"]
+    assert "hàng xóm" not in json.dumps(now["notebook"], ensure_ascii=False)
+    report = await kid.report()
+    assert "hàng xóm" not in json.dumps(report, ensure_ascii=False)
+    assert report["content"]["safety_notice"] is None
+
+
+async def test_leaving_from_the_summary_is_a_finished_session(api):
+    kid = await api.kid()
+    await finish_quiz(kid, await to_quiz(kid))
+    assert (await kid.end("user_exit"))["state"] == "SUMMARY"
+    assert (await kid.report())["status"] == "ready"
+
+
+async def test_dead_battery_does_not_use_up_the_lesson(api):
+    kid = await api.kid()
+    await kid.start()
+    await kid.turn("chào Bơ")
+    async with api.app.sessionmaker.begin() as db:
+        s = await db.get_one(LearningSession, UUID(kid.session["session_id"]))
+        s.started_at -= timedelta(minutes=20)
+        s.last_turn_at -= timedelta(minutes=19)
+    assert (await kid.start(status=200))["resumed"]
+    assert (await kid.turn("mình học tiếp nha Bơ")).done["state"] == "TEACHING"
+
+
+async def test_starting_another_lesson_corrects_bo_first(api):
+    """Rời bài bằng nút Back: bài cũ còn mở. Hộp thoại phải đính chính câu sai, và "Bắt đầu bài mới" phải chạy."""
+    kid = await api.kid()
+    await to_challenge(kid)
+    conflict = (await kid.start("khai-niem-phan-so", status=409))["error"]
+    assert conflict["code"] == "SESSION_OPEN_OTHER_CONCEPT" and conflict["details"]["truth_card"]["rule_text"]
+    assert (await kid.start("khai-niem-phan-so", replace_paused=True))["state"] == "WARMUP"
+
+
+async def test_claim_under_review_stays_available(api):
+    kid = await api.kid()
+    fake = (await to_challenge(kid)).said[-1]
+    await kid.turn()  # Bơ nói câu khác trong lúc chờ
+    assert (await kid.snapshot())["fake_fact"]["text"] == fake
+    await kid.turn(CATCH)
+    assert (await kid.snapshot())["fake_fact"] is None
+
+
+async def to_wrong_answer(kid: Kid) -> dict:
+    await kid.start()
+    await kid.turn("chào Bơ")
+    t = await kid.turn("1/3 lớn hơn 1/2 đó Bơ")
+    while t.done["state"] == "TEACHING":
+        t = await kid.turn("con nghĩ là như vậy đó")
+    await kid.event("close_hint")
+    return next(i for i in await kid.quiz() if i["verify_mode"] == "judge")
+
+
+async def test_leaving_while_bo_is_wrong_in_the_quiz_shows_the_card(api):
+    kid = await api.kid()
+    item = await to_wrong_answer(kid)
+    out = await kid.end("user_exit", quiz_item_id=item["item_id"])
+    assert out["truth_card"]["rule_text"]
+    assert (await kid.start(status=200))["phase_step"] == "QUIZ_CARD"
+    assert (await kid.event("ack_quiz_card"))["phase_step"] == "QUIZ_REPAIR"
+
+
+async def test_closing_the_tab_keeps_the_question_unanswered(api):
+    kid = await api.kid()
+    await to_wrong_answer(kid)
+    assert (await kid.end("user_exit"))["truth_card"] is None
+    back = await kid.start(status=200)
+    assert back["phase_step"] == "QUIZ_VERIFY" and back["quiz"]["items"][0]["correct_option_id"] is None
+
+
+async def test_closing_the_tab_as_bo_says_the_false_fact(api, monkeypatch):
+    kid = await api.kid()
+    await kid.start()
+    await kid.turn("con chào Bơ")
+    await kid.turn("cùng mẫu số thì tử số nào lớn hơn thì phân số đó lớn hơn")
+    say, sid = turns._Processor._speak, UUID(kid.session["session_id"])
+
+    async def speak_then_child_leaves(self, *args):
+        await say(self, *args)
+        await sessions.end(api.app, sid, UUID(kid.student_id), "user_exit")
+
+    monkeypatch.setattr(turns._Processor, "_speak", speak_then_child_leaves)
+    t = await kid.turn("cùng tử số thì mẫu số lớn hơn thì phân số bé hơn")
+    assert t.done["state"] == "PAUSED"
+    monkeypatch.undo()
+    back = await kid.start(status=200)
+    assert (back["state"], back["phase_step"]) == ("CHALLENGE", "TRUTH_CARD") and back["truth_card"]["rule_text"]
+
+
+async def test_turns_carry_what_the_lesson_screen_shows(api):
+    kid = await api.kid()
+    await kid.start("so-sanh-phan-so")
+    last = (await to_challenge(kid)).done
+    assert last["fake_fact"]["text"] == (await kid.snapshot())["fake_fact"]["text"]
+    assert last["can_skip_reinforce"] is False and last["quiz"] is None
+
+
+async def test_reloading_before_the_summary_does_not_start_over(api):
+    kid = await api.kid()
+    await finish_quiz(kid, await to_quiz(kid))
+    sid = kid.session["session_id"]
+    again = await kid.start("so-sanh-phan-so", status=200)
+    assert (again["session_id"], again["state"], again["resumed"]) == (sid, "SUMMARY", True)
+    assert (await kid.end())["summary"]
+    assert (await kid.start("so-sanh-phan-so"))["session_id"] != sid

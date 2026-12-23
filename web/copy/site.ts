@@ -1,0 +1,62 @@
+/** Chữ của trang đầu, trang giải thích dữ liệu và tên các trang. */
+export const site = {
+  description: "Bé lớp 4 dạy phân số cho Bơ, bắt lỗi khi Bơ nói sai và tự kiểm chứng câu trả lời.",
+  pages: {
+    pick: "Chọn bài",
+    learn: "Dạy Bơ",
+    done: "Tổng kết",
+    register: "Tạo tài khoản", login: "Đăng nhập", family: "Gia đình", consent: "Đồng ý sử dụng", data: "Dữ liệu và đồng ý",
+    report: "Báo cáo", teacher: "Lớp học", privacy: "Dữ liệu của con",
+  },
+};
+
+export const landing = {
+  login: "Đăng nhập",
+  /** Mỗi câu một dòng */
+  headline: ["Bơ nói rất chắc chắn.", "Bơ có đúng không?"],
+  lead: "Bơ là học trò của con. Con lớp 4 dạy Bơ phân số, bắt lỗi khi Bơ nói sai và chấm bài cho Bơ. Mỗi buổi 5 đến 8 phút.",
+  signUp: "Tạo tài khoản cho gia đình",
+  stepsTitle: "Một buổi học có năm phần",
+  // Một buổi học thật sự đi theo đúng thứ tự này
+  steps: [
+    ["Khởi động", "Bơ kể một tình huống, ví dụ chia bánh, và nhờ con giúp."],
+    ["Dạy Bơ", "Con giảng bằng lời của mình hoặc tô hình. Bơ hỏi lại chỗ chưa rõ và ghi vào Sổ tay."],
+    ["Bắt lỗi", "Bơ báo trước rồi nói một câu sai. Con tìm chỗ sai, sau đó xem Thẻ Sự Thật trích từ sách."],
+    ["Bơ làm bài", "Bơ trả lời đúng theo những gì con đã dạy. Con chấm và sửa cho Bơ."],
+    ["Tổng kết", "Con xem Bơ đã hiểu gì, phần nào lần sau dạy tiếp."],
+  ],
+  facts: [
+    { title: "Bố mẹ biết con hiểu tới đâu", body: "Sau mỗi buổi có một báo cáo đọc trong một phút: phần con đã giảng rõ, phần nên ôn thêm, và con kiểm tra lời Bơ thế nào. Không điểm số, không xếp hạng." },
+    { title: "Kiến thức đúng không do AI viết ra", body: "Phép tính phân số do chương trình kiểm tra. Lời giải thích đúng nằm trong Thẻ Sự Thật soạn theo sách giáo khoa. AI giúp Bơ hiểu lời con và nói chuyện tự nhiên, nên đôi khi có thể hiểu nhầm con." },
+    { title: "Giọng nói của con không bị lưu", body: "Tiếng nói được đổi thành chữ rồi bỏ ngay. Số điện thoại, địa chỉ và tên thật được tự động che trước khi gửi tới dịch vụ AI.", more: "Xem chi tiết" },
+    { title: "Đang trong giai đoạn thử nghiệm", body: "Hiện có ba bài phân số của Toán lớp 4. Nội dung bài đang chờ giáo viên duyệt trước khi mở cho học sinh." },
+  ] as { title: string; body: string; more?: string }[],
+  /** Màn thử bắt lỗi Bơ */
+  try: {
+    claim: "Bơ biết nè! 1/3 lớn hơn 1/2, vì 3 lớn hơn 2.",
+    caught: "À, chia 3 phần thì mỗi phần nhỏ hơn. Bơ nhớ rồi!",
+    missed: "Ơ, mình nhìn lại hai cái bánh nha. Phần của Bơ bé hơn kìa!",
+    right: "Bơ nói đúng",
+    wrong: "Bơ nói sai",
+    again: "Xem lại từ đầu",
+  },
+};
+
+export const privacy = {
+  title: "Dữ liệu của con",
+  lead: "Bản mô tả ngắn cho giai đoạn thử nghiệm. Văn bản chính thức cần được luật sư rà soát trước khi mở rộng.",
+  columns: ["Dữ liệu", "Dùng để", "Lưu bao lâu"],
+  rows: [
+    ["Email hoặc số điện thoại của bố mẹ", "Đăng nhập", "Tới khi xóa tài khoản, được mã hóa"],
+    ["Biệt danh, năm sinh của con", "Bơ gọi tên, xác định cần hỏi ý kiến con", "Tới khi yêu cầu xóa"],
+    ["Tên thật của con (nếu bố mẹ nhập)", "Che đi khi con lỡ gõ tên mình", "Tới khi yêu cầu xóa, được mã hóa"],
+    ["Lời con dạy Bơ, đã che thông tin riêng", "Bơ trả lời, Sổ tay, báo cáo", "Tối đa 12 tháng"],
+    ["Tiếng nói của con", "Đổi thành chữ", "Không lưu"],
+    ["Mã cảnh báo an toàn, không kèm lời con", "Người phụ trách an toàn trẻ em xem xét", "Theo quy trình bảo vệ trẻ em"],
+  ],
+  sections: [
+    { title: "Ai nhận dữ liệu", body: "Dịch vụ AI nhận lời con sau khi đã che thông tin riêng. Dịch vụ giọng nói nhận tiếng con nếu bố mẹ và con đồng ý nói chuyện bằng giọng. Giáo viên chỉ nhận bảng tiến độ khi gia đình đồng ý chia sẻ với đúng giáo viên đó. Không bán dữ liệu, không quảng cáo." },
+    { title: "Khi con gặp chuyện khó", body: "Nếu con nói điều cho thấy con đang buồn hoặc không an toàn, Bơ dừng bài, khuyên con nói với người lớn con tin và đưa số 111. Một số tín hiệu được chuyển cho người phụ trách an toàn trẻ em của đội xem xét. Bơ không theo dõi trực tiếp và không thay thế người lớn." },
+    { title: "Quyền của bố mẹ và con", body: "Vào Dữ liệu và đồng ý trong hồ sơ gia đình để rút từng mục hoặc yêu cầu xóa toàn bộ. Con cũng có thể nói không với từng mục." },
+  ],
+};

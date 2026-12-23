@@ -1,0 +1,147 @@
+"""Khuôn request. Mọi trường lạ đều bị từ chối."""
+
+from __future__ import annotations
+
+from typing import Annotated, Literal
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
+
+Scope = Literal["app_use", "voice_stt", "teacher_csv_share", "public_video_demo", "research_voice_spike", "wizard_of_oz"]
+Pin = Annotated[str, StringConstraints(pattern=r"^\d{4}$")]
+InviteCode = Annotated[str, StringConstraints(strip_whitespace=True, to_upper=True, pattern=r"^[A-Za-z0-9]{6,10}$")]
+
+
+def _name(limit: int):
+    return Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=limit)]
+
+
+class Body(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class RegisterBody(Body):
+    role: Literal["parent", "teacher"] = "parent"
+    login_id: Annotated[str, StringConstraints(strip_whitespace=True, min_length=5, max_length=120)]
+    password: str = Field(min_length=8, max_length=128)
+    nickname: _name(40)
+    real_name: _name(80) | None = None
+    teacher_invite_code: str | None = Field(default=None, max_length=64)
+
+    @field_validator("login_id")
+    @classmethod
+    def _email_or_phone(cls, value: str) -> str:
+        digits = sum(ch.isdigit() for ch in value)
+        if not ("@" in value[1:-1] or 9 <= digits <= 12):
+            raise ValueError("cần email hoặc số điện thoại")
+        return value
+
+
+class LoginBody(Body):
+    grant_type: Literal["password", "child_profile"]
+    login_id: str | None = Field(default=None, max_length=120)
+    password: str | None = Field(default=None, max_length=128)
+    student_id: UUID | None = None
+    pin: Pin | None = None
+
+    @model_validator(mode="after")
+    def _complete(self) -> LoginBody:
+        if self.grant_type == "password" and not (self.login_id and self.password):
+            raise ValueError("thiếu login_id hoặc password")
+        if self.grant_type == "child_profile" and self.student_id is None:
+            raise ValueError("thiếu student_id")
+        return self
+
+
+class ChildBody(Body):
+    nickname: _name(20)
+    birth_year: int = Field(ge=2010, le=2025)
+    relationship: Literal["mother", "father", "guardian", "other"] = "guardian"
+    real_name: _name(80) | None = None  # để bộ lọc biết mà che, không bao giờ vào prompt
+    pin: Pin | None = None
+
+
+class ClassBody(Body):
+    name: _name(80)
+    grade: int = Field(default=4, ge=1, le=12)
+    textbook_series: Literal["ket-noi-tri-thuc", "chan-troi-sang-tao", "canh-dieu"] = "ket-noi-tri-thuc"
+
+
+class JoinClassBody(Body):
+    student_id: UUID
+    invite_code: InviteCode
+
+
+class ChildAssent(Body):
+    assented: bool
+    method: Literal["child_tap_on_parent_device", "paper_form"] = "child_tap_on_parent_device"
+
+
+class GrantScope(Body):
+    scope: Scope
+    class_invite_code: InviteCode | None = None
+    child_assent: ChildAssent | None = None
+
+
+class GrantBody(Body):
+    action: Literal["grant"]
+    student_id: UUID
+    policy_version: str = Field(max_length=40)
+    scopes: list[GrantScope] = Field(min_length=1, max_length=6)
+
+
+class RevokeBody(Body):
+    action: Literal["revoke"]
+    student_id: UUID
+    scopes: list[Scope] = Field(min_length=1, max_length=6)
+    revoked_by: Literal["parent", "child_assent"] = "parent"
+    request_deletion: bool = False
+
+
+class SessionBody(Body):
+    concept_code: Annotated[str, StringConstraints(pattern=r"^[a-z0-9-]{1,80}$")]
+    input_mode: Literal["voice_ptt", "text", "widget"] = "text"
+    class_invite_code: InviteCode | None = None
+    replace_paused: bool = False
+    demo: bool = False
+
+
+class Widget(Body):
+    parts: int = Field(ge=1, le=12)
+    shaded: int = Field(ge=0, le=12)
+
+    @model_validator(mode="after")
+    def _fits(self) -> Widget:
+        if self.shaded > self.parts:
+            raise ValueError("tô nhiều hơn số phần")
+        return self
+
+
+class TurnBody(Body):
+    client_turn_id: UUID
+    kind: Literal["utterance", "widget", "silence"]
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)] | None = None
+    widget: Widget | None = None
+
+    @model_validator(mode="after")
+    def _matches_kind(self) -> TurnBody:
+        if (self.kind == "utterance") != (self.text is not None) or (self.kind == "widget") != (self.widget is not None):
+            raise ValueError("nội dung không khớp kind")
+        return self
+
+
+class EventBody(Body):
+    event: Literal["ack_truth_card", "skip_reinforce", "close_hint", "ack_quiz_card", "skip_repair"]
+
+
+class MemoryBody(Body):
+    action: Literal["forget"]
+
+
+class VerifyBody(Body):
+    signal: Literal["correct", "wrong", "skipped"]
+
+
+class EndBody(Body):
+    reason: Literal["completed", "user_exit", "abandoned"]
+    quiz_item_id: str | None = Field(default=None, max_length=64)  # câu quiz bé đang nhìn, nếu có

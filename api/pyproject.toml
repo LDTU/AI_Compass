@@ -1,0 +1,60 @@
+[project]
+name = "hoc-tro-ai-api"
+version = "0.1.0"
+description = "Backend phiên học của Học Trò AI: turn(text) → reply"
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi>=0.120",
+  "uvicorn[standard]>=0.38",
+  "sse-starlette>=3.0",
+  "pydantic>=2.12",
+  "pydantic-settings>=2.11",
+  "sqlalchemy[asyncio]>=2.0.44",
+  "asyncpg>=0.30",
+  "alembic>=1.17",
+  "pyjwt[crypto]>=2.10",
+  "cryptography>=46",
+  "argon2-cffi>=25.1",
+  "python-multipart>=0.0.20",
+  "pyyaml>=6.0",
+  "anthropic>=1.0",
+  "httpx>=0.28",
+  "pyzipper>=0.3.6",
+]
+
+[dependency-groups]
+dev = [
+  "pytest>=9.0",
+  "pytest-asyncio>=1.3",
+  "ruff>=0.14",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+testpaths = ["tests"]
+pythonpath = [".", ".."]
+markers = ["db: cần PostgreSQL (TEST_DATABASE_ADMIN_URL)"]
+
+[tool.ruff]
+line-length = 125
+target-version = "py312"
+src = [".", "../content", "../scripts"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "ASYNC", "S", "RUF"]
+ignore = [
+  "RUF001", "RUF002", "RUF003", # chữ và dấu tiếng Việt, ký hiệu toán
+  "B008",                        # Depends() trong chữ ký route là cách dùng chuẩn của FastAPI
+  "S101",                        # assert trong test và bất biến nội bộ
+]
+
+[tool.ruff.lint.per-file-ignores]
+"app/engine/math_check.py" = ["E501"]   # bảng regex dễ đọc hơn khi mỗi luật nằm trên một dòng
+"app/engine/safety_guard.py" = ["E501"]
+"tests/*" = ["S", "E501"]
+"evals/*" = ["S", "E501"]

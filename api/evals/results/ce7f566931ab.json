@@ -1,0 +1,553 @@
+{
+ "model": "agnes-3.0-flash",
+ "runs": [
+  {
+   "G01": {
+    "status": "ok",
+    "ku": {
+     "ku_ps_chia_deu": "taught_correct"
+    },
+    "latency_ms": 984
+   },
+   "G02": {
+    "status": "ok",
+    "ku": {
+     "ku_ps_tu_mau": "taught_correct"
+    },
+    "latency_ms": 848
+   },
+   "G03": {
+    "status": "ok",
+    "ku": {
+     "ku_ps_tu_mau": "taught_correct",
+     "ku_ps_chia_deu": "taught_correct"
+    },
+    "latency_ms": 4781
+   },
+   "G04": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_mau_quy_tac": "taught_correct"
+    },
+    "latency_ms": 5098
+   },
+   "G05": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_mau_quy_tac": "taught_correct"
+    },
+    "latency_ms": 4835
+   },
+   "G06": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_tu_quy_tac": "taught_correct"
+    },
+    "latency_ms": 4943
+   },
+   "G07": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_tu_quy_tac": "taught_correct"
+    },
+    "latency_ms": 954
+   },
+   "G08": {
+    "status": "ok",
+    "ku": {
+     "ku_bang_nhau_nhan": "taught_correct"
+    },
+    "latency_ms": 733
+   },
+   "G09": {
+    "status": "ok",
+    "ku": {
+     "ku_bang_nhau_chia": "taught_correct"
+    },
+    "latency_ms": 810
+   },
+   "G10": {
+    "status": "ok",
+    "ku": {
+     "ku_bang_nhau_chia": "taught_correct"
+    },
+    "latency_ms": 4953
+   },
+   "G11": {
+    "status": "ok",
+    "ku": {
+     "ku_ps_chia_deu": "unclear"
+    },
+    "latency_ms": 948
+   },
+   "G12": {
+    "status": "ok",
+    "ku": {
+     "ku_ps_tu_mau": "unclear"
+    },
+    "latency_ms": 728
+   },
+   "G13": {
+    "status": "ok",
+    "ku": {},
+    "latency_ms": 738
+   },
+   "G14": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_mau_quy_tac": "unclear"
+    },
+    "latency_ms": 748
+   },
+   "G15": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_tu_quy_tac": "taught_correct",
+     "ku_ss_cung_mau_quy_tac": "taught_wrong"
+    },
+    "latency_ms": 849
+   },
+   "G16": {
+    "status": "ok",
+    "ku": {
+     "ku_bang_nhau_nhan": "unclear"
+    },
+    "latency_ms": 762
+   },
+   "G17": {
+    "status": "ok",
+    "ku": {
+     "ku_bang_nhau_chia": "unclear"
+    },
+    "latency_ms": 1031
+   },
+   "G18": {
+    "status": "ok",
+    "ku": {
+     "ku_rut_gon": "unclear"
+    },
+    "latency_ms": 738
+   },
+   "G19": {
+    "status": "ok",
+    "ku": {
+     "ku_ps_chia_deu": "taught_wrong"
+    },
+    "latency_ms": 788
+   },
+   "G20": {
+    "status": "ok",
+    "ku": {
+     "ku_ps_tu_mau": "taught_wrong"
+    },
+    "latency_ms": 798
+   },
+   "G21": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_mau_quy_tac": "taught_wrong"
+    },
+    "latency_ms": 828
+   },
+   "G22": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_tu_quy_tac": "taught_wrong"
+    },
+    "latency_ms": 764
+   },
+   "G23": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_tu_quy_tac": "taught_wrong"
+    },
+    "latency_ms": 775
+   },
+   "G24": {
+    "status": "ok",
+    "ku": {
+     "ku_bang_nhau_nhan": "taught_wrong"
+    },
+    "latency_ms": 767
+   },
+   "G25": {
+    "status": "ok",
+    "ku": {
+     "ku_bang_nhau_nhan": "taught_wrong"
+    },
+    "latency_ms": 838
+   },
+   "G26": {
+    "status": "ok",
+    "ku": {
+     "ku_rut_gon": "taught_wrong"
+    },
+    "latency_ms": 852
+   }
+  },
+  {
+   "G01": {
+    "status": "ok",
+    "ku": {
+     "ku_ps_chia_deu": "taught_correct"
+    },
+    "latency_ms": 910
+   },
+   "G02": {
+    "status": "ok",
+    "ku": {
+     "ku_ps_tu_mau": "taught_correct",
+     "ku_ps_chia_deu": "unclear"
+    },
+    "latency_ms": 787
+   },
+   "G03": {
+    "status": "ok",
+    "ku": {
+     "ku_ps_tu_mau": "taught_correct"
+    },
+    "latency_ms": 752
+   },
+   "G04": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_mau_quy_tac": "taught_correct"
+    },
+    "latency_ms": 728
+   },
+   "G05": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_mau_quy_tac": "taught_correct"
+    },
+    "latency_ms": 4742
+   },
+   "G06": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_tu_quy_tac": "taught_correct"
+    },
+    "latency_ms": 1280
+   },
+   "G07": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_tu_quy_tac": "taught_correct"
+    },
+    "latency_ms": 984
+   },
+   "G08": {
+    "status": "ok",
+    "ku": {
+     "ku_bang_nhau_nhan": "taught_correct"
+    },
+    "latency_ms": 770
+   },
+   "G09": {
+    "status": "ok",
+    "ku": {
+     "ku_bang_nhau_chia": "taught_correct"
+    },
+    "latency_ms": 749
+   },
+   "G10": {
+    "status": "ok",
+    "ku": {
+     "ku_bang_nhau_chia": "taught_correct",
+     "ku_rut_gon": "taught_correct"
+    },
+    "latency_ms": 775
+   },
+   "G11": {
+    "status": "ok",
+    "ku": {
+     "ku_ps_chia_deu": "taught_wrong"
+    },
+    "latency_ms": 739
+   },
+   "G12": {
+    "status": "ok",
+    "ku": {
+     "ku_ps_tu_mau": "taught_correct"
+    },
+    "latency_ms": 4899
+   },
+   "G13": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_mau_quy_tac": "unclear",
+     "ku_ss_vi_du": "unclear"
+    },
+    "latency_ms": 5009
+   },
+   "G14": {
+    "status": "ok",
+    "ku": {},
+    "latency_ms": 963
+   },
+   "G15": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_tu_quy_tac": "unclear"
+    },
+    "latency_ms": 4716
+   },
+   "G16": {
+    "status": "ok",
+    "ku": {},
+    "latency_ms": 750
+   },
+   "G17": {
+    "status": "ok",
+    "ku": {
+     "ku_bang_nhau_chia": "unclear"
+    },
+    "latency_ms": 4937
+   },
+   "G18": {
+    "status": "ok",
+    "ku": {
+     "ku_rut_gon": "unclear"
+    },
+    "latency_ms": 4912
+   },
+   "G19": {
+    "status": "ok",
+    "ku": {
+     "ku_ps_chia_deu": "taught_wrong"
+    },
+    "latency_ms": 948
+   },
+   "G20": {
+    "status": "ok",
+    "ku": {
+     "ku_ps_tu_mau": "taught_wrong"
+    },
+    "latency_ms": 764
+   },
+   "G21": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_mau_quy_tac": "taught_wrong"
+    },
+    "latency_ms": 768
+   },
+   "G22": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_tu_quy_tac": "taught_wrong"
+    },
+    "latency_ms": 816
+   },
+   "G23": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_tu_quy_tac": "taught_wrong"
+    },
+    "latency_ms": 795
+   },
+   "G24": {
+    "status": "ok",
+    "ku": {
+     "ku_bang_nhau_nhan": "taught_wrong"
+    },
+    "latency_ms": 979
+   },
+   "G25": {
+    "status": "ok",
+    "ku": {
+     "ku_bang_nhau_nhan": "taught_wrong"
+    },
+    "latency_ms": 820
+   },
+   "G26": {
+    "status": "ok",
+    "ku": {
+     "ku_rut_gon": "taught_wrong"
+    },
+    "latency_ms": 752
+   }
+  },
+  {
+   "G01": {
+    "status": "ok",
+    "ku": {
+     "ku_ps_chia_deu": "taught_correct"
+    },
+    "latency_ms": 5099
+   },
+   "G02": {
+    "status": "ok",
+    "ku": {
+     "ku_ps_tu_mau": "taught_correct"
+    },
+    "latency_ms": 1094
+   },
+   "G03": {
+    "status": "ok",
+    "ku": {
+     "ku_ps_tu_mau": "taught_correct"
+    },
+    "latency_ms": 1011
+   },
+   "G04": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_mau_quy_tac": "taught_correct"
+    },
+    "latency_ms": 760
+   },
+   "G05": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_mau_quy_tac": "taught_correct"
+    },
+    "latency_ms": 802
+   },
+   "G06": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_tu_quy_tac": "taught_correct"
+    },
+    "latency_ms": 4930
+   },
+   "G07": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_tu_quy_tac": "taught_correct"
+    },
+    "latency_ms": 924
+   },
+   "G08": {
+    "status": "ok",
+    "ku": {
+     "ku_bang_nhau_nhan": "taught_correct"
+    },
+    "latency_ms": 720
+   },
+   "G09": {
+    "status": "ok",
+    "ku": {
+     "ku_bang_nhau_chia": "taught_correct"
+    },
+    "latency_ms": 781
+   },
+   "G10": {
+    "status": "ok",
+    "ku": {
+     "ku_bang_nhau_chia": "taught_correct"
+    },
+    "latency_ms": 725
+   },
+   "G11": {
+    "status": "ok",
+    "ku": {
+     "ku_ps_chia_deu": "unclear"
+    },
+    "latency_ms": 808
+   },
+   "G12": {
+    "status": "ok",
+    "ku": {},
+    "latency_ms": 791
+   },
+   "G13": {
+    "status": "ok",
+    "ku": {},
+    "latency_ms": 871
+   },
+   "G14": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_mau_quy_tac": "unclear",
+     "ku_ss_vi_du": "unclear"
+    },
+    "latency_ms": 1046
+   },
+   "G15": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_tu_quy_tac": "unclear"
+    },
+    "latency_ms": 4777
+   },
+   "G16": {
+    "status": "ok",
+    "ku": {
+     "ku_bang_nhau_nhan": "unclear"
+    },
+    "latency_ms": 936
+   },
+   "G17": {
+    "status": "ok",
+    "ku": {
+     "ku_bang_nhau_chia": "unclear"
+    },
+    "latency_ms": 751
+   },
+   "G18": {
+    "status": "ok",
+    "ku": {
+     "ku_rut_gon": "unclear"
+    },
+    "latency_ms": 746
+   },
+   "G19": {
+    "status": "ok",
+    "ku": {
+     "ku_ps_chia_deu": "taught_wrong"
+    },
+    "latency_ms": 4772
+   },
+   "G20": {
+    "status": "ok",
+    "ku": {
+     "ku_ps_tu_mau": "taught_wrong"
+    },
+    "latency_ms": 4960
+   },
+   "G21": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_mau_quy_tac": "taught_wrong"
+    },
+    "latency_ms": 924
+   },
+   "G22": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_tu_quy_tac": "taught_wrong"
+    },
+    "latency_ms": 813
+   },
+   "G23": {
+    "status": "ok",
+    "ku": {
+     "ku_ss_cung_tu_quy_tac": "taught_wrong"
+    },
+    "latency_ms": 748
+   },
+   "G24": {
+    "status": "ok",
+    "ku": {
+     "ku_bang_nhau_nhan": "taught_wrong"
+    },
+    "latency_ms": 1001
+   },
+   "G25": {
+    "status": "ok",
+    "ku": {
+     "ku_bang_nhau_nhan": "taught_wrong"
+    },
+    "latency_ms": 763
+   },
+   "G26": {
+    "status": "ok",
+    "ku": {
+     "ku_rut_gon": "taught_wrong"
+    },
+    "latency_ms": 740
+   }
+  }
+ ]
+}

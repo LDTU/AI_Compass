@@ -1,55 +1,56 @@
-x-common: &common
-  restart: always
-  env_file:
-    - .env
-
-x-common-volumes: &common-volumes
-  volumes:
-    - ./app:/app/app
-    - ./alembic:/app/alembic
-    - ./requirements.txt:/app/requirements.txt
-    - ./.env:/app/.env
-    - ./entrypoint.sh:/app/entrypoint.sh
-
+# web + api + db cho máy phát triển. Chuẩn bị: python scripts/gen_env.py
 services:
   db:
     image: postgres:16
-    <<: *common
+    environment:
+      POSTGRES_DB: hoctroai
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?chạy scripts/gen_env.py trước}
+      APP_OWNER_PASSWORD: ${APP_OWNER_PASSWORD:?}
+      APP_RUNTIME_PASSWORD: ${APP_RUNTIME_PASSWORD:?}
     volumes:
-      - ./mount-data/db:/var/lib/postgresql/data
-    ports:
-      - 5555:5432
+      - db:/var/lib/postgresql/data
+      - ./infra/db/init:/docker-entrypoint-initdb.d:ro
+    ports: ["127.0.0.1:5432:5432"]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -d $${POSTGRES_DB} -U $${POSTGRES_USER}"]
-      interval: 30s
-      timeout: 10s
-      retries: 10
+      test: ["CMD-SHELL", "pg_isready -U postgres -d hoctroai -h 127.0.0.1"]
+      interval: 3s
+      retries: 20
 
-  alembic:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    <<: 
-      - *common
-      - *common-volumes
-    command: [ "alembic", "upgrade", "head" ]
-    restart: "no"
+  # Tạo bảng và nạp nội dung (bản nháp) rồi thoát
+  migrate:
+    build: { context: ., dockerfile: api/Dockerfile }
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://app_runtime:${APP_RUNTIME_PASSWORD}@db:5432/hoctroai
+      DATABASE_OWNER_URL: postgresql+asyncpg://app_owner:${APP_OWNER_PASSWORD}@db:5432/hoctroai
+      SEED_ARGS: ${SEED_ARGS:---allow-draft}   # nội dung đã duyệt: --approver <login giáo viên>
+    command: sh -c "alembic upgrade head && python ../scripts/seed_content.py $${SEED_ARGS}"
     depends_on:
-      db:
-        condition: service_healthy
+      db: { condition: service_healthy }
 
-  app:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    <<: 
-      - *common
-      - *common-volumes
-    ports:
-      - 8000:8000
-    command: ["/app/entrypoint.sh"]
+  api:
+    build: { context: ., dockerfile: api/Dockerfile }
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://app_runtime:${APP_RUNTIME_PASSWORD}@db:5432/hoctroai
+      # Tiến trình phục vụ không giữ quyền app_owner lẫn postgres
+      DATABASE_OWNER_URL: ""
+      APP_OWNER_PASSWORD: ""
+      POSTGRES_PASSWORD: ""
+      FORWARDED_ALLOW_IPS: "*"   # chỉ nginx và máy này gọi tới được; cần IP thật để giới hạn tần suất
+    ports: ["127.0.0.1:8000:8000"]
     depends_on:
-      db:
-        condition: service_healthy
-      alembic:
-        condition: service_completed_successfully
+      migrate: { condition: service_completed_successfully }
+
+  web:
+    build:
+      context: ./web
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-/v1}   # nginx chuyển /v1 sang api
+        NEXT_PUBLIC_DEMO_MODE: ${DEMO_MODE:-false}
+    ports: ["127.0.0.1:3000:80"]
+    depends_on:
+      api: { condition: service_healthy }
+
+volumes:
+  db:

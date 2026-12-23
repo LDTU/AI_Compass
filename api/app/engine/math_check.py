@@ -1,0 +1,558 @@
+"""Chuẩn hóa phân số tiếng Việt, trích mệnh đề và kiểm chứng bằng `fractions.Fraction` (§11.2.5).
+
+Thuần Python, không I/O, không LLM. Chạy trên text GỐC trong RAM, trước khi `safety_guard.redact()`
+che PII. Hai điểm khác biệt quan trọng so với cách trích bằng một regex:
+
+* Phân số được đọc theo token, nên "một phần hai một phần ba" ra 1/2 và 1/3 chứ không phải 1/21.
+* Mỗi mệnh đề có `stance`. "Bơ bảo 1/3 lớn hơn 1/2 là sai" là bé BÁC BỎ mệnh đề, không phải bé dạy sai.
+"""
+
+from __future__ import annotations
+
+import re
+import unicodedata
+from collections.abc import Iterable
+from dataclasses import dataclass, field, replace
+from enum import StrEnum
+from fractions import Fraction
+from itertools import pairwise
+from math import gcd
+
+MAX_NUMBER = 100
+
+UNITS = {
+    "không": 0, "một": 1, "mốt": 1, "hai": 2, "ba": 3, "bốn": 4, "tư": 4, "năm": 5, "lăm": 5,
+    "sáu": 6, "bảy": 7, "bẩy": 7, "tám": 8, "chín": 9,
+}  # fmt: skip
+_TENS = ("hai", "ba", "bốn", "năm", "sáu", "bảy", "bẩy", "tám", "chín")
+
+
+def strip_accents(text: str) -> str:
+    """Bỏ dấu tiếng Việt, giữ nguyên độ dài chuỗi (đầu vào dạng NFC)."""
+    out = []
+    for ch in text:
+        if ch in "đĐ":
+            out.append("d" if ch == "đ" else "D")
+        else:
+            base = unicodedata.normalize("NFD", ch)[0]
+            out.append(base if len(base) == 1 else ch)
+    return "".join(out)
+
+
+def _has_accents(text: str) -> bool:
+    return any(ch.isalpha() and strip_accents(ch) != ch for ch in text)
+
+
+@dataclass(frozen=True)
+class RawFraction:
+    """Giữ tử/mẫu gốc: `Fraction(2, 4)` tự rút gọn nên không kiểm được mệnh đề về rút gọn."""
+
+    num: int
+    den: int
+    span: tuple[int, int] = (0, 0)
+
+    @property
+    def valid(self) -> bool:
+        return self.den != 0 and 0 <= self.num <= MAX_NUMBER and 1 <= self.den <= MAX_NUMBER
+
+    @property
+    def value(self) -> Fraction:
+        return Fraction(self.num, self.den)
+
+    @property
+    def is_reduced(self) -> bool:
+        return gcd(self.num, self.den) == 1
+
+    def __str__(self) -> str:
+        return f"{self.num}/{self.den}"
+
+
+class Stance(StrEnum):
+    ASSERTED = "asserted"  # bé khẳng định
+    DENIED = "denied"  # bé bác bỏ ("1/3 lớn hơn 1/2 là sai", "1/3 không lớn hơn 1/2")
+    QUOTED = "quoted"  # bé nhắc lời Bơ, chưa rõ thái độ
+    QUESTION = "question"  # bé hỏi
+    HYPOTHETICAL = "hypothetical"  # "nếu 1/3 lớn hơn 1/2 thì…"
+
+
+@dataclass(frozen=True)
+class Claim:
+    kind: str  # compare | reduce_step | reduce_full | irreducible | shade
+    left: RawFraction
+    op: str | None = None  # ">", "<", "=" (compare)
+    right: RawFraction | None = None
+    target: RawFraction | None = None  # phân số bé gọi tên cho hình đã tô (shade)
+    stance: Stance = Stance.ASSERTED
+
+    def __str__(self) -> str:
+        if self.kind == "compare":
+            return f"{self.left} {self.op} {self.right}"
+        if self.kind.startswith("reduce"):
+            return f"{self.left} → {self.right}"
+        if self.kind == "shade" and self.target:
+            return f"tô {self.left} = {self.target}"
+        return f"{self.kind} {self.left}"
+
+
+_OPS = {
+    ">": ">", "lớn hơn": ">", "to hơn": ">", "nhiều hơn": ">", "bự hơn": ">", "hơn": ">",
+    "<": "<", "bé hơn": "<", "nhỏ hơn": "<", "ít hơn": "<", "kém": "<",
+    "=": "=", "bằng": "=", "bằng nhau": "=",
+}  # fmt: skip
+
+
+def verify(claim: Claim) -> bool | str | None:
+    """True/False, "invalid_input" (mẫu 0 hoặc vượt biên), hoặc None nếu không áp dụng."""
+    parts = [f for f in (claim.left, claim.right, claim.target) if f is not None]
+    if any(not f.valid for f in parts):
+        return "invalid_input"
+    left, right = claim.left, claim.right
+    if claim.kind == "compare" and right is not None and claim.op in _OPS:
+        op = _OPS[claim.op]
+        return {">": left.value > right.value, "<": left.value < right.value, "=": left.value == right.value}[op]
+    if claim.kind == "reduce_step" and right is not None:
+        return left.value == right.value and right.den < left.den
+    if claim.kind == "reduce_full" and right is not None:
+        return left.value == right.value and right.is_reduced and right.den < left.den
+    if claim.kind == "irreducible":
+        return left.is_reduced
+    if claim.kind == "shade" and claim.target is not None:
+        return left.value == claim.target.value
+    return None
+
+
+def child_is_right(claim: Claim) -> bool | None:
+    """Điều BÉ khẳng định có đúng không. None nếu bé không đưa ra khẳng định kiểm chứng được."""
+    truth = verify(claim)
+    if not isinstance(truth, bool):
+        return None
+    if claim.stance is Stance.ASSERTED:
+        return truth
+    if claim.stance is Stance.DENIED:
+        return not truth
+    return None
+
+
+def claim_kind(claim: Claim) -> str:
+    """Loại mệnh đề, dùng để nối với `knowledge_units.claim_kinds_json` (§11.2.6)."""
+    if claim.kind.startswith("reduce"):
+        return "reduce"
+    if claim.kind != "compare" or claim.right is None:
+        return claim.kind
+    if claim.left.den == claim.right.den:
+        return "compare_same_den"
+    if claim.left.num == claim.right.num:
+        return "compare_same_num"
+    return "equal" if _OPS.get(claim.op or "") == "=" else "compare_other"
+
+
+CLAIM_KINDS = frozenset({"compare_same_den", "compare_same_num", "compare_other", "equal", "reduce", "irreducible", "shade"})
+
+
+def match_detector(claim: Claim, kind: str) -> bool:
+    """Mệnh đề (sai) có khớp mẫu lỗi đã biết không. Không xét `stance`."""
+    if verify(claim) is not False:
+        return False
+    a, b, op = claim.left, claim.right, _OPS.get(claim.op or "")
+    if kind == "NUM_DEN_SWAP":
+        t = claim.target
+        return claim.kind == "shade" and t is not None and (t.num, t.den) == (a.den, a.num)
+    if b is None:
+        return False
+    if claim.kind == "compare":
+        if kind == "SAME_DEN_SMALLER_NUM_BIGGER":
+            return a.den == b.den and a.num != b.num and op in (">", "<")
+        if kind == "SAME_NUM_BIGGER_DEN_BIGGER":
+            return a.num == b.num and a.den != b.den and op in (">", "<")
+        if kind == "SAME_NUM_CLAIM_EQUAL":
+            return a.num == b.num and a.den != b.den and op == "="
+        if kind == "EQUAL_BY_SAME_DIFFERENCE":
+            return op == "=" and a.num != b.num and a.den - a.num == b.den - b.num
+    if kind == "REDUCE_BY_SUBTRACTION":
+        return claim.kind.startswith("reduce") and a.num - b.num == a.den - b.den > 0
+    if kind == "REDUCE_ONLY_ONE_SIDE" and (claim.kind.startswith("reduce") or op == "="):
+        only_num = a.den == b.den and a.num != b.num and _divides(a.num, b.num)
+        only_den = a.num == b.num and a.den != b.den and _divides(a.den, b.den)
+        return only_num or only_den
+    return False
+
+
+DETECTOR_KINDS = frozenset(
+    {
+        "NUM_DEN_SWAP", "SAME_DEN_SMALLER_NUM_BIGGER", "SAME_NUM_BIGGER_DEN_BIGGER", "SAME_NUM_CLAIM_EQUAL",
+        "REDUCE_BY_SUBTRACTION", "REDUCE_ONLY_ONE_SIDE", "EQUAL_BY_SAME_DIFFERENCE",
+    }
+)  # fmt: skip
+
+
+def _divides(x: int, y: int) -> bool:
+    lo, hi = sorted((x, y))
+    return lo > 0 and hi % lo == 0
+
+
+# --------------------------------------------------------------------------------------------------
+# Từ vựng: dựng hai bản, có dấu và không dấu. Chỉ dùng bản không dấu khi cả câu không có dấu nào,
+# vì bỏ dấu làm "tư"/"tử", "sáu"/"sau" trùng nhau.
+# --------------------------------------------------------------------------------------------------
+
+_MARK = "\ue000"  # ký tự vùng riêng: mỗi phân số trong câu được thay bằng một dấu _MARK + i
+_MARKS = "\ue000-\ue0ff"
+
+
+class _Vocab:
+    def __init__(self, fold: bool) -> None:
+        f = strip_accents if fold else (lambda s: s)
+        self.units = {f(k): v for k, v in UNITS.items()}
+        self.tens = {f(w) for w in _TENS}
+        self.khong, self.mot_word = f("không"), f("một")
+        self.muoi, self.muoi_flat, self.tram = f("mười"), f("mươi"), f("trăm")
+        self.number_words = set(self.units) | {self.muoi, self.muoi_flat, self.tram}
+        self.over = {f("phần"), f("trên"), "/"}
+        self.phan, self.nua, self.mot = f("phần"), f("nửa"), {f("một"), "1"}
+        self.divide_words = {f(w) for w in ("chia", "làm", "thành", "ra", "đều")}
+        self.chia, self.ngay = f("chia"), {f("ngày"), f("sinh"), f("mùng")}
+        self.ops = {f(k): v for k, v in _OPS.items()}
+
+        def rx(pattern: str) -> re.Pattern[str]:
+            return re.compile(f(pattern))
+
+        word = "|".join(sorted((re.escape(w) for w in self.number_words), key=len, reverse=True))
+        num = rf"(?:\d{{1,3}}|(?:{word})(?:\s+(?:{word})){{0,2}})"
+        self.shade_split = rx(
+            rf"\bchia\b(?:\s+[^\W\d]+){{0,5}}?\s+({num})\s+phần(?P<mid>[^.?!;]*?)"
+            rf"\b(?:tô|lấy|ăn|cắt|tô màu)\b(?:\s+[^\W\d]+){{0,3}}?\s+({num})\s+phần(?!\s+{num}\b)"
+        )
+        self.shade_in = rx(rf"(?<!\w)({num})\s+phần\s+trong\s+(?:tổng\s+)?(?:số\s+)?({num})\s+phần")
+        self.uneven = rx(r"không\s+(?:bằng|đều)|chẳng\s+(?:bằng|đều)")
+
+        fill = r"(?:thì|sẽ|là|phải|cũng|mới|vẫn|nó|phân số|cái|luôn|chắc chắn|rõ ràng|đang|lại|có)"
+        neg = r"(?:không phải|không|chẳng|chả|đâu có|chưa)"
+        op = r"(lớn hơn|to hơn|nhiều hơn|bự hơn|bé hơn|nhỏ hơn|ít hơn|kém|hơn|bằng nhau|bằng|>|<|=)"
+        self.pair = rx(rf"\s*(?:{fill}\s+)*({neg}\s+)?(?:{fill}\s+)*{op}\s*(?:so với|với|cả)?\s*(?:{fill}\s*)*")
+        self.conj = rx(rf"\s*(?:và|với|,)\s*(?:{fill}\s*)*")
+        self.after_equal = rx(rf"\s*(?:{fill}\s+)*({neg}\s+)?(?:{fill}\s+)*(?:bằng nhau|như nhau|giống nhau|ngang nhau)")
+        self.after_op = rx(rf"\s*(?:{fill}\s+)*({neg}\s+)?(?:{fill}\s+)*(lớn hơn|to hơn|nhiều hơn|bé hơn|nhỏ hơn|ít hơn)")
+        gives = r"(?:được|thành|là|ra|còn|bằng|về|tới|đến|=|->|→)"
+        self.reduce_mid = rx(
+            rf"\s*(?:{fill}\s+)*(?:được\s+)?(?:rút gọn|thu gọn|giản ước)\s*(?:xong\s+|thì\s+|đi\s+)*(?:{gives}\s*)*(?:{fill}\s*)*"
+        )
+        self.reduce_pre = rx(r"(?:rút gọn|thu gọn|giản ước)\s*(?:phân số)?\s*$")
+        self.gives = rx(rf"\s*(?:(?:thì|mình|sẽ|xong|ta|con|em)\s+)*{gives}(?:\s*{gives})*\s*(?:{fill}\s*)*")
+        self.full = rx(r"tối giản")
+        self.irreducible = rx(rf"\s*(?:{fill}\s+)*({neg}\s+)?(?:{fill}\s+)*(?:đã\s+)?tối giản")
+        self.no_more = rx(r"\s*(?:thì\s+)?không\s+(?:thể\s+)?rút gọn\s+(?:được\s+)?(?:nữa|thêm)")
+        self.scale = rx(r"\b(?:nhân|chia)\b")
+        self.scale_mid = rx(rf"[^{_MARKS}]*?{gives}\s*(?:{fill}\s*)*")
+        self.has_order = rx(r"lớn hơn|bé hơn|nhỏ hơn|to hơn|nhiều hơn|ít hơn|<|>")
+        self.shade_target = rx(
+            r"\s*,?\s*(?:(?:thì|nên|mình|ta|bơ|em|con|viết|đọc|gọi|là|được|bằng|có|phân số|tức|nghĩa|chỉ|=)\s*)+"
+        )
+
+        self.clause = rx(r"[,;:]|\b(?:nhưng|mà|còn|vì|nên|tại|bởi|do)\b")
+        not_so = r"không phải(?=\s*(?:đâu|bơ|vậy|thế|mà|nha|vì|$|[.,;!?…]))"  # "không phải lớn hơn" là nói tiếp
+        self.deny_after = rx(
+            rf"\s*(?:(?:hả|hở|à|ư)\s*,?)?\s*(?:là|thì|nghe|bị)?\s*(?:(?:là\s+)?bơ\s+(?:nói\s+|bị\s+)?)?"
+            rf"(?:sai|không đúng|{not_so}|chưa đúng|nhầm|đâu phải|không được)"
+        )
+        # "1/3 bé hơn 1/2, sai rồi Bơ": bé nói điều đúng rồi chê Bơ, hay nhắc câu sai của Bơ để bác? Cả hai đều có
+        self.reject_after_pause = rx(rf"\s*,\s*(?:bơ\s+(?:nói\s+|bị\s+)?)?(?:sai|không đúng|{not_so}|chưa đúng|nhầm)")
+        self.affirm_after = rx(r"\s*,?\s*(?:là|thì|mới)?\s*(?:đúng|chính xác|chuẩn)(?!\s*(?:không|chưa|hả|à|hông))")
+        self.deny_before = rx(
+            r"(?:không phải|đâu phải|làm gì có|không có chuyện|sai khi nói|ai (?:bảo|nói)|(?:không|đâu có) (?:nghĩ|tin))"
+            r"\s*(?:là|cứ|rằng)?\s*$"
+        )
+        self.quote_before = rx(r"\bbơ\b[^.?!]*?\b(?:nói|bảo|nghĩ|cho|tưởng|thấy|chọn)\b(?!.*\bsai\b)")
+        self.question_before = rx(r"\b(?:tại sao|vì sao|sao|có phải)\b")
+        self.question_after = rx(
+            r"\b(?:hả|hở|à|không|chưa|nhỉ|hông|phải không|đúng không)(?:\s+(?:bơ|ơi|ạ|nhỉ|ta|vậy|thế|hả))*\s*$"
+        )
+        self.hypothetical = rx(r"\b(?:nếu|giả sử|lỡ như)\b[^,]*$")
+        # "nếu cùng tử số thì 1/2 lớn hơn 1/3": bé đang dạy quy tắc, vế sau "thì" là khẳng định
+        self.rule_then = rx(r"\b(?:cùng|giống|bằng nhau)\b[^,]*\bthì\b[^,]*$")
+
+        # Phân số là một số hạng của phép tính, hoặc phần lẻ của hỗn số: "1/4 + 1/4 = 2/4" không so sánh 1/4 với 2/4
+        plus = r"(?:[+\-−×x*]|cộng(?:\s+với)?|trừ(?:\s+đi)?|nhân(?:\s+với)?|lần)"
+        whole = rf"(?:\d{{1,3}}|(?!{f('không')}\b)(?:{word}))"
+        self.operand_before = rx(
+            rf"(?:(?<!\w){whole}\s*{plus}|(?<!\w){whole}(?:\s+và)?|[{_MARKS}]\s*(?:{plus}|:|chia(?:\s+cho)?|của))\s*$"
+        )
+        self.operand_after = rx(rf"\s*(?:{plus}|:|chia(?:\s+cho)?)\s*[{_MARKS}]")
+        self.names_a_side = rx(r"\b(?:tử|mẫu|cả|mỗi|chỉ)\b")
+
+
+_VOCABS = {False: _Vocab(fold=False), True: _Vocab(fold=True)}
+_TOKEN = re.compile(r"\d+|[^\W\d_]+|[^\w\s]", re.UNICODE)
+_FULL_DATE = re.compile(r"(?<!\d)\d{1,2}\s*([/\-])\s*\d{1,2}\s*(?:\1\s*\d{2,4}|[/\-]\s*\d{4})(?!\d)")
+
+
+def parse_vn_int(tokens: list[str], vocab: _Vocab | None = None) -> int | None:
+    """0–100: 'mười hai'=12, 'hai mươi mốt'='hai mốt'=21, 'một trăm'=100. Không parse được → None."""
+    v = vocab or _VOCABS[False]
+    if len(tokens) == 1:
+        if tokens[0].isdigit():
+            value = int(tokens[0])
+            return value if value <= MAX_NUMBER else None
+        if tokens[0] == v.muoi:
+            return 10
+        if tokens[0] == v.tram:
+            return 100
+        return v.units.get(tokens[0])
+    if any(t.isdigit() for t in tokens) or tokens[-1] == v.khong:
+        return None  # "ba không lớn hơn…": "không" là phủ định, không phải số 0
+    if tokens[-1] == v.tram:
+        return 100 if len(tokens) == 2 and v.units.get(tokens[0]) == 1 else None
+    if tokens[0] == v.muoi and tokens[0] != v.muoi_flat:
+        return 10 + v.units[tokens[1]] if len(tokens) == 2 and tokens[1] in v.units else None
+    if len(tokens) == 2 and tokens[0] == v.muoi and tokens[1] in v.units:  # không dấu: "muoi hai" = 12
+        return 10 + v.units[tokens[1]]
+    if tokens[0] in v.tens and tokens[1] == v.muoi_flat:
+        if len(tokens) == 2:
+            return v.units[tokens[0]] * 10
+        return v.units[tokens[0]] * 10 + v.units[tokens[2]] if tokens[2] in v.units else None
+    # Dạng tắt: "hai tư", "hai mốt". Không ai nói "hai một" cho 21
+    if len(tokens) == 2 and tokens[0] in v.tens and tokens[1] in v.units and tokens[1] != v.mot_word:
+        return v.units[tokens[0]] * 10 + v.units[tokens[1]]
+    return None
+
+
+@dataclass(frozen=True)
+class _Tok:
+    text: str
+    start: int
+    end: int
+
+
+@dataclass
+class _Parsed:
+    vocab: _Vocab
+    fractions: list[RawFraction]
+    shaded: set[int]  # chỉ số phân số đến từ "chia N phần, tô M phần"
+    marked: str  # câu đã thay phân số bằng ký tự đánh dấu
+    normalized: str  # câu đã thay phân số bằng "a/b"
+    spans: list[tuple[int, int]] = field(default_factory=list)
+
+
+def _parse(text: str) -> _Parsed:
+    text = unicodedata.normalize("NFC", text)
+    low = text.lower()
+    if len(low) != len(text):  # hiếm: ký tự đổi độ dài khi hạ chữ thường
+        text = low
+    vocab = _VOCABS[not _has_accents(low)]
+    found: list[tuple[int, int, int, int, bool]] = []  # start, end, num, den, is_shade
+    blocked = [m.span() for m in _FULL_DATE.finditer(low)]
+
+    def overlaps(a: int, b: int) -> bool:
+        return any(a < e and s < b for s, e in blocked)
+
+    def number(raw: str) -> int | None:
+        return parse_vn_int(raw.split(), vocab)
+
+    for match in vocab.shade_split.finditer(low):
+        den, num = number(match.group(1)), number(match.group(3))
+        if den is not None and num is not None and not vocab.uneven.search(match.group("mid")):
+            found.append((*match.span(), num, den, True))
+            blocked.append(match.span())
+    for match in vocab.shade_in.finditer(low):
+        num, den = number(match.group(1)), number(match.group(2))
+        if den is not None and num is not None and not overlaps(*match.span()):
+            found.append((*match.span(), num, den, True))
+            blocked.append(match.span())
+
+    tokens = [_Tok(m.group(), m.start(), m.end()) for m in _TOKEN.finditer(low)]
+    used_until = 0  # token đã thuộc phân số trước thì không dùng lại
+    for i, tok in enumerate(tokens):
+        if tok.text == vocab.nua:
+            j = i - 1 if i > used_until and tokens[i - 1].text in vocab.mot else i
+            if i >= used_until and not overlaps(tokens[j].start, tok.end):
+                found.append((tokens[j].start, tok.end, 1, 2, False))
+                used_until = i + 1
+            continue
+        if tok.text not in vocab.over:
+            continue
+        left = _read_number(tokens, i, vocab, lo=used_until, forward=False, slash=tok.text == "/")
+        right = _read_number(tokens, i, vocab, lo=used_until, forward=True, slash=tok.text == "/")
+        if left is None or right is None:
+            continue
+        (num, first), (den, last) = left, right
+        if overlaps(tokens[first].start, tokens[last].end):
+            continue
+        if tok.text == vocab.phan and _is_partition(tokens, first, vocab):
+            continue  # "chia 3 phần một bạn lấy…" không phải 3/1
+        if tok.text == "/" and first > 0 and tokens[first - 1].text in vocab.ngay:
+            continue  # "ngày 3/4"
+        found.append((tokens[first].start, tokens[last].end, num, den, False))
+        used_until = last + 1
+
+    found.sort()
+    fractions, shaded, marked, normalized, spans, pos = [], set(), [], [], [], 0
+    for index, (start, end, num, den, is_shade) in enumerate(found):
+        fractions.append(RawFraction(num, den, (start, end)))
+        if is_shade:
+            shaded.add(index)
+        spans.append((start, end))
+        marked += [low[pos:start], chr(ord(_MARK) + index)]
+        normalized += [text[pos:start], f"{num}/{den}"]
+        pos = end
+    marked.append(low[pos:])
+    normalized.append(text[pos:])
+    return _Parsed(vocab, fractions, shaded, "".join(marked), "".join(normalized), spans)
+
+
+def _read_number(
+    tokens: list[_Tok], sep: int, vocab: _Vocab, *, lo: int, forward: bool, slash: bool
+) -> tuple[int, int] | None:
+    """Đọc số liền kề dấu phân số. Trả (giá trị, chỉ số token xa nhất)."""
+
+    def ok(t: _Tok) -> bool:
+        return t.text.isdigit() or (not slash and t.text in vocab.number_words)
+
+    for size in (3, 2, 1):
+        if forward:
+            first, last = sep + 1, sep + size
+            if last >= len(tokens):
+                continue
+            # "hai | một phần ba": token cuối thuộc phân số kế tiếp thì rút ngắn lại
+            if size > 1 and last + 1 < len(tokens) and tokens[last + 1].text in vocab.over:
+                continue
+        else:
+            first, last = sep - size, sep - 1
+            if first < lo:
+                continue
+        chunk = tokens[first : last + 1]
+        if not all(ok(t) for t in chunk) or (forward and size == 1 and chunk[0].text == vocab.khong):
+            continue  # "4 phần không đều" không phải 4/0
+        if size == 1 and chunk[0].text.isdigit() and int(chunk[0].text) <= 999:
+            return int(chunk[0].text), first if not forward else last
+        value = parse_vn_int([t.text for t in chunk], vocab)
+        if value is not None:
+            return value, first if not forward else last
+    return None
+
+
+def _is_partition(tokens: list[_Tok], first: int, vocab: _Vocab) -> bool:
+    i, seen = first - 1, False
+    while i >= 0 and tokens[i].text in vocab.divide_words:
+        seen = seen or tokens[i].text == vocab.chia
+        i -= 1
+    return seen
+
+
+def normalize(text: str) -> tuple[str, list[RawFraction]]:
+    """Thay mọi cách nói phân số bằng 'a/b' và trả danh sách phân số (tử/mẫu gốc)."""
+    parsed = _parse(text)
+    return parsed.normalized, parsed.fractions
+
+
+# --------------------------------------------------------------------------------------------------
+# Trích mệnh đề
+# --------------------------------------------------------------------------------------------------
+
+_SENTENCE = re.compile(r"[^.!?…\n]+[.!?…]*")
+
+
+def extract_claims(text: str) -> list[Claim]:
+    parsed = _parse(text)
+    claims: list[Claim] = []
+    for match in _SENTENCE.finditer(parsed.marked):
+        claims += _sentence_claims(match.group(), parsed)
+    return claims
+
+
+def _sentence_claims(sentence: str, parsed: _Parsed) -> list[Claim]:
+    v, fr = parsed.vocab, parsed.fractions
+    marks = [(m.start(), ord(m.group()) - ord(_MARK)) for m in re.finditer(f"[{_MARKS}]", sentence)]
+    out: list[Claim] = []
+    full = v.full.search(sentence) is not None
+
+    def add(claim: Claim, start: int, end: int, negated: bool = False) -> None:
+        if claim.kind == "compare" and (v.operand_before.search(sentence[:start]) or v.operand_after.match(sentence, end)):
+            return
+        stance = _stance(sentence, start, end, v)
+        if stance is None:  # hai cách hiểu: chọn cách mà bé đúng
+            stance, negated = (Stance.DENIED if verify(claim) is False else Stance.ASSERTED), False
+        if negated and stance in (Stance.ASSERTED, Stance.DENIED):
+            stance = Stance.DENIED if stance is Stance.ASSERTED else Stance.ASSERTED
+        out.append(replace(claim, stance=stance))
+
+    for (pos_a, a), (pos_b, b) in pairwise(marks):
+        between, before, after = sentence[pos_a + 1 : pos_b], sentence[:pos_a], sentence[pos_b + 1 :]
+        end = pos_b + 1
+        if a in parsed.shaded and v.shade_target.fullmatch(between):
+            add(Claim("shade", fr[a], target=fr[b]), pos_a, end)
+        elif b in parsed.shaded and v.shade_target.fullmatch(between):
+            add(Claim("shade", fr[b], target=fr[a]), pos_a, end)
+        elif m := v.pair.fullmatch(between):
+            add(Claim("compare", fr[a], v.ops[m.group(2)], fr[b]), pos_a, end, bool(m.group(1)))
+        elif v.reduce_mid.fullmatch(between) or (v.reduce_pre.search(before) and v.gives.fullmatch(between)):
+            add(Claim("reduce_full" if full else "reduce_step", fr[a], right=fr[b]), pos_a, end)
+        elif v.conj.fullmatch(between) and (m := v.after_equal.match(after)):
+            add(Claim("compare", fr[a], "=", fr[b]), pos_a, end + m.end(), bool(m.group(1)))
+        elif v.scale.search(sentence[:pos_b]) and not v.has_order.search(between) and v.scale_mid.fullmatch(between):
+            claim = Claim("compare", fr[a], "=", fr[b])
+            # "1/4 nhân 2 bằng 2/4" là phép tính đúng, không phải "chỉ nhân tử số"
+            if verify(claim) is True or v.names_a_side.search(sentence[:pos_b]):
+                add(claim, pos_a, end)
+
+    # "giữa 1/3 và 1/2 thì 1/2 lớn hơn": vế phải được hiểu ngầm
+    values = {(fr[i].num, fr[i].den) for _, i in marks}
+    if not out and len(values) == 2:
+        for pos, i in marks:
+            m = v.after_op.match(sentence, pos + 1)
+            if m:
+                other = next(fr[j] for _, j in marks if (fr[j].num, fr[j].den) != (fr[i].num, fr[i].den))
+                add(Claim("compare", fr[i], v.ops[m.group(2)], other), pos, m.end(), bool(m.group(1)))
+                break
+
+    for pos, i in marks:
+        if m := v.irreducible.match(sentence, pos + 1):
+            if not any(c.kind.startswith("reduce") and c.right == fr[i] for c in out):
+                add(Claim("irreducible", fr[i]), pos, m.end(), bool(m.group(1)))
+        elif m := v.no_more.match(sentence, pos + 1):
+            add(Claim("irreducible", fr[i]), pos, m.end())
+        elif i in parsed.shaded and not any(c.kind == "shade" and c.left == fr[i] for c in out):
+            add(Claim("shade", fr[i]), pos, pos + 1)
+    return out
+
+
+def _stance(sentence: str, start: int, end: int, v: _Vocab) -> Stance | None:
+    """None: câu hiểu được cả hai cách (khẳng định, hoặc nhắc lại để bác)."""
+    before, after = sentence[:start], sentence[end:]
+    cuts = [m.end() for m in v.clause.finditer(before)]
+    near = before[cuts[-1] :] if cuts else before
+    if v.reject_after_pause.match(after):
+        return None
+    if v.deny_after.match(after):
+        return Stance.DENIED
+    if v.affirm_after.match(after):
+        return Stance.ASSERTED
+    if v.deny_before.search(near):
+        return Stance.DENIED
+    tail = after.rstrip(" .!…")
+    if tail.endswith("?") or v.question_before.search(near):
+        return Stance.QUESTION
+    if v.question_after.search(tail) and not v.clause.search(tail):
+        return Stance.QUESTION
+    if v.hypothetical.search(near) and not v.rule_then.search(near):
+        return Stance.HYPOTHETICAL
+    if v.quote_before.search(near):
+        return Stance.QUOTED
+    return Stance.ASSERTED
+
+
+def reading_of(shape: tuple[int, int], text: str) -> Claim | None:
+    """Bé vừa tô `shape` = (số phần tô, tổng số phần) rồi nói đúng một phân số: đó là lời đọc cho hình.
+    Câu hỏi hay câu phủ định ("không phải 4/3 đâu") thì không phải lời đọc."""
+    parsed = _parse(text)
+    if len(parsed.fractions) != 1:
+        return None
+    sentence = next(m.group() for m in _SENTENCE.finditer(parsed.marked) if _MARK in m.group())
+    at = sentence.index(_MARK)
+    if _stance(sentence, at, at + 1, parsed.vocab) is not Stance.ASSERTED:
+        return None
+    return Claim("shade", RawFraction(*shape), target=parsed.fractions[0])
+
+
+def same_topic(claims: Iterable[Claim], reference: Iterable[Claim]) -> list[Claim]:
+    """Các mệnh đề của bé cùng loại với mệnh đề tham chiếu (vd câu Bơ cố ý nói sai)."""
+    kinds = {claim_kind(c) for c in reference}
+    return [c for c in claims if claim_kind(c) in kinds]

@@ -1,0 +1,48 @@
+# source_ref ghi số trang/bài khi giáo viên cố vấn duyệt
+- { knowledge_card_id: card_ps_chia_deu, concept_id: khai-niem-phan-so, ku_id: ku_ps_chia_deu,
+    rule_text: "Muốn viết phân số, ta phải chia một vật thành các phần bằng nhau.",
+    example_text: "Cái bánh cắt thành 2 miếng bằng nhau thì mỗi miếng là 1/2 cái bánh. Hai miếng to nhỏ khác nhau thì không phải.",
+    common_trap: "Có 2 miếng chưa chắc mỗi miếng là một phần hai. Hai miếng phải bằng nhau.",
+    reinforce_widget_json: { parts: 2, target_shaded: 1 }, source_ref: "SGK Toán 4 Kết nối tri thức, bài Khái niệm phân số (chờ ghi trang)" }
+- { knowledge_card_id: card_ps_tu_mau, concept_id: khai-niem-phan-so, ku_id: ku_ps_tu_mau,
+    rule_text: "Mẫu số cho biết chia thành bao nhiêu phần bằng nhau. Tử số cho biết lấy bao nhiêu phần.",
+    example_text: "Hình chia 4 phần bằng nhau, tô 3 phần thì viết là 3/4.",
+    common_trap: "Tổng số phần viết ở dưới, số phần được lấy viết ở trên.",
+    reinforce_widget_json: { parts: 4, target_shaded: 3 }, source_ref: "SGK Toán 4 Kết nối tri thức, bài Khái niệm phân số (chờ ghi trang)" }
+- { knowledge_card_id: card_ps_bieu_dien, concept_id: khai-niem-phan-so, ku_id: ku_ps_bieu_dien,
+    rule_text: "Đọc hình vẽ: đếm tất cả các phần để có mẫu số, đếm các phần đã tô để có tử số.",
+    example_text: "Hình chia 5 phần bằng nhau, tô 2 phần thì viết là 2/5.",
+    common_trap: "Mẫu số đếm cả phần đã tô lẫn phần chưa tô.",
+    reinforce_widget_json: { parts: 5, target_shaded: 2 }, source_ref: "SGK Toán 4 Kết nối tri thức, bài Khái niệm phân số (chờ ghi trang)" }
+
+- { knowledge_card_id: card_ss_cung_mau, concept_id: so-sanh-phan-so, ku_id: ku_ss_cung_mau_quy_tac,
+    rule_text: "Hai phân số có cùng mẫu số: phân số có tử số lớn hơn thì lớn hơn.",
+    example_text: "4/5 > 2/5 vì cùng chia 5 phần, lấy 4 phần thì nhiều hơn lấy 2 phần.",
+    common_trap: "Cùng mẫu số thì nhìn tử số nhé.",
+    reinforce_widget_json: { parts: 5, target_shaded: 4 }, source_ref: "SGK Toán 4 Kết nối tri thức, bài So sánh phân số (chờ ghi trang)" }
+- { knowledge_card_id: card_ss_cung_tu, concept_id: so-sanh-phan-so, ku_id: ku_ss_cung_tu_quy_tac,
+    rule_text: "Hai phân số có cùng tử số: phân số có mẫu số lớn hơn thì bé hơn.",
+    example_text: "1/3 < 1/2 vì cùng một cái bánh, chia 3 phần thì mỗi phần nhỏ hơn khi chia 2 phần.",
+    common_trap: "Mẫu số lớn hơn không có nghĩa là phân số lớn hơn.",
+    reinforce_widget_json: { parts: 3, target_shaded: 1 }, source_ref: "SGK Toán 4 Kết nối tri thức, bài So sánh phân số (chờ ghi trang)" }
+- { knowledge_card_id: card_ss_vi_du, concept_id: so-sanh-phan-so, ku_id: ku_ss_vi_du,
+    rule_text: "Trước khi so sánh, xem hai phân số cùng mẫu số hay cùng tử số để chọn cách làm.",
+    example_text: "3/4 > 3/8 vì cùng lấy 3 phần, mà mỗi phần khi chia 4 to hơn mỗi phần khi chia 8.",
+    common_trap: "Đừng chỉ nhìn xem chữ số nào to hơn.",
+    reinforce_widget_json: { parts: 4, target_shaded: 3 }, source_ref: "SGK Toán 4 Kết nối tri thức, bài So sánh phân số (chờ ghi trang)" }
+
+- { knowledge_card_id: card_bn_nhan, concept_id: phan-so-bang-nhau-rut-gon, ku_id: ku_bang_nhau_nhan,
+    rule_text: "Nhân cả tử số và mẫu số với cùng một số khác 0 thì được một phân số bằng phân số đã cho.",
+    example_text: "1/4 = 2/8 vì cả 1 và 4 đều nhân với 2.",
+    common_trap: "Nhân một số thôi thì phân số bị thay đổi.",
+    reinforce_widget_json: { parts: 8, target_shaded: 2 }, source_ref: "SGK Toán 4 Kết nối tri thức, bài Tính chất cơ bản của phân số (chờ ghi trang)" }
+- { knowledge_card_id: card_bn_chia, concept_id: phan-so-bang-nhau-rut-gon, ku_id: ku_bang_nhau_chia,
+    rule_text: "Chia cả tử số và mẫu số cho cùng một số khác 0 thì được một phân số bằng phân số đã cho.",
+    example_text: "6/8 = 3/4 vì cả 6 và 8 đều chia cho 2.",
+    common_trap: "Chia tử số thì phải chia luôn mẫu số.",
+    reinforce_widget_json: { parts: 4, target_shaded: 3 }, source_ref: "SGK Toán 4 Kết nối tri thức, bài Tính chất cơ bản của phân số (chờ ghi trang)" }
+- { knowledge_card_id: card_bn_rut_gon, concept_id: phan-so-bang-nhau-rut-gon, ku_id: ku_rut_gon,
+    rule_text: "Rút gọn phân số: chia cả tử số và mẫu số cho một số lớn hơn 1 mà cả hai đều chia hết.",
+    example_text: "4/6 rút gọn thành 2/3 vì cả 4 và 6 đều chia hết cho 2.",
+    common_trap: "Rút gọn là chia, không phải trừ.",
+    reinforce_widget_json: { parts: 3, target_shaded: 2 }, source_ref: "SGK Toán 4 Kết nối tri thức, bài Rút gọn phân số (chờ ghi trang)" }

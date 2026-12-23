@@ -1,0 +1,111 @@
+# Bản nháp do đội soạn. Giáo viên cố vấn CHƯA duyệt (teacher_approved: false), nên seed_content.py từ chối
+# nạp nếu không có --allow-draft. Sửa nội dung thì tăng content_version.
+content_version: "0.2.0"
+textbook_series: ket-noi-tri-thuc
+subject: toan
+grade: 4
+topic: toan4-phan-so
+topic_name: Phân số
+
+concepts:
+  - concept_id: khai-niem-phan-so
+    title: Khái niệm phân số
+    order_index: 1
+    prerequisite: null
+    teacher_approved: false
+    warmup:
+      prompt: "Cái bánh này chia thành 4 phần bằng nhau, Bơ ăn 3 phần rồi. Bạn nhỏ dạy Bơ viết chỗ bánh Bơ đã ăn nha?"
+      widget: { parts: 4 }
+    knowledge_units:
+      - ku_id: ku_ps_chia_deu
+        title: Phải chia thành các phần bằng nhau
+        goal: Phân số chỉ dùng khi một đơn vị được chia thành các phần bằng nhau.
+        evidence_type: rule
+        claim_kinds: []
+        naive_prompt: "Bơ cắt bánh miếng to miếng nhỏ có được không bạn nhỏ, hay phải cắt thế nào?"
+        hint_text: "Nếu miếng to miếng nhỏ thì chia cho hai bạn có công bằng không?"
+        is_core: true
+      - ku_id: ku_ps_tu_mau
+        title: Ý nghĩa của tử số và mẫu số
+        goal: Mẫu số là tổng số phần bằng nhau, tử số là số phần được lấy.
+        evidence_type: rule
+        claim_kinds: [shade]
+        naive_prompt: "Một phân số có số ở trên và số ở dưới, mỗi số nói với mình điều gì vậy bạn nhỏ?"
+        hint_text: "Đếm xem cả cái bánh có mấy phần, rồi đếm mấy phần đã được tô nhé."
+        is_core: true
+      - ku_id: ku_ps_bieu_dien
+        title: Đọc và viết phân số từ hình vẽ
+        goal: Viết được phân số chỉ phần đã tô của một hình chia đều.
+        evidence_type: representation
+        claim_kinds: [shade]
+        naive_prompt: "Bạn nhỏ tô một hình rồi đọc phân số của hình đó cho Bơ nghe với!"
+        hint_text: "Bấm vào thanh phân số để tô vài phần, rồi nói xem tô mấy phần trên tổng mấy phần."
+        is_core: true
+
+  - concept_id: so-sanh-phan-so
+    title: So sánh phân số
+    order_index: 2
+    prerequisite: khai-niem-phan-so
+    teacher_approved: false
+    warmup:
+      prompt: "Có hai cái bánh to bằng nhau. Một cái chia thành 3 phần bằng nhau, một cái chia thành 2 phần bằng nhau. Bơ lấy một miếng của cái nào thì được nhiều hơn?"
+      widget: { parts: 3 }
+    knowledge_units:
+      - ku_id: ku_ss_cung_mau_quy_tac
+        title: So sánh hai phân số cùng mẫu số
+        goal: "Hai phân số cùng mẫu số: tử số lớn hơn thì phân số lớn hơn."
+        evidence_type: rule
+        claim_kinds: [compare_same_den]
+        naive_prompt: "Nếu hai phân số giống mẫu số thì mình xem số nào đây bạn nhỏ?"
+        hint_text: "Nếu hai cái bánh được chia thành số phần bằng nhau, mình nhìn số phần được lấy nhé."
+        is_core: true
+      - ku_id: ku_ss_cung_tu_quy_tac
+        title: So sánh hai phân số cùng tử số
+        goal: "Hai phân số cùng tử số: mẫu số lớn hơn thì phân số bé hơn."
+        evidence_type: rule
+        claim_kinds: [compare_same_num]
+        naive_prompt: "Ơ, hai phân số có tử số bằng nhau thì cái nào lớn hơn nhỉ?"
+        hint_text: "Cùng lấy số phần như nhau, chia thành nhiều phần hơn thì mỗi phần thế nào?"
+        is_core: true
+      - ku_id: ku_ss_vi_du
+        title: Nêu được ví dụ so sánh đúng
+        goal: Nêu hoặc giải thích được một ví dụ đúng về so sánh phân số.
+        evidence_type: comparison
+        claim_kinds: [compare_same_den, compare_same_num, compare_other]
+        naive_prompt: "Bạn nhỏ cho Bơ xin một ví dụ so sánh hai phân số cụ thể đi!"
+        hint_text: "Bạn nhỏ thử chọn hai phân số có cùng tử số hoặc cùng mẫu số nhé."
+        is_core: true
+
+  - concept_id: phan-so-bang-nhau-rut-gon
+    title: Phân số bằng nhau và rút gọn
+    order_index: 3
+    prerequisite: so-sanh-phan-so
+    teacher_approved: false
+    warmup:
+      prompt: "Hai cái bánh to bằng nhau. Bơ có nửa cái, còn bạn Cà Rốt có 2 miếng của cái bánh chia thành 4 miếng bằng nhau. Hai bạn có bánh nhiều như nhau không nhỉ?"
+      widget: { parts: 4 }
+    knowledge_units:
+      - ku_id: ku_bang_nhau_nhan
+        title: Nhân cả tử số và mẫu số với cùng một số
+        goal: Nhân cả tử số và mẫu số với cùng một số khác 0 thì được phân số bằng phân số đã cho.
+        evidence_type: rule
+        claim_kinds: [equal]
+        naive_prompt: "Bơ muốn tìm một phân số khác mà vẫn bằng phân số cũ, Bơ phải làm gì với hai số đây?"
+        hint_text: "Cắt đôi mỗi miếng bánh thì số miếng lấy và tổng số miếng thay đổi thế nào?"
+        is_core: true
+      - ku_id: ku_bang_nhau_chia
+        title: Chia cả tử số và mẫu số cho cùng một số
+        goal: Chia cả tử số và mẫu số cho cùng một số khác 0 thì được phân số bằng phân số đã cho.
+        evidence_type: rule
+        claim_kinds: [equal]
+        naive_prompt: "Các số trong phân số to quá, Bơ muốn chúng nhỏ lại mà phân số vẫn bằng thì làm sao?"
+        hint_text: "Gộp các miếng bánh lại từng nhóm đều nhau, rồi đếm lại số nhóm nhé."
+        is_core: true
+      - ku_id: ku_rut_gon
+        title: Rút gọn được một phân số
+        goal: Rút gọn phân số bằng cách chia cả tử số và mẫu số cho một số mà cả hai đều chia hết.
+        evidence_type: comparison
+        claim_kinds: [reduce, irreducible]
+        naive_prompt: "Rút gọn phân số là làm gì vậy bạn nhỏ? Bạn nhỏ rút gọn thử một phân số cho Bơ xem!"
+        hint_text: "Tìm một số mà cả tử số và mẫu số đều chia hết cho nó."
+        is_core: true

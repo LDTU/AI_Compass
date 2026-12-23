@@ -1,0 +1,16 @@
+"""Chọn nhà cung cấp giọng nói qua VOICE_PROVIDER."""
+
+from __future__ import annotations
+
+from app.voice.base import SttResult, VoiceError, VoiceProvider
+from app.voice.mock import MockVoice
+
+__all__ = ["SttResult", "VoiceError", "VoiceProvider", "make_voice"]
+
+
+def make_voice(provider: str) -> VoiceProvider:
+    if provider == "mock":
+        return MockVoice()
+    # Zen và nhà cung cấp thương mại chờ kết quả Voice Spike (Q1). Viết adapter theo Protocol VoiceProvider
+    # trong app/voice/<tên>.py rồi đăng ký ở đây; phần còn lại của hệ thống không đổi.
+    raise RuntimeError(f"VOICE_PROVIDER={provider} chưa có adapter: chờ chốt Q1 sau Voice Spike")

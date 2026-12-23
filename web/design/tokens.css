@@ -1,0 +1,103 @@
+@import "tailwindcss";
+
+@theme {
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-bg: #fff8ec;
+  --color-paper: #fffdf7;
+  --color-ink: #2b2a33;
+  --color-ink-soft: #5b5a66;
+  --color-line: #d8cfbd; /* viền trang trí, không mang thông tin */
+  --color-line-strong: #8a8172; /* viền của ô bấm được, ≥ 3:1 */
+
+  --color-bo-100: #e3f4d3;
+  --color-bo-500: #4caf50; /* chỉ minh họa */
+  --color-bo-600: #2f7d32;
+  --color-bo-800: #1d4f20;
+  --color-bo-flesh: #f0f3b4; /* chỉ minh họa */
+  --color-seed-600: #8a5a2b;
+  --color-seed-800: #5f3b19;
+  --color-seed-300: #c79a63; /* chỉ minh họa */
+
+  --color-truth-50: #eef0ff;
+  --color-truth-600: #3949ab;
+  --color-truth-700: #2c3a8f;
+  --color-detective-50: #f1eafd;
+  --color-detective-600: #6a3fc0;
+
+  --color-todo: #4b5563;
+  --color-todo-bg: #f1f1f4;
+  --color-fuzzy: #6b4a00;
+  --color-fuzzy-bg: #ffe9ad;
+  --color-done: #1e5e26;
+  --color-done-bg: #d7f2d4;
+  --color-fix-700: #b4441c;
+
+  --font-display: "Baloo 2", system-ui, sans-serif;
+  --font-body: "Nunito", system-ui, sans-serif;
+
+  --text-bubble: 1.25rem;
+  --text-kid: 1.125rem;
+  --radius-card: 1.5rem;
+  --radius-bubble: 1.25rem;
+  --shadow-press: 0 5px 0 rgb(43 42 51 / 0.16);
+  --spacing-ptt: 5.5rem;
+  --spacing-touch: 3rem;
+
+  /* Khoảng 30 giây rồi đứng yên, tới biểu cảm kế tiếp lại bắt đầu */
+  --animate-breathe: breathe 3.6s ease-in-out 8;
+  --animate-blink: blink 9s linear 3;
+  --animate-nudge: nudge 0.3s ease-in-out 1;
+  --animate-rise: rise 0.28s cubic-bezier(0.2, 0.8, 0.3, 1) 1;
+  --animate-spin-slow: spin 1.4s linear infinite;
+}
+
+@keyframes breathe {
+  50% { transform: scale(1.015, 0.99); }
+}
+/* Chớp mắt sau 3,6 giây, rồi 4,7 giây, rồi 4,3 giây: không đều để không giống máy */
+@keyframes blink {
+  0%, 38%, 42%, 90%, 94%, 100% { transform: none; }
+  40%, 92% { transform: scaleY(0.08); }
+}
+@keyframes nudge {
+  25% { transform: translateX(-6px); }
+  75% { transform: translateX(6px); }
+}
+@keyframes rise {
+  from { transform: translateY(24px); opacity: 0; }
+}
+
+@layer base {
+  html { background: var(--color-bg); color: var(--color-ink); font-family: var(--font-body); }
+  body { min-height: 100dvh; font-size: 1.0625rem; line-height: 1.55; font-weight: 500; }
+  h1, h2, h3 { font-family: var(--font-display); font-weight: 700; line-height: 1.25; text-wrap: balance; }
+  button { cursor: pointer; }
+  button:disabled { cursor: default; }
+  :focus-visible { outline: 3px solid var(--color-truth-600); outline-offset: 3px; }
+  input, select { font: inherit; }
+}
+
+/* Màn học khi chỗ hẹp: `flat` là điện thoại xoay ngang, `typing` là lúc bàn phím ảo chiếm nửa màn dọc */
+@custom-variant flat (@media (max-height: 30rem) and (min-width: 36rem));
+@custom-variant typing (@media (max-height: 30rem) and (max-width: 35.99rem));
+
+/* Giấy "vở ô ly": ô vuông nhỏ, cứ 4 ô một dòng kẻ đậm, đúng loại vở bé viết toán mỗi ngày. */
+@utility paper-grid {
+  --cell: 14px;
+  --fine: color-mix(in srgb, var(--color-truth-600) 9%, transparent);
+  --bold: color-mix(in srgb, var(--color-truth-600) 20%, transparent);
+  background-color: var(--color-paper);
+  background-image:
+    linear-gradient(var(--bold) 1px, transparent 1px),
+    linear-gradient(90deg, var(--bold) 1px, transparent 1px),
+    linear-gradient(var(--fine) 1px, transparent 1px),
+    linear-gradient(90deg, var(--fine) 1px, transparent 1px);
+  background-size:
+    calc(var(--cell) * 4) calc(var(--cell) * 4), calc(var(--cell) * 4) calc(var(--cell) * 4),
+    var(--cell) var(--cell), var(--cell) var(--cell);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}

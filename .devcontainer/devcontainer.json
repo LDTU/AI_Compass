@@ -1,0 +1,13 @@
+// Dùng thử trên GitHub Codespaces: mở máy ảo là cả hệ thống tự chạy, bấm vào cổng 3000 để vào.
+{
+  "name": "Học Trò AI (dùng thử)",
+  "image": "mcr.microsoft.com/devcontainers/python:3.12-bookworm",
+  "features": { "ghcr.io/devcontainers/features/docker-in-docker:2": {} },
+  "secrets": {
+    "LLM_API_KEY": { "description": "Không bắt buộc. Key Agnes AI để Bơ dùng AI thật; bỏ trống thì Bơ chạy giả lập." }
+  },
+  "postStartCommand": "bash .devcontainer/start.sh",
+  "forwardPorts": [3000],
+  "portsAttributes": { "3000": { "label": "Học Trò AI", "onAutoForward": "openBrowser" } },
+  "otherPortsAttributes": { "onAutoForward": "ignore" }
+}

@@ -1,0 +1,52 @@
+"""Xóa lời thoại quá hạn lưu (P15). Chạy hằng ngày bằng role app_owner, cùng lúc với process_deletions.py.
+
+    uv run python ../scripts/purge_old_text.py                        # xem trước, mặc định quá 365 ngày
+    uv run python ../scripts/purge_old_text.py --days 90 --apply      # khi kết thúc pilot
+
+Xóa lời của bé và lời Bơ trong các buổi cũ, câu trích trong Sổ tay, trong bài thi của Bơ và trong báo cáo.
+Giữ lại tín hiệu luyện tập (đã dạy đúng/sai) vì không chứa lời của bé.
+"""
+
+from __future__ import annotations
+
+from _common import owner_session  # thêm repo vào sys.path nên phải đứng trước
+
+# isort: split
+import argparse
+import asyncio
+from datetime import UTC, datetime, timedelta
+
+from sqlalchemy import func, or_, select, update
+
+from app.models import LearningSession, MemoryRow, QuizAttempt, Report, Turn
+
+
+async def main(days: int, apply: bool) -> None:
+    old = select(LearningSession.id).where(LearningSession.ended_at < datetime.now(UTC) - timedelta(days=days))
+    has_text = or_(Turn.masked_text.is_not(None), Turn.reply_json.is_not(None))
+    async with owner_session() as db:
+        count = await db.scalar(select(func.count()).select_from(Turn).where(Turn.session_id.in_(old), has_text))
+        if apply:
+            await db.execute(
+                update(Turn).where(Turn.session_id.in_(old), has_text).values(masked_text=None, reply_json=None)
+            )
+            await db.execute(update(MemoryRow).where(MemoryRow.last_session_id.in_(old)).values(evidence_quote=None))
+            await db.execute(
+                update(QuizAttempt)
+                .where(QuizAttempt.session_id.in_(old), QuizAttempt.explanation_source == "quote")
+                .values(explanation_text=None, explanation_source="template")
+            )
+            await db.execute(
+                update(Report)
+                .where(Report.session_id.in_(old))
+                .values(content_json=Report.content_json.concat({"evidence_notes": []}))
+            )
+        print(f"{count} lượt quá {days} ngày{'' if apply else ' (xem trước, thêm --apply để xóa)'}")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--days", type=int, default=365)
+    parser.add_argument("--apply", action="store_true")
+    args = parser.parse_args()
+    asyncio.run(main(args.days, args.apply))

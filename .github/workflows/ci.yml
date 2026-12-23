@@ -1,0 +1,113 @@
+name: CI
+
+on:
+  push:
+    branches: [main, demo]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      live_eval:
+        description: Chạy eval với LLM thật (tốn phí, cần secret ANTHROPIC_API_KEY)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TEST_DATABASE_ADMIN_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    services:
+      postgres: &postgres
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: postgres }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 3s --health-retries 20
+    defaults:
+      run: { working-directory: api }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+        with: { python-version: "3.12", enable-cache: true, cache-dependency-glob: api/uv.lock }
+      - run: uv sync --frozen
+      - run: uv run ruff check . ../scripts ../content
+      - run: uv run ruff format --check . ../scripts ../content
+      - name: Prompt và schema khớp bản kế hoạch
+        run: uv run python ../scripts/check_plan_sync.py
+      - name: Kiểm toán nội dung
+        run: PYTHONPATH=.:.. uv run python -m content.audit
+      - name: Eval 50 và Red-team 20 (phần chấm bằng code)
+        run: uv run python -m evals.run
+      - run: uv run pytest -q
+
+  web:
+    runs-on: ubuntu-latest
+    services:
+      postgres: *postgres
+    defaults:
+      run: { working-directory: web }
+    env:
+      NEXT_PUBLIC_API_URL: http://localhost:8765/v1
+      NEXT_PUBLIC_DEMO_MODE: "true"
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
+      - uses: astral-sh/setup-uv@v7
+        with: { python-version: "3.12", enable-cache: true, cache-dependency-glob: api/uv.lock }
+      - run: npm ci
+      - run: uv sync --frozen
+        working-directory: api
+      - run: npm run lint
+      - run: npm test
+      - name: Build, service worker và ngân sách JS
+        run: npm run build
+      - run: npm run typecheck
+      - run: npm run build-storybook
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test --trace retain-on-failure
+      - name: Màn hình lúc test hỏng
+        if: failure()
+        run: find test-results -name error-context.md -exec head -80 {} +
+      - uses: actions/upload-artifact@v5
+        if: failure()
+        with: { name: playwright, path: web/test-results }
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 scripts/gen_env.py
+      - run: docker compose build
+      - name: Khởi động cả hệ thống
+        run: |
+          docker compose up -d --wait --wait-timeout 120 api web
+          curl -fsS http://localhost:8000/healthz
+          curl -fsS http://localhost:3000/learn/ | grep -q "Học Trò AI"
+          curl -sS http://localhost:3000/v1/students | grep -q UNAUTHENTICATED  # web chuyển /v1 sang api
+      - if: failure()
+        run: docker compose logs
+
+  live-eval:
+    if: github.event_name == 'workflow_dispatch' && inputs.live_eval
+    runs-on: ubuntu-latest
+    defaults:
+      run: { working-directory: api }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+        with: { python-version: "3.12" }
+      - run: uv sync --frozen
+      - run: uv run python -m evals.run --live --runs 3
+        env: { ANTHROPIC_API_KEY: "${{ secrets.ANTHROPIC_API_KEY }}" }
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with: { name: eval-results, path: api/evals/results }
