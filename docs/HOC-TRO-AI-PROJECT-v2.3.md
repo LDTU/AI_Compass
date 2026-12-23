@@ -3385,7 +3385,7 @@ AI_Compass/
 | Ghi âm | `MediaRecorder` (`audio/webm;codecs=opus`, fallback `audio/mp4` cho iOS) — GĐ2 thêm plugin native qua Capacitor | Giữ chung interface `Recorder` | — |
 | PWA / offline | **Serwist** (`@serwist/build` chạy sau `next build`): precache app shell; mỗi file tiếng lưu lại sau lần phát đầu (tối đa 300 file); **không** cache dữ liệu API, vì máy có thể dùng chung | Bản xuất tĩnh chỉ có đủ file sau khi build xong, nên dựng service worker ở bước sau | `@serwist/next`: gắn với webpack, không hợp Turbopack + xuất tĩnh |
 | Phông chữ | Tự host **Nunito** (nội dung) + **Baloo 2** (tiêu đề, nút) qua `@fontsource`, subset `vietnamese` | Nét tròn, thân thiện; không gọi Google Fonts lúc build hay lúc chạy | `next/font/google`: cần mạng tới Google lúc build |
-| Biểu tượng | Bộ icon **vẽ riêng** cho phía bé (cùng nét với Bơ); Lucide cho phía phụ huynh | Phía bé cần nhận ra không cần chữ | — |
+| Biểu tượng | Một bộ icon **vẽ riêng** (cùng nét với Bơ) cho cả phía bé và phía phụ huynh | Phía bé cần nhận ra không cần chữ; phía phụ huynh chỉ cần vài hình nên không đáng thêm thư viện | Lucide |
 | Form phụ huynh | React Hook Form + Zod | Consent nhiều scope cần validate chặt | — |
 | Kiểm dữ liệu API | `zod/mini` cho mọi response (`lib/schemas.ts`) | Phát hiện sớm khi API và web lệch nhau; bản `mini` để `/learn` không vượt ngân sách | — |
 | Nội dung chữ | Toàn bộ chuỗi giao diện trong `web/copy/` (`vi.ts` cho bé, `parent.ts` cho người lớn, `site.ts` cho trang giới thiệu và tiêu đề trang, `shared.ts`, `crash.ts`), giáo viên cố vấn duyệt cùng `stock_lines.yaml`. ESLint chặn chữ tiếng Việt viết thẳng trong component | Văn phong là một phần của thiết kế | Viết chữ rải trong component |
@@ -3435,10 +3435,10 @@ AI_Compass/
 
 | Vai trò | Phông | Cỡ (điện thoại / tablet) | Độ đậm | Line-height |
 |---|---|---|---|---|
-| Tiêu đề màn | Baloo 2 | 28 / 34 px | 700 | 1,25 |
+| Tiêu đề màn | Baloo 2 | 30 px | 700 | 1,2 |
 | Lời Bơ trong bong bóng | Nunito | **20 / 24 px** | 600 | 1,5 |
-| Nhãn nút chính | Baloo 2 | 20 / 22 px | 700 | 1,2 |
-| Nội dung thường (bé) | Nunito | **18 / 20 px** (tối thiểu) | 500 | 1,5 |
+| Nhãn nút chính | Baloo 2 | 20 px | 700 | 1,25 |
+| Nội dung thường (bé) | Nunito | **18 px** (tối thiểu) | 500 | 1,55 |
 | Phân số trong câu | Nunito, `font-variant-numeric: tabular-nums` | như chữ chứa nó | 700 | — |
 | Phía phụ huynh | Nunito | 16 / 17 px | 400–600 | 1,55 |
 
@@ -3456,7 +3456,7 @@ AI_Compass/
 | Hai nút đối nghĩa ("Bơ đúng"/"Bơ sai") | Đặt **cạnh nhau, cách ≥ 16 px**, khác cả **màu và biểu tượng** | Chống bấm nhầm |
 | Nút "Bỏ qua" | Dạng chữ (text button), nhỏ hơn, đặt **xa** nút chính | Không khuyến khích bỏ qua |
 
-Lưới: khoảng cách theo bội số 4 px (`4, 8, 12, 16, 24, 32, 48`). Bo góc: thẻ 24 px, nút 999 px (viên thuốc), bong bóng 20 px với "đuôi" chỉ về Bơ. Bóng đổ: 1 mức mềm duy nhất `0 6px 0 rgba(43,42,51,.12)` kiểu "nổi khối" cho nút — tạo cảm giác bấm được.
+Lưới: khoảng cách theo bội số 4 px (`4, 8, 12, 16, 24, 32, 48`). Bo góc: thẻ 24 px, nút 999 px (viên thuốc), bong bóng 20 px với "đuôi" chỉ về Bơ. Bóng đổ: 1 mức mềm duy nhất `0 5px 0 rgba(43,42,51,.16)` kiểu "nổi khối" cho nút — tạo cảm giác bấm được.
 
 #### 14.6.5. Minh họa & biểu tượng
 
@@ -3510,7 +3510,7 @@ Có nút tắt hiệu ứng âm thanh riêng (giữ giọng Bơ). Tổng dung l�
   --text-body-kid: 1.125rem; /* 18px */
   --radius-card: 1.5rem;
   --radius-bubble: 1.25rem;
-  --shadow-press: 0 6px 0 rgb(43 42 51 / 0.12);
+  --shadow-press: 0 5px 0 rgb(43 42 51 / 0.16);
 
   --size-ptt: 5.5rem;        /* 88px */
   --size-touch: 3rem;        /* 48px */
