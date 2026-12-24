@@ -262,8 +262,8 @@ class _Processor:
         app, s = self.app, view(snap.session)
         if kid.kind != "utterance" or not kid.heard or kid.blocked:
             return None, "none"
-        if not te.needs_sync_analysis(s, snap.session_memory, snap.active_concept, kid):
-            return None, "async" if s.state in (State.WARMUP, State.TEACHING) else "none"
+        if not te.needs_sync_analysis(s, snap.session_memory, snap.active_concept, kid, snap.challenge_view()):
+            return None, "async"  # vẫn chấm nền: Analyzer còn là lớp dò tín hiệu an toàn thứ hai
         if not self.budget.allows("analyzer"):
             return None, "none"
         phase, active = str(s.phase_step if s.phase_step is not Step.NONE else s.state), None

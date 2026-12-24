@@ -3,6 +3,7 @@ import inspect
 import pytest
 
 from app.engine import turn_engine as te
+from app.engine.analyzer import TurnAnalysis
 from app.engine.intents import local_intent
 from app.engine.math_check import extract_claims
 from app.engine.turn_engine import KidTurn, decide
@@ -299,6 +300,27 @@ def test_sync_only_when_needed(ss):
     assert te.needs_sync_analysis(s, memory(ss, ku_ss_cung_mau_quy_tac=CORRECT), ss, kid)
     assert te.needs_sync_analysis(SessionView(SID, state=State.TEACHING, teaching_turns=6), {}, ss, kid)
     assert te.needs_sync_analysis(SessionView(SID, State.CHALLENGE, Step.CHALLENGE_ACTIVE), {}, ss, kid)
+
+
+@pytest.mark.parametrize(
+    ("text", "waits"),
+    [
+        ("sai rồi, 1/3 bé hơn 1/2 vì chia 3 phần thì mỗi phần nhỏ hơn", False),
+        ("1/2 lớn hơn 1/3 vì mỗi miếng to hơn", False),
+        ("sai rồi, 1/3 bé hơn 1/2", True),  # đúng nhưng chưa có lý do
+        ("Bơ sai rồi vì mẫu số to thì miếng bánh nhỏ", True),  # có lý do nhưng code không kiểm được
+        ("sai rồi, 3/5 lớn hơn 2/5 vì lấy nhiều phần hơn", True),  # đúng nhưng nói chuyện khác
+        ("1/3 bé hơn 1/2 vì 1/2 bằng 2/3 mà bạn", True),  # lý do sai
+        ("đúng rồi, 1/3 lớn hơn 1/2 vì 3 lớn hơn 2", True),
+    ],
+)
+def test_proven_catch_does_not_wait_for_the_llm(ss, challenge, text, waits):
+    ctx = in_challenge(ss, text, challenge)
+    assert te.needs_sync_analysis(ctx.session, {}, ss, ctx.kid, challenge) is waits
+    if not waits:  # Analyzer nói gì thì kết luận cũng vậy
+        for caught in ("na", "missed", "suspected_only"):
+            ctx.analysis = TurnAnalysis(status="ok", intent="agree_bo", caught=caught)
+            assert te.judge_caught(ctx, challenge.misconception) == "caught_and_explained"
 
 
 @pytest.mark.parametrize("where", ["challenge", "repair"])

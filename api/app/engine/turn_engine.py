@@ -114,9 +114,15 @@ def one_step_from_gate(memory: Memory, core_ku_ids: list[UUID]) -> bool:
     return 3 * (n_ok + 1) >= 2 * len(core_ku_ids)
 
 
-def needs_sync_analysis(session: SessionView, session_memory: Memory, concept: Concept, kid: KidTurn) -> bool:
+def needs_sync_analysis(
+    session: SessionView, session_memory: Memory, concept: Concept, kid: KidTurn, challenge: ChallengeView | None = None
+) -> bool:
+    """Lượt này có phải chờ Analyzer rồi mới trả lời không. Không thì lượt vào hàng đợi chấm nền."""
     if kid.kind != "utterance" or not kid.heard or kid.blocked:
         return False
+    if session.phase_step is Step.CHALLENGE_ACTIVE and challenge and challenge.misconception:
+        if caught_with_proof(kid, challenge.misconception):
+            return False
     if session.phase_step in SYNC_STEPS:
         return True
     last_turn = session.teaching_turns + 1 >= session.teaching_turn_budget
@@ -360,18 +366,32 @@ def _open_challenge(ctx: TurnContext) -> Decision:
                     ui_hint="detective_mode", fake_fact=fake, announced=first)  # fmt: skip
 
 
+def _refuted_by_math(kid: KidTurn, fake: Misconception) -> bool:
+    """Bé nêu điều đúng về chính các phân số trong câu Bơ nói sai."""
+    judged = [r for c in same_topic(kid.claims, extract_claims(fake.statement)) if (r := child_is_right(c)) is not None]
+    return bool(judged) and all(judged)
+
+
+def _any_wrong(kid: KidTurn) -> bool:
+    return any(child_is_right(c) is False for c in kid.claims)
+
+
+def caught_with_proof(kid: KidTurn, fake: Misconception) -> bool:
+    """Code tự kết luận được "bắt đúng lỗi và có lý do": Analyzer nói gì cũng không đổi, nên không bắt bé chờ."""
+    return _refuted_by_math(kid, fake) and not _any_wrong(kid) and gives_reason(kid.text)
+
+
 def judge_caught(ctx: TurnContext, fake: Misconception) -> str:
     """§11.5.2. "na" nghĩa là chưa đủ rõ để kết luận, không phải "bé bỏ sót"."""
     kid, analysis = ctx.kid, ctx.analysis
     if kid.kind == "widget":
         return "na"
-    judged = [r for c in same_topic(kid.claims, extract_claims(fake.statement)) if (r := child_is_right(c)) is not None]
-    intent = intent_of(ctx)
-    any_wrong = any(child_is_right(c) is False for c in kid.claims)
-    refutes = (bool(judged) and all(judged)) or intent == "catch_error"
-    if refutes and not any_wrong and (
-        (judged and gives_reason(kid.text))
-        or (analysis and (analysis.caught == "caught_and_explained" or analysis.verdict_for(fake.ku_id) == CORRECT))
+    if caught_with_proof(kid, fake):
+        return "caught_and_explained"
+    intent, any_wrong = intent_of(ctx), _any_wrong(kid)
+    refutes = _refuted_by_math(kid, fake) or intent == "catch_error"
+    if refutes and not any_wrong and analysis and (
+        analysis.caught == "caught_and_explained" or analysis.verdict_for(fake.ku_id) == CORRECT
     ):  # fmt: skip
         return "caught_and_explained"
     if analysis and analysis.caught == "caught_and_explained" and not any_wrong:
