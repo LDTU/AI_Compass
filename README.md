@@ -4,7 +4,7 @@ Bé 9–11 tuổi hiểu Toán sâu hơn bằng cách **dạy lại cho Bơ**, m
 
 Nguồn sự thật của dự án: [docs/HOC-TRO-AI-PROJECT-v2.3.md](docs/HOC-TRO-AI-PROJECT-v2.3.md).
 
-> **Chưa được dùng với trẻ thật.** Nội dung bài học là bản nháp chưa có giáo viên duyệt. Bộ phân loại lời nói (Analyzer) chưa đạt cổng chính xác ([số đo](docs/reviews/v2.3-changes.md)), và mới đo bằng câu tự soạn. Chưa chọn nhà cung cấp giọng nói. Các việc phải xong trước nằm ở [cuối trang](#trước-khi-có-trẻ-thật).
+> **Chưa được dùng với trẻ thật.** Nội dung bài học là bản nháp chưa có giáo viên duyệt. Bộ phân loại lời nói (Analyzer) đã qua cổng chính xác nhưng mới đo bằng câu tự soạn, trên câu lạ còn sai khoảng 1 trong 5 kết luận ([số đo](docs/reviews/v2.3-changes.md#10-analyzer-qua-cổng-23122026)). Chưa chọn nhà cung cấp giọng nói. Các việc phải xong trước nằm ở [cuối trang](#trước-khi-có-trẻ-thật).
 
 ## Dùng thử trên trình duyệt, không cài gì
 
@@ -106,7 +106,7 @@ uv run --env-file ../.env python ../scripts/purge_old_text.py --apply
 
 ## Trước khi có trẻ thật
 
-- [ ] Giáo viên duyệt nội dung 3 khái niệm và 126 câu soạn sẵn, điền số trang SGK; đổi `teacher_approved: true`, tăng `content_version`, rồi đặt `SEED_ARGS=--approver <login giáo viên>` trong `.env`.
+- [ ] Giáo viên duyệt nội dung 3 khái niệm và 126 câu soạn sẵn, điền số trang SGK. Từ `api`, chạy `uv run python ../scripts/export_review_sheet.py` để có phiếu duyệt (một file HTML, tick trên máy hoặc in A4). Nhận lại phiếu thì sửa theo ghi chú, đổi `teacher_approved: true`, tăng `content_version`, rồi đặt `SEED_ARGS=--approver <login giáo viên>` trong `.env`.
 - [ ] `evals.run --live --runs 3` đạt precision ≥ 90%, độ phủ ≥ 70% với model sẽ dùng. Hiện `agnes-3.0-flash` đạt 100% và 96% trên golden_50, nhưng chỉ 78–83% trên bộ câu lạ `analyzer_holdout.yaml` ([số đo](docs/reviews/v2.3-changes.md#10-analyzer-qua-cổng-23122026)). Cần đo lại bằng lời trẻ thật.
 - [ ] Chỉ định người phụ trách an toàn trẻ em và điền vào [safeguarding-runbook](docs/safeguarding-runbook.md).
 - [ ] Hoàn tất [DPIA](docs/privacy-dpia.md), rà bản gốc các văn bản pháp luật ở plan §15.1 cùng cố vấn.

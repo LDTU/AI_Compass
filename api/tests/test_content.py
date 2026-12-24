@@ -80,3 +80,27 @@ def test_stock_rotation():
 def test_mock_llm_judges_textbook_sentences(title, say, status):
     ctx = {"ku": [{"k": "K1", "title": title}], "mc": [{"m": "M1", "k": "K1"}]}
     assert [k["st"] for k in _judge(ctx, {"t": 1, "say": say})["ku"]] == [status]
+
+
+def test_review_sheet_covers_all_content():
+    """Giáo viên chỉ thấy phiếu, nên câu nào trẻ hay bố mẹ sẽ đọc cũng phải có trong đó."""
+    import sys
+
+    sys.path.append("../scripts")
+    from export_review_sheet import WHEN, render, rich
+
+    b, stock, page = load_bundle(), load_stock(), render()
+    texts = [t for c in b.topic.concepts for t in (c.title, c.warmup.prompt)]
+    texts += [
+        t for c in b.topic.concepts for k in c.knowledge_units
+        for t in (k.title, k.goal, k.naive_prompt, k.hint_text, k.parent_prompt)
+    ]  # fmt: skip
+    texts += [m.statement for m in b.misconceptions]
+    texts += [t for c in b.cards for t in (c.rule_text, c.example_text, c.common_trap or "")]
+    texts += [t for q in b.quiz_items for t in (q.question_text, *(o.text for o in q.options))]
+    texts += [line.text for line in stock.lines]
+    assert [t for t in texts if rich(t) not in page] == []
+    assert "{{" not in page
+    assert {line.category for line in stock.lines} <= set(WHEN)
+    names = [f'name="{x}"' for x in (*(c.knowledge_card_id for c in b.cards), *(line.id for line in stock.lines))]
+    assert all(page.count(n) == 2 for n in names)  # mỗi mục đúng một cặp Duyệt / Cần sửa

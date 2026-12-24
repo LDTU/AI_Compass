@@ -2077,7 +2077,7 @@ WHERE cm.class_id = :class_id;
 
 | Giai đoạn | Nguồn nội dung | Công cụ | Trạng thái trong MVP |
 |---|---|---|---|
-| **1 (MVP)** | Đội + giáo viên cố vấn soạn **YAML** trong `content/toan4-phan-so/` | Git PR + checklist duyệt của giáo viên → `scripts/seed_content.py` chạy **cùng bộ kiểm toán** `content/audit.py` → phát hành | **Xây thật** |
+| **1 (MVP)** | Đội + giáo viên cố vấn soạn **YAML** trong `content/toan4-phan-so/` | Git PR + phiếu duyệt của giáo viên (`scripts/export_review_sheet.py` xuất toàn bộ nội dung ra một file HTML in được) → `scripts/seed_content.py` chạy **cùng bộ kiểm toán** `content/audit.py` → phát hành | **Xây thật** |
 | **2 (D2C)** | Mở rộng thư viện GDPT 2018 + bài ôn cá nhân hóa ghép từ `practice_signals` / `student_memory_items` | AI sinh nháp → `content_drafts` → giáo viên cộng tác duyệt | **Chỉ thiết kế schema** |
 | **3 (B2B)** | Giáo viên/trường tải tài liệu riêng | AI + kiểm toán → giáo viên **"Duyệt phát hành" (1–2 phút)** → kho tĩnh theo `school_id` | **Chỉ thiết kế schema** |
 
@@ -3292,7 +3292,7 @@ AI_Compass/
 │   ├── stories/ · .storybook/ · tests/ · e2e/
 │   ├── scripts/                     # build-sw · check-bundle · serve · make-icons
 │   └── nginx.conf · Dockerfile
-├── scripts/                         # seed_content · build_stock_tts · export_champion_csv · voice_spike_eval
+├── scripts/                         # seed_content · export_review_sheet · build_stock_tts · export_champion_csv · voice_spike_eval
 │                                    # gen_env · check_plan_sync · process_deletions · purge_old_text · list_safety_queue
 └── docs/                            # bản này · state-machine · runbook-demo · incident-runbook · safeguarding-runbook
                                      # privacy-dpia · prepost_items · reviews/
