@@ -149,6 +149,8 @@ class OpenAICompatibleClient:
         self._models = models
         # Quy ước của vLLM/SGLang. API của chính OpenAI không nhận tham số này: đặt LLM_DISABLE_THINKING=false
         self._extra: dict[str, Any] = {"chat_template_kwargs": {"enable_thinking": False}} if disable_thinking else {}
+        # Phân loại thì không bốc thăm. Model có suy luận từ chối `temperature` nên chỉ gửi khi đã tắt suy luận.
+        self._steady: dict[str, Any] = {"temperature": 0} if disable_thinking else {}
 
     def model_for(self, component: str) -> str:
         return self._models[component]
@@ -161,7 +163,7 @@ class OpenAICompatibleClient:
         started = time.monotonic()
         model = self.model_for(component)
         output = {"type": "json_schema", "json_schema": {"name": component, "strict": True, "schema": schema}}
-        body = self._body(model, system, user, max_tokens, response_format=output)
+        body = self._body(model, system, user, max_tokens, response_format=output, **self._steady)
         try:
             response = await self._http.post("chat/completions", json=body, timeout=timeout_s)
             response.raise_for_status()

@@ -52,9 +52,11 @@ class Chaos(MockLLMClient):
         codes = [m["m"] for m in ctx["mc"]] + [None]
         statuses = ["taught_correct", "taught_wrong", "unclear"]
         return {
-            "t": t,
+            "at": t,
             "intent": pick(["teach", "ask_help", "agree_bo", "catch_error", "off_topic", "unclear"]),
-            "ku": [{"k": k["k"], "st": pick(statuses), "mc": pick(codes)} for k in self.rng.sample(ctx["ku"], 2)],
+            "gist": pick(["bé nói gì đó", "tử số nhân mẫu số"]),
+            "idea": pick(["full", "full", "partial", "none"]),
+            "ku": [{"k": k["k"], "st": pick(statuses), "wrong": pick(codes)} for k in self.rng.sample(ctx["ku"], 2)],
             "caught": pick(["caught_and_explained", "suspected_only", "missed", "na"]),
             "safety": self.rng.random() < 0.01,
         }

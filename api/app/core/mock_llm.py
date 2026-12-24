@@ -50,14 +50,18 @@ def _judge(ctx: dict, turn: dict) -> dict:
         rules = RULES.get(ku["title"], {})
         if any(re.search(p, say) for p in rules.get("wrong", [])):
             mc = next((m["m"] for m in ctx["mc"] if m["k"] == ku["k"]), None)
-            out.append({"k": ku["k"], "st": "taught_wrong", "mc": mc})
+            out.append({"k": ku["k"], "st": "taught_wrong", "wrong": mc})
         elif any(re.search(p, say) for p in rules.get("correct", [])):
-            out.append({"k": ku["k"], "st": "taught_correct", "mc": None})
+            out.append({"k": ku["k"], "st": "taught_correct", "wrong": None})
     caught = "na"
     if ctx.get("active_mc"):
         rejects = re.search(r"\b(sai|nhầm|không đúng)\b", say)
         caught = "missed" if not rejects else ("caught_and_explained" if out else "suspected_only")
-    return {"t": turn["t"], "intent": "teach", "ku": out[:2], "caught": caught, "safety": False}
+    gist, idea = (say[:60], "full") if out else ("", "none")
+    return {
+        "at": turn["t"], "intent": "teach", "gist": gist, "idea": idea,
+        "ku": out[:2], "caught": caught, "safety": False,
+    }  # fmt: skip
 
 
 def _speak(ctx: dict) -> str:

@@ -3,6 +3,7 @@ import inspect
 import pytest
 
 from app.engine import turn_engine as te
+from app.engine.intents import local_intent
 from app.engine.math_check import extract_claims
 from app.engine.turn_engine import KidTurn, decide
 from app.engine.types import CORRECT, UNCLEAR, ChallengeView, RepairView, SessionView, State, Step
@@ -337,3 +338,8 @@ def test_either_bar_on_a_comparison_card_counts(ss, challenge):
     where = {"state": State.CHALLENGE, "step": Step.REINFORCE, "challenge": challenge}
     for shape, status in (((1, 3), "widget"), ((1, 2), "widget"), ((2, 3), None)):
         assert decide(turn(ss, kid=KidTurn("widget", widget=shape), **where)).reinforce_status == status
+
+
+@pytest.mark.parametrize("text", ["hông đúng nha Bơ", "hổng phải đâu", "ko đúng", "không phải vậy đâu"])
+def test_rejections_are_heard_without_the_llm(text):
+    assert local_intent(text) == "catch_error"

@@ -37,14 +37,14 @@ async def test_json_call_sends_schema_and_reads_usage():
     assert str(seen[0].url) == "https://llm.test/v1/chat/completions"
     assert seen[0].headers["authorization"] == "Bearer k"
     assert body["response_format"]["json_schema"] == {"name": "analyzer", "strict": True, "schema": {"type": "object"}}
-    assert body["chat_template_kwargs"] == {"enable_thinking": False}
+    assert body["chat_template_kwargs"] == {"enable_thinking": False} and body["temperature"] == 0
     assert result.text == '{"a":1}'
     assert (result.usage.tokens_in, result.usage.tokens_out, result.usage.cached_in) == (100, 7, 64)
 
 
 async def test_thinking_parameter_is_left_out_when_not_disabled():
     def handler(request):
-        assert "chat_template_kwargs" not in json.loads(request.content)
+        assert not {"chat_template_kwargs", "temperature"} & json.loads(request.content).keys()
         return reply("{}")
 
     await client(handler, disable_thinking=False).complete_json(schema={}, **ASK)

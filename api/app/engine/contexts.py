@@ -29,6 +29,7 @@ class SpeakerContext(_Strict):
 class KuAlias(_Strict):
     k: str = Field(pattern=r"^K[1-5]$")
     title: str
+    question: str  # câu Bơ hỏi về KU này (`naive_prompt`): bé đang trả lời câu nào thì chấm KU đó
     evidence_type: str
 
 

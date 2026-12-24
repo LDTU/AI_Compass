@@ -23,7 +23,7 @@ _RULES = [
     (
         "catch_error",
         r"\bbơ\b(?![^.?!]*\b(?:không|đâu có|chẳng|chả) (?:có |bị )?(?:sai|nhầm))[^.?!]*\b(?:sai|nhầm|lộn)\b"
-        r"|^\s*(?:sai|nhầm|không phải|không đúng|chưa đúng)\b|\bsai rồi\b|\bnhầm rồi\b",
+        r"|^\s*(?:sai|nhầm|(?:không|hông|hổng|ko)\s+(?:phải|đúng)|chưa đúng)\b|\bsai rồi\b|\bnhầm rồi\b",
     ),
     (
         "agree_bo",

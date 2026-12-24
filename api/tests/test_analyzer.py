@@ -6,7 +6,7 @@ import pytest
 
 from app.core.llm_client import LLMError, LLMResult, LLMUsage
 from app.core.mock_llm import MockLLMClient
-from app.engine.analyzer import TurnAnalysis, TurnToAnalyze, analyze, general_form
+from app.engine.analyzer import OUTPUT_SCHEMA, TurnAnalysis, TurnToAnalyze, analyze, general_form, named_kinds
 from app.engine.evidence import analyzer_updates, apply_updates, math_updates
 from app.engine.math_check import extract_claims
 from app.engine.types import CORRECT, UNCLEAR, WRONG, MemoryUpdate
@@ -27,11 +27,13 @@ class Scripted(MockLLMClient):
         return LLMResult(text, LLMUsage("x"))
 
 
-def out(t=1, ku_=(), intent="teach", caught="na"):
+def out(t=1, ku_=(), intent="teach", caught="na", idea="full", gist=""):
     return {
-        "t": t,
+        "at": t,
         "intent": intent,
-        "ku": [dict(zip(("k", "st", "mc"), k, strict=True)) for k in ku_],
+        "gist": gist,
+        "idea": idea,
+        "ku": [dict(zip(("k", "st", "wrong"), k, strict=True)) for k in ku_],
         "caught": caught,
         "safety": False,
     }
@@ -66,6 +68,57 @@ async def test_batch_keeps_order_and_missing_turn_fails_alone(ss):
 async def test_unknown_or_mismatched_codes_are_dropped(ss):
     (r,) = await run(ss, [out(1, [("K5", CORRECT, None), ("K1", WRONG, None)])], "abc")
     assert [(v.status, v.misconception_id) for v in r.verdicts] == [(UNCLEAR, None)]
+
+
+@pytest.mark.parametrize("idea", ["partial", "none"])
+@pytest.mark.parametrize("verdict", [("K1", CORRECT, None), ("K1", WRONG, "M1")])
+async def test_half_said_ideas_are_never_judged(ss, idea, verdict):
+    (r,) = await run(ss, [out(1, [verdict], idea=idea)], "cùng mẫu thì dễ mà")
+    assert [(v.status, v.misconception_id) for v in r.verdicts] == [(UNCLEAR, None)]
+
+
+@pytest.mark.parametrize(
+    ("say", "gist", "status"),
+    [
+        ("mẫu giống nhau thì so như thường", "cùng mẫu thì so tử số", UNCLEAR),
+        ("cứ làm tới khi hết thì thôi", "chia tới khi không chia được", UNCLEAR),
+        ("số dưới bằng nhau thì số trên to là to", "cùng mẫu → tử to thì phân số to", CORRECT),
+        ("cat banh ra ma mau giong nhau thi tu to la to", "chia bánh, cùng mẫu → tử to thì to", CORRECT),
+        ("cả hai đứa cùng gấp lên", "nhân cả tử và mẫu", CORRECT),
+        ("3/4 lớn hơn 1/4 vì lấy nhiều miếng hơn", "cùng mẫu → tử to thì to", CORRECT),
+    ],
+)
+async def test_words_the_child_never_said_are_not_judged(ss, say, gist, status):
+    (r,) = await run(ss, [out(1, [("K1", CORRECT, None)], gist=gist)], say)
+    assert [v.status for v in r.verdicts] == [status]
+
+
+@pytest.mark.parametrize(
+    ("say", "kinds"),
+    [
+        ("rút gọn là chia cả hai số cho ước chung", {"reduce"}),
+        ("mẫu giống nhau thì tử to hơn là lớn hơn", {"compare_same_den"}),
+        ("số ở dưới bằng nhau thì so số ở trên", {"compare_same_den"}),
+        ("cùng số trên thì mẫu to là bé", {"compare_same_num"}),
+        ("cung tu so thi mau to la be", {"compare_same_num"}),
+        ("cùng mẫu thì nhìn tử, cùng tử thì nhìn mẫu", {"compare_same_den", "compare_same_num"}),
+        ("tử số bằng số phần mình lấy", set()),
+        ("chia nhiều người thì miếng nhỏ", set()),
+    ],
+)
+def test_the_child_names_the_case(say, kinds):
+    assert named_kinds(say) == kinds
+
+
+async def test_evidence_goes_to_the_unit_the_child_named(ss, concepts):
+    bn = concepts["phan-so-bang-nhau-rut-gon"]
+    (r,) = await run(bn, [out(1, [("K2", CORRECT, None), ("K3", CORRECT, None)])], "rút gọn là chia cả hai cho ước chung")
+    assert [v.ku_id for v in r.verdicts] == [ku(bn, "ku_rut_gon").id]
+    (r,) = await run(ss, [out(1, [("K1", CORRECT, None)])], "cùng tử thì mẫu to là phân số bé")
+    assert r.verdicts == []
+    # Ví dụ so sánh hợp với cả hai trường hợp; câu không gọi tên trường hợp nào thì giữ kết quả của model
+    (r,) = await run(ss, [out(1, [("K3", CORRECT, None)])], "cùng tử thì mẫu to là phân số bé")
+    assert len(r.verdicts) == 1
 
 
 async def test_code_beats_llm(ss):
@@ -145,3 +198,19 @@ def test_wrong_teaching_is_stored_as_an_error_the_quiz_can_show(concepts):
         for m in concept.misconceptions:
             assert str(general_form(concept, m).id) in shown, m.code
             assert general_form(concept, m).ku_id == m.ku_id
+
+
+async def test_extra_units_never_cost_the_safety_signal(ss):
+    many = [("K1", UNCLEAR, None), ("K2", UNCLEAR, None), ("K3", CORRECT, None)]
+    (r,) = await run(ss, [out(1, many, gist="dài " * 100) | {"safety": True}], "abc")
+    assert (r.status, r.safety, len(r.verdicts)) == ("ok", True, 2)
+
+
+def test_field_order_makes_the_model_think_before_judging():
+    """Nhà cung cấp sinh khóa theo thứ tự khai trong schema, hoặc theo chữ cái như Agnes: cả hai đều phải để model
+    viết lại ý của bé, xét đủ ý, rồi mới chọn KU; và quyết định đúng/sai trước khi chọn mã lỗi."""
+    turn = OUTPUT_SCHEMA["properties"]["turns"]["items"]["properties"]
+    for order in (list(turn), sorted(turn)):
+        assert order.index("at") < order.index("gist") < order.index("idea") < order.index("ku")
+    ku_fields = turn["ku"]["items"]["properties"]
+    assert list(ku_fields) == sorted(ku_fields) == ["k", "st", "wrong"]
