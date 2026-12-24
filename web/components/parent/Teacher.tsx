@@ -7,7 +7,7 @@ import { adult } from "@/copy/parent";
 import { get, post } from "@/lib/api";
 import { schoolClass } from "@/lib/schemas";
 import { useRole } from "@/lib/use-auth";
-import { Button } from "../ui/ui";
+import { Button, Notice } from "../ui/ui";
 import { Card, Field, goTo, Page, Problem } from "./ui";
 
 const t = adult.teacher;
@@ -26,12 +26,15 @@ export function Teacher() {
       <Problem error={error ?? failure} />
       {data?.classes.length === 0 && <p>{t.empty}</p>}
       {data?.classes.map((c) => (
-        <Card key={c.class_id} className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h2 className="text-2xl">{c.name}</h2>
-            <p>{t.students(c.student_count)}</p>
+        <Card key={c.class_id} className="flex flex-col gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h2 className="text-2xl">{c.name}</h2>
+              <p>{t.students(c.student_count)}</p>
+            </div>
+            <p>{t.code} <strong className="ml-1 font-display text-3xl tracking-wider">{c.invite_code}</strong></p>
           </div>
-          <p>{t.code} <strong className="ml-1 font-display text-3xl tracking-wider">{c.invite_code}</strong></p>
+          <Invite className={c.name} code={c.invite_code} teacher={me.profile.nickname} />
         </Card>
       ))}
       <Card>
@@ -49,10 +52,33 @@ export function Teacher() {
             .finally(() => setBusy(false));
         }}>
           <Field id="class-name" label={t.add} hint={t.addHint} error={nameProblem} value={name} maxLength={80} onChange={(e) => { setName(e.target.value); setNameProblem(""); }} />
-          <Button type="submit" isDisabled={busy}>{t.create}</Button>
+          <Button type="submit" isBusy={busy}>{t.create}</Button>
         </form>
       </Card>
       <p>{t.note}</p>
     </Page>
+  );
+}
+
+/** Tin nhắn soạn sẵn để dán vào nhóm lớp. Luôn cho xem lại nguyên văn: giáo viên đứng tên gửi. */
+function Invite(props: { className: string; code: string; teacher: string }) {
+  const [text, setText] = useState("");
+  const [copied, setCopied] = useState(false);
+  async function copy() {
+    const message = t.invite({ ...props, link: `${location.origin}/` });
+    const ok = await (navigator.clipboard?.writeText(message) ?? Promise.reject()).then(() => true, () => false);
+    setCopied(ok);
+    setText(message);
+  }
+  return (
+    <>
+      <Button tone="paper" onPress={() => void copy()}>{t.copy}</Button>
+      {text && (
+        <>
+          <Notice tone={copied ? "done" : "info"}>{copied ? t.copied : t.notCopied}</Notice>
+          <blockquote aria-label={t.message} className="rounded-field border-2 border-line bg-paper px-4 py-3 break-words whitespace-pre-line select-all">{text}</blockquote>
+        </>
+      )}
+    </>
   );
 }

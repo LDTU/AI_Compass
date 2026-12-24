@@ -11,7 +11,7 @@ export const EQUAL = "grid auto-cols-fr grid-flow-col overflow-hidden border-ink
 /** Thanh phân số chỉ để nhìn. */
 export function StaticBar({ n, d, tone = "bg-truth-600" }: { n: number; d: number; tone?: string }) {
   return (
-    <div role="img" aria-label={shared.shaded(n, d)} className={cx(EQUAL, "h-9 w-full gap-0.5 rounded-lg border-2")}>
+    <div role="img" aria-label={shared.shaded(n, d)} className={cx(EQUAL, "h-9 w-full gap-0.5 rounded-bar border-2")}>
       {Array.from({ length: d }, (_, i) => (
         <span key={i} className={i < n ? tone : "bg-white"} />
       ))}
@@ -42,7 +42,7 @@ export function FractionBar({ parts: initial, target, lockParts, busy, onSend }:
         </span>
       </div>
       {/* 11–12 phần trên máy 360 px: lấn ra lề để mỗi ô vẫn ≥ 28 px (§11.6.5) */}
-      <div className={cx(EQUAL, "h-16 gap-[3px] rounded-xl border-[3px]", parts > 10 && "-mx-2")}>
+      <div className={cx(EQUAL, "h-16 gap-[3px] rounded-field border-[3px]", parts > 10 && "-mx-2")}>
         {Array.from({ length: parts }, (_, i) => (
           <button
             type="button"

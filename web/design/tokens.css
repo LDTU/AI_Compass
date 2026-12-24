@@ -38,8 +38,14 @@
 
   --text-bubble: 1.25rem;
   --text-kid: 1.125rem;
-  --radius-card: 1.5rem;
+  /* Chỉ dùng các mức này; `rounded-full` cho nút có chữ và nhãn */
+  --radius-*: initial;
+  --radius-card: 1.5rem; /* thẻ phía bé, hộp thoại */
   --radius-bubble: 1.25rem;
+  --radius-panel: 1rem; /* thẻ người lớn, nút hình */
+  --radius-field: 0.75rem; /* ô nhập, thông báo, thanh để tô */
+  --radius-bar: 0.5rem; /* thanh phân số nhỏ, tiến trình */
+  --radius-tail: 0.25rem; /* góc nhọn và đuôi của bong bóng */
   --shadow-press: 0 5px 0 rgb(43 42 51 / 0.16);
   --spacing-ptt: 5.5rem;
   --spacing-touch: 3rem;
@@ -72,8 +78,12 @@
   html { background: var(--color-bg); color: var(--color-ink); font-family: var(--font-body); }
   body { min-height: 100dvh; font-size: 1.0625rem; line-height: 1.55; font-weight: 500; }
   h1, h2, h3 { font-family: var(--font-display); font-weight: 700; line-height: 1.25; text-wrap: balance; }
+  strong { font-weight: 700; } /* phông chỉ tải tới nét 700 */
   button { cursor: pointer; }
   button:disabled { cursor: default; }
+  @media (hover: hover) {
+    a:hover { text-decoration-thickness: 0.18em; }
+  }
   :focus-visible { outline: 3px solid var(--color-truth-600); outline-offset: 3px; }
   input, select { font: inherit; }
 }

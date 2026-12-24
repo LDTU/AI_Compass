@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi as mock } from "vitest";
 import { FractionBar } from "@/components/learn/FractionBar";
 import { QuizSheet } from "@/components/learn/QuizPanel";
-import { fractionsIn, MathText } from "@/components/ui/ui";
+import { Button, fractionsIn, MathText } from "@/components/ui/ui";
 import type { QuizItemData } from "@/lib/schemas";
 
 afterEach(cleanup);
@@ -36,6 +36,18 @@ it("thanh phân số gửi đúng số phần đã tô, kể cả khi bớt ph�
   await user.click(screen.getByRole("button", { name: "Bớt một phần" }));
   await user.click(screen.getByRole("button", { name: "Cho Bơ xem hình" }));
   expect(send).toHaveBeenCalledWith({ parts: 3, shaded: 2 });
+});
+
+it("nút đang gửi: bấm thêm hay nhấn Enter đều không gửi lần hai, và không mất focus", async () => {
+  const user = userEvent.setup();
+  const [press, submit] = [mock.fn(), mock.fn((e: { preventDefault: () => void }) => e.preventDefault())];
+  render(<form onSubmit={submit}><input aria-label="tên" /><Button type="submit" isBusy onPress={press}>Lưu</Button></form>);
+  screen.getByRole("button", { name: "Lưu" }).focus();
+  await user.keyboard("{Enter}");
+  expect(document.activeElement?.textContent).toBe("Lưu");
+  await user.type(screen.getByLabelText("tên"), "a{Enter}");
+  expect(press).not.toHaveBeenCalled();
+  expect(submit).not.toHaveBeenCalled();
 });
 
 describe("QuizSheet", () => {

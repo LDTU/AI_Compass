@@ -12,7 +12,7 @@ export function LessonBar({ state, className }: { state: Phase; className?: stri
   const name = vi.phase[PHASES[at]!];
   return (
     <div className={cx("flex items-center gap-3 px-4 pb-2", className)} role="group" aria-label={vi.lessonBar(name, at + 1)}>
-      <div aria-hidden className={cx(EQUAL, "h-3.5 flex-1 gap-0.5 rounded-md border-2")}>
+      <div aria-hidden className={cx(EQUAL, "h-3.5 flex-1 gap-0.5 rounded-bar border-2")}>
         {PHASES.map((p, i) => (
           <span key={p} className={cx("transition-colors duration-500", i <= at ? "bg-seed-600" : "bg-white")} />
         ))}

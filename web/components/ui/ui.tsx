@@ -8,6 +8,9 @@ import { Icon, type IconName } from "./Icon";
 
 type ButtonProps = Pick<ComponentProps<"button">, "type" | "aria-label"> & { onPress?: () => void; isDisabled?: boolean; className?: string };
 
+/** Máy có chuột mới thấy: nền sẫm đi một chút. */
+export const HOVER = "hover:not-disabled:brightness-95";
+
 /** React Aria chỉ cần cho hộp thoại (bẫy focus, Esc, nền trơ) nên tải riêng, giữ JS của /learn trong ngân sách. */
 export const Sheet = dynamic(() => import("./Sheet").then((m) => m.Sheet), { ssr: false });
 
@@ -36,17 +39,18 @@ type Look = { tone?: Tone; size?: Size; wide?: boolean };
 const shape = ({ tone = "bo", size = tone === "quiet" ? "text" : "md", wide }: Look) =>
   cx(
     "inline-flex items-center justify-center gap-2 rounded-full font-display leading-tight select-none text-center",
-    "transition-transform disabled:opacity-55",
-    tone === "quiet" ? "font-semibold" : "font-bold active:not-disabled:translate-y-1 active:not-disabled:shadow-none",
+    "font-bold transition-transform disabled:opacity-60 aria-disabled:pointer-events-none",
+    tone === "quiet" ? "hover:not-disabled:decoration-4" : cx(HOVER, "active:not-disabled:translate-y-1 active:not-disabled:shadow-none"),
     SIZE[size],
     wide && "w-full",
     TONE[tone],
   );
 
-export function Button({ tone, size, icon, wide, children, className, onPress, isDisabled, type = "button", ...props }: ButtonProps & Look & { icon?: IconName; children?: ReactNode }) {
+/** `isBusy`: đang gửi. Không dùng `disabled` để con trỏ và trình đọc màn hình không bị rơi khỏi nút. */
+export function Button({ tone, size, icon, wide, children, className, onPress, isDisabled, isBusy, type = "button", ...props }: ButtonProps & Look & { icon?: IconName; isBusy?: boolean; children?: ReactNode }) {
   return (
-    <button {...props} type={type} disabled={isDisabled} onClick={onPress} className={cx(shape({ tone, size, wide }), className)}>
-      {icon && <Icon name={icon} />}
+    <button {...props} type={type} disabled={isDisabled} aria-disabled={isBusy || undefined} onClick={(e) => (isBusy ? e.preventDefault() : onPress?.())} className={cx(shape({ tone, size, wide }), className)}>
+      {isBusy ? <span aria-hidden className="size-5 shrink-0 animate-spin-slow rounded-full border-[3px] border-current border-t-transparent" /> : icon && <Icon name={icon} />}
       {children}
     </button>
   );
@@ -60,10 +64,16 @@ export function ButtonLink({ href, tone, wide, children }: Look & { href: string
   );
 }
 
-export function IconButton({ name, label, showLabel, className, onPress, isDisabled }: ButtonProps & { name: IconName; label: string; showLabel?: boolean }) {
+/** `news`: chấm ✓ ở góc, có điều mới để xem. Người gọi đổi `label` cho khớp. */
+export function IconButton({ name, label, showLabel, news, className, onPress, isDisabled }: ButtonProps & { name: IconName; label: string; showLabel?: boolean; news?: boolean }) {
   return (
-    <button type="button" disabled={isDisabled} onClick={onPress} aria-label={label} className={cx("inline-flex min-h-touch min-w-touch flex-col items-center justify-center gap-0.5 rounded-2xl text-ink disabled:opacity-50 active:bg-line", className)}>
+    <button type="button" disabled={isDisabled} onClick={onPress} aria-label={label} className={cx("relative inline-flex min-h-touch min-w-touch flex-col items-center justify-center gap-0.5 rounded-panel text-ink disabled:opacity-60 active:bg-line hover:not-disabled:not-active:bg-line/50", className)}>
       <Icon name={name} />
+      {news && (
+        <span className="absolute top-0.5 right-0.5 grid size-5 animate-rise place-items-center rounded-full bg-done text-white ring-2 ring-bg">
+          <Icon name="check" className="size-3.5" />
+        </span>
+      )}
       {showLabel && <span className="text-kid font-semibold leading-tight">{label}</span>}
     </button>
   );
@@ -117,9 +127,16 @@ export function fractionsIn(text: string, max = 3): [number, number][] {
   return [...seen.values()].slice(0, max);
 }
 
-export function Notice({ tone = "info", children }: { tone?: "info" | "warn"; children: ReactNode }) {
+const NOTICE = {
+  info: { role: undefined, look: "border-truth-600 bg-truth-50" },
+  done: { role: "status", look: "border-done bg-done-bg" },
+  warn: { role: "alert", look: "border-fix-700 bg-fuzzy-bg" },
+} as const;
+
+export function Notice({ tone = "info", children }: { tone?: keyof typeof NOTICE; children: ReactNode }) {
+  const { role, look } = NOTICE[tone];
   return (
-    <p role={tone === "warn" ? "alert" : undefined} className={cx("rounded-xl border-l-4 px-4 py-3", tone === "warn" ? "border-fix-700 bg-fuzzy-bg text-ink" : "border-truth-600 bg-truth-50 text-ink")}>
+    <p role={role} className={cx("rounded-field border-l-4 px-4 py-3 text-ink", look)}>
       {children}
     </p>
   );

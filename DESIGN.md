@@ -2,7 +2,7 @@
 
 > Web học phân số cho học sinh lớp 4 (9 đến 11 tuổi). Bé dạy Bơ, một quả bơ học trò, rồi bắt lỗi khi Bơ nói sai. Bố mẹ và giáo viên dùng các màn riêng, yên hơn.
 
-Tài liệu này tóm tắt những gì **đang có trong code**, trích ngày 23/12/2026 từ `web/` và app chạy thật (14 màn, 390 px và 1280 px). Thứ tự khi có mâu thuẫn: `docs/HOC-TRO-AI-PROJECT-v2.3.md` §14.6 đến §14.9 quyết định luật, `web/design/tokens.css` quyết định giá trị, tệp này để tra nhanh. Cột "Dùng" là số lần xuất hiện trong `app/` và `components/`.
+Tài liệu này tóm tắt những gì **đang có trong code**, trích ngày 23/12/2026 từ `web/` và app chạy thật (14 màn, 390 px và 1280 px), sửa theo code ngày 24/12/2026. Thứ tự khi có mâu thuẫn: `docs/HOC-TRO-AI-PROJECT-v2.3.md` §14.6 đến §14.9 quyết định luật, `web/design/tokens.css` quyết định giá trị, tệp này để tra nhanh. Cột "Dùng" là số lần xuất hiện trong `app/` và `components/` lúc trích.
 
 ## 1. Visual Theme
 
@@ -53,6 +53,7 @@ Tài liệu này tóm tắt những gì **đang có trong code**, trích ngày 2
 | Đang mờ | `fuzzy` `#6b4a00` | `fuzzy-bg` `#ffe9ad` | Kèm vòng tròn nửa |
 | Bơ đã hiểu, đáp án đúng | `done` `#1e5e26` | `done-bg` `#d7f2d4` | Kèm vòng tròn đặc hoặc dấu ✓ |
 | Thông tin | `ink` | `truth-50` | `Notice` mặc định |
+| Vừa làm xong | `ink` | `done-bg`, vạch trái `done` | `Notice tone="done"` |
 | Cảnh báo | `ink` | `fuzzy-bg`, vạch trái `fix-700` | `Notice tone="warn"` |
 | Lỗi ô nhập (chỉ người lớn) | `fix-700` `#b4441c` | trắng | Thay cho đỏ |
 
@@ -74,8 +75,7 @@ Hai phông không cài sẵn trên máy; ai vẽ trong Figma thì lấy từ Goo
 
 | Token | Cỡ | Giãn dòng | Dùng | Vai trò |
 |---|---|---|---:|---|
-| `text-base` | 16 px | 1,5 | 1 | Màn người lớn, đặt một lần ở khung `Page` |
-| cỡ của `body` | 17 px | 1,55 | – | Trang giới thiệu, `/privacy`, ô nhập |
+| cỡ của `body` | 17 px | 1,55 | – | Mọi màn người lớn, trang giới thiệu, ô nhập |
 | `text-kid` | 18 px | 1,55 | 23 | **Nhỏ nhất ở phía bé** |
 | `text-lg` | 18 px | 1,25 đến 1,55 | 6 | Nút nhỏ, tên bước |
 | `text-bubble` | 20 px, từ 768 px là 24 px | 1,5 | 6 | Lời Bơ, nét 600 |
@@ -91,10 +91,10 @@ Hai phông không cài sẵn trên máy; ai vẽ trong Figma thì lấy từ Goo
 ### Gốc
 | Component | Để làm gì | Biến thể | Trạng thái có |
 |---|---|---|---|
-| `Button` | Mọi hành động | `tone`: bo, detective, truth, paper, quiet. `size`: md, sm, pair, icon, text, flush. `wide`, `icon` | thường, nhấn, focus, tắt |
+| `Button` | Mọi hành động | `tone`: bo, detective, truth, paper, quiet. `size`: md, sm, pair, icon, text, flush. `wide`, `icon` | thường, rê chuột, nhấn, focus, tắt (mờ 60%), đang gửi (`isBusy`, vòng xoay, vẫn giữ focus) |
 | `ButtonLink` | Đường dẫn trông như nút | `tone`, `wide` | như trên, trừ tắt |
-| `IconButton` | Nút hình 48 px | có hoặc không hiện nhãn | thường, nhấn, focus, tắt |
-| `Icon` | 17 hình, lưới 24, nét 2,4 đầu tròn | `className` để đổi cỡ | – |
+| `IconButton` | Nút hình 48 px | có hoặc không hiện nhãn; `news`: dấu ✓ ở góc | thường, rê chuột, nhấn, focus, tắt |
+| `Icon` | 15 hình, lưới 24, nét 2,4 đầu tròn | `className` để đổi cỡ | – |
 | `Frac`, `MathText` | Phân số trong chữ | chồng, một dòng | – |
 | `NoteBadge` | Mức Bơ nhớ | chưa học, đang mờ, đã hiểu | – |
 | `StaticBar` | Thanh phân số để nhìn | `tone` | – |
@@ -108,8 +108,8 @@ Hai phông không cài sẵn trên máy; ai vẽ trong Figma thì lấy từ Goo
 | `LessonBar` | Tiến trình là phân số `n/5` | `Frac` | Không đếm lượt, không phần trăm |
 | `TruthCard` + `CardActions` | Điều đúng, trích từ sách | `Frac`, `StaticBar`, `Button` | Nút ở chân màn |
 | `QuizSheet` + `JudgeButtons` | Bài làm của Bơ để bé chấm | `Bo`, `MathText`, `Button` | Các dòng là chữ trên giấy, không bấm được |
-| `Notebook` | Sổ tay Bơ | `NoteBadge`, `MathText` | Khóa khi thử thách và làm bài |
-| `Notice` | Thông báo tại chỗ | – | info, warn |
+| `Notebook` | Sổ tay Bơ | `NoteBadge`, `MathText` | Khóa khi thử thách và làm bài. Trên điện thoại, icon có dấu ✓ từ lúc Bơ hiểu thêm một phần tới khi bé mở ra xem |
+| `Notice` | Thông báo tại chỗ | – | info, done, warn |
 | `Sheet` | Hộp thoại | React Aria | Tải khi mở |
 | `Page`, `Card`, `Field` | Khung màn người lớn | – | `Card chosen`; `Field` có gợi ý và lỗi |
 
@@ -145,9 +145,10 @@ Xem từng trạng thái trong Storybook: `npm run storybook` ở `web/`.
 |---|---|---|
 | 24 px | `rounded-card` | Thẻ và hộp thoại phía bé |
 | 20 px | `rounded-bubble` | Bong bóng lời nói |
-| 16 px | chưa có token | Thẻ người lớn, nút hình |
-| 12 px | chưa có token | Ô nhập, thông báo, thanh phân số để tô |
-| 6 đến 8 px | chưa có token | Thanh phân số nhỏ, thanh tiến trình |
+| 16 px | `rounded-panel` | Thẻ người lớn, nút hình |
+| 12 px | `rounded-field` | Ô nhập, thông báo, thanh phân số để tô |
+| 8 px | `rounded-bar` | Thanh phân số nhỏ, thanh tiến trình |
+| 4 px | `rounded-tail` | Góc nhọn và đuôi của bong bóng |
 | viên thuốc | `rounded-full` | Mọi nút có chữ, nhãn trạng thái |
 
 ## 6. Depth
@@ -223,14 +224,7 @@ Xem từng trạng thái trong Storybook: `npm run storybook` ở `web/`.
 - JS của `/learn` và `/pick` ≤ 200 KB gzip, hiện đã sát trần.
 - Đổi màn của bé thì chạy `npx playwright test` và **nhìn** ảnh mới trước khi cập nhật ảnh chuẩn.
 
-**Chỗ còn hở, hỏi trước khi tự điền:**
-- Bo góc 12 và 16 px dùng nhiều nhưng chưa có token; `rounded-3xl` trùng giá trị với `rounded-card`.
-- Cỡ 16 và 17 px cùng làm chữ thường cho người lớn; nên chọn một.
-- Độ mờ khi tắt chưa thống nhất: 50%, 55% và 60%.
-- Nút chữ khai báo nét 600 và chữ đậm trong bong bóng ra nét 900, nhưng phông chỉ tải tới 700 nên cả hai hiện nét 700.
-- `Notice` chưa có kiểu báo thành công. `Button` chưa có kiểu đang tải, hiện chỉ tắt nút.
-- Không có hiệu ứng rê chuột. Hợp với máy cảm ứng, nhưng màn người lớn trên laptop thiếu phản hồi này.
-- `Sheet`, `Field`, `Card` chưa có story riêng. Hai hình `next`, `phone` chưa ai dùng.
+**Đã chốt (24/12/2026):** năm mức bo góc có token, các lớp `rounded-xl`, `rounded-2xl`… không còn tác dụng; chữ người lớn 17 px; mọi thứ bị tắt mờ 60%; chữ đậm nhất là nét 700; hiệu ứng rê chuột chỉ có trên máy có chuột.
 
 ## 10. Motion
 

@@ -90,7 +90,7 @@ export function TalkControls({ onAttend, claimed }: { onAttend: (on: boolean) =>
             onBlur={() => onAttend(false)}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } }}
-            className="min-h-14 flex-1 resize-none rounded-3xl border-2 border-line-strong bg-white px-4 py-3 text-kid placeholder:text-ink-soft"
+            className="min-h-14 flex-1 resize-none rounded-card border-2 border-line-strong bg-white px-4 py-3 text-kid placeholder:text-ink-soft"
           />
           <Button type="submit" size="icon" icon="send" aria-label={t.send} isDisabled={!!busy || !text.trim()} />
         </form>

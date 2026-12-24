@@ -413,7 +413,7 @@ Sự mơ hồ lớn nhất của các sản phẩm giáo dục AI là dùng mộ
 
 **Cách hoạt động thực tế:**
 
-1. Giáo viên champion nhận link giao bài cho lớp (20–30 HS), chọn 1 trong 3 khái niệm đã duyệt. *(v2.3: ứng dụng tạo lớp và mã mời 6 ký tự; hạn nộp và lời nhắn bài do giáo viên ghi trong nhóm lớp, MVP không lưu.)*
+1. Giáo viên champion nhận link giao bài cho lớp (20–30 HS), chọn 1 trong 3 khái niệm đã duyệt. *(v2.3: ứng dụng tạo lớp và mã mời 6 ký tự; màn Lớp học có nút chép sẵn tin nhắn mời gồm link, mã lớp và cách bắt đầu để dán vào nhóm Zalo; hạn nộp do giáo viên tự ghi thêm, MVP không lưu.)*
 2. Phụ huynh ký consent (kèm assent của trẻ từ 7 tuổi), ghi rõ **tên giáo viên nhận CSV**.
 3. Trẻ làm bài tại nhà: 5–8 phút, một khái niệm, đúng luồng 5 pha.
 4. Đội gửi lại CSV/Google Sheet **read-only** tổng hợp lỗ hổng chung của lớp trước buổi sau.
@@ -3454,7 +3454,7 @@ AI_Compass/
 | Nhãn nút chính | Baloo 2 | 20 px | 700 | 1,25 |
 | Nội dung thường (bé) | Nunito | **18 px** (tối thiểu) | 500 | 1,55 |
 | Phân số trong câu | Nunito, `font-variant-numeric: tabular-nums` | như chữ chứa nó | 700 | — |
-| Phía phụ huynh | Nunito | 16 / 17 px | 400–600 | 1,55 |
+| Phía phụ huynh | Nunito | 17 px | 500–700 | 1,55 |
 
 - **Line-height ≥ 1,5** cho chữ tiếng Việt có dấu chồng; kiểm bằng ảnh chụp các chuỗi "Ừmmm, để Bơ nghĩ xíu…", "ặ ẫ ỗ ữ ợ".
 - Phân số trong Thẻ Sự Thật và Quiz hiển thị **dạng chồng** (tử trên, gạch ngang, mẫu dưới) bằng component `<Frac n={1} d={3}/>`, vì SGK lớp 4 viết như vậy; trong bong bóng lời thoại dùng dạng `1/3` để không vỡ dòng.
@@ -3524,6 +3524,9 @@ Có nút tắt hiệu ứng âm thanh riêng (giữ giọng Bơ). Tổng dung l�
   --text-body-kid: 1.125rem; /* 18px */
   --radius-card: 1.5rem;
   --radius-bubble: 1.25rem;
+  --radius-panel: 1rem;      /* thẻ người lớn, nút hình */
+  --radius-field: 0.75rem;   /* ô nhập, thông báo, thanh để tô */
+  --radius-bar: 0.5rem;      /* thanh phân số nhỏ, tiến trình */
   --shadow-press: 0 5px 0 rgb(43 42 51 / 0.16);
 
   --size-ptt: 5.5rem;        /* 88px */
@@ -3560,7 +3563,7 @@ Có nút tắt hiệu ứng âm thanh riêng (giữ giọng Bơ). Tổng dung l�
 | Thả nút → chờ phản hồi | `thinking` (mắt nhìn lên, hạt bơ xoay chậm) + tiếng đệm | Che độ trễ §10.4 |
 | `event: sentence` + `audio` đang phát | `talking`, miệng theo biên độ âm thanh | §14.7.3 |
 | `done.concept_state = TAUGHT_WRONG` / `ECHO_CHECK` | `confused` nhẹ (vẫn tò mò) | Không có vẻ "bé sai" |
-| Ô Sổ tay → "Bơ đã hiểu" | `happy` + trigger `celebrate` (ngắn ≤ 1,2 s) | — |
+| Ô Sổ tay → "Bơ đã hiểu" | `happy` + trigger `celebrate` (ngắn ≤ 1,2 s) | Điện thoại: icon Sổ tay có dấu ✓ tới khi bé mở ra xem. Sổ tay đang khóa thì không hiện dấu |
 | `CHALLENGE_ANNOUNCE` / `CHALLENGE_ACTIVE` | `detective` (đeo kính lúp, nền chuyển tông tím) | Báo trước bằng hình ảnh, khớp §11.5.1 |
 | Bơ nói `FAKE_FACT` | `proud` (tự tin thái quá — hài hước) | Giúp bé nhận ra "tự tin ≠ đúng" |
 | `truth_card` | Bơ thu nhỏ sang góc, ngước nhìn thẻ | Thẻ là "giọng hệ thống", Bơ không đọc thẻ |
@@ -3607,6 +3610,8 @@ Lý do: H1 (trẻ thích dạy Bơ) cần được kiểm ở Wizard-of-Oz **tr�
 | P1 | **Đồng ý** (nhiều scope) + màn **assent cho bé** (hình Bơ, 3 câu ngắn) | Phụ huynh + bé | Đồng ý từng mục | Hiển thị nguyên văn `recipient_name` (§13.3) |
 | P2 | **Báo cáo** | Phụ huynh | Đọc trong ≤ 60 s; "Nghe Bơ kể" (P1) | Banner `safety_notice` L3 |
 | P3 | **Dữ liệu của con** | Phụ huynh | Thu hồi / yêu cầu xóa | — |
+| T1 | **Lớp học** | Giáo viên | Tạo lớp; chép tin nhắn mời phụ huynh | Máy không cho chép → hiện nguyên văn để chép tay |
+| X0 | **Trang đầu** | Người chưa có tài khoản | Thử bắt lỗi Bơ một câu; xem báo cáo mẫu | Trả lời xong luôn thấy Thẻ Sự Thật, đúng nguyên văn trong `content/` |
 | X1 | **Mở bằng trình duyệt** (khi ở Zalo/Facebook in-app) | Bé/phụ huynh | Hướng dẫn 2 bước có hình | Vẫn có nút "Học bằng gõ chữ ngay" |
 | X2 | **Xin quyền mic** | Bé | Hình minh họa nút "Cho phép" của trình duyệt | Từ chối → text/Widget, không chặn |
 
