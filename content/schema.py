@@ -39,6 +39,7 @@ class KuSpec(_Strict):
     claim_kinds: list[str] = Field(default_factory=list)
     naive_prompt: Text = Field(max_length=160)
     hint_text: Text = Field(max_length=200)
+    parent_prompt: Text = Field(max_length=200)
     is_core: bool = True
 
 

@@ -1988,7 +1988,7 @@ Do **Post-session Async Job** sinh ra sau `POST /end`. Job chạy in-process (`a
 
 ```json
 {
-  "template_version": "report-v1",
+  "template_version": "report-v2",
   "nickname": "Mèo Mun",
   "concept": { "code": "so-sanh-phan-so", "name": "So sánh phân số", "content_version": "1.0.0" },
   "duration_minutes": 6,
@@ -2004,12 +2004,14 @@ Do **Post-session Async Job** sinh ra sau `POST /end`. Job chạy in-process (`a
   "evidence_notes": [],
   "gate_timeout": false,
   "uncertainty_note": "Đây là tín hiệu từ 1 buổi khoảng 6 phút, chưa phải đánh giá con đã nắm chắc bài.",
-  "suggested_next": "Gợi ý cho lần sau: Cùng lấy số phần như nhau, chia thành nhiều phần hơn thì mỗi phần thế nào?",
+  "suggested_next": "Thử hỏi con trong 2 phút: “Cùng một cái bánh, chia đều cho 3 người hay chia đều cho 4 người thì mỗi người được miếng to hơn? Vì sao hả con?”",
   "ai_lesson": { "code": "AI-1", "stock_line_id": "AI_LESSON_CONFIDENT_WRONG_01",
                  "text": "Hôm nay con thấy rồi: AI có thể nói sai mà nghe rất chắc chắn. Mình luôn kiểm tra lại nhé!" },
   "safety_notice": null
 }
 ```
+
+**`suggested_next`** là `parent_prompt` của KU cần ôn: ưu tiên KU bé dạy sai, rồi tới KU còn mờ hoặc chưa dạy. Câu này viết cho bố mẹ, bằng tình huống trong nhà mà người lớn tự biết câu trả lời, nên không dùng lại `hint_text` (gợi ý Bơ nói với bé). Không còn KU nào cần ôn thì mời sang khái niệm tiếp theo.
 
 **Luật chọn `ai_lesson` (tất định, v2.2):** ưu tiên AI-2 nếu có `quiz_attempts.reason_code = 'TAUGHT_WRONG'` và bé đã sửa được (`repair_status = 'explained'`); nếu không, AI-1 nếu `challenges.mode = 'fake_fact'`; nếu không, AI-3 nếu có ít nhất 1 `kid_verification_accurate = true`; nếu không có khoảnh khắc nào, bỏ trống (không chèn câu chung chung).
 
@@ -2121,7 +2123,7 @@ Bài ôn cá nhân hóa ở Giai đoạn 2 **chỉ ghép lại các `quiz_items`
 | A14 | Mỗi KU lõi có ≥ 1 `fake_fact`, nếu không thử thách có thể không mở được | Chặn |
 | A15 | Mỗi KU lõi có ≥ 2 câu quiz, để buổi sau không lặp câu | Chặn |
 | A16 | `claim_kinds` hợp lệ; KU `comparison`/`representation` phải khai báo; `detector_json.kind` có thật | Chặn |
-| A17 | `naive_prompt`, `hint_text` không chứa mệnh đề toán (dễ lộ đáp án) | Cảnh báo |
+| A17 | `naive_prompt`, `hint_text`, `parent_prompt` không chứa mệnh đề toán (dễ lộ đáp án) | Chặn |
 | A18 | Mỗi KU có Thẻ Sự Thật, vì mọi câu Bơ sai đều cần thẻ để đính chính | Chặn |
 | S1–S6 | `stock_lines.yaml`: đủ số câu mỗi nhóm, mã không trùng, không biến, không đại từ đoán giới tính, từ ngữ phù hợp, không mệnh đề toán | Chặn |
 
@@ -2157,7 +2159,7 @@ def publish(draft_id, reviewer_id):
 - Enum dùng `TEXT + CHECK`, dễ migrate hơn kiểu `ENUM`. Thời gian là `TIMESTAMPTZ` (UTC). Khóa chính là `UUID` (`gen_random_uuid()`, có sẵn từ PG13). Bảng log tăng nhanh dùng `BIGINT IDENTITY`.
 - **Không có cột lưu audio.** Tên thật chỉ có ở `users.real_name_encrypted` (AES-256-GCM; ở giai đoạn mở rộng chuyển sang KMS envelope theo từng bản ghi và tách role truy cập giải mã riêng).
 - Xóa dữ liệu trẻ: xóa dòng `users` của bé sẽ `CASCADE` sang dữ liệu học tập. Riêng `llm_usage` giữ `family_id` (không FK) và `session_id SET NULL` để không mất khả năng đối soát trần `36.000đ/hộ/tháng`. `deletion_requests` không có FK để còn lại làm vết kiểm toán.
-- Migration bằng **Alembic**. DDL Khối A dưới đây là nguồn chuẩn cho revision 0001 ở MVP.
+- Migration bằng **Alembic**. DDL Khối A dưới đây là nguồn chuẩn cho revision 0001 ở MVP. Đổi DDL sau khi đã có người dựng DB thì viết thêm một revision (0002, 0003…) dùng `IF NOT EXISTS`, để DB cũ lẫn DB mới đều ra cùng một kết quả.
 
 ### 12.2. DDL đầy đủ
 
@@ -2317,7 +2319,8 @@ CREATE TABLE knowledge_units (
   evidence_type TEXT NOT NULL DEFAULT 'rule'
                 CHECK (evidence_type IN ('representation','rule','comparison')),
   naive_prompt  TEXT NOT NULL CHECK (char_length(naive_prompt) <= 160),-- câu hỏi ngây ngô của Bơ, KHÔNG chứa đáp án
-  hint_text     TEXT NOT NULL CHECK (char_length(hint_text) <= 200),   -- gợi ý Sổ tay
+  hint_text     TEXT NOT NULL CHECK (char_length(hint_text) <= 200),   -- gợi ý Sổ tay, nói với bé
+  parent_prompt TEXT CHECK (char_length(parent_prompt) <= 200),        -- câu bố mẹ hỏi con ở nhà; trống ở nội dung phát hành trước 0.3.0
   claim_kinds_json JSONB NOT NULL DEFAULT '[]' CHECK (jsonb_typeof(claim_kinds_json) = 'array'), -- loại mệnh đề math_check thuộc KU này (§11.2.6)
   is_core       BOOLEAN NOT NULL DEFAULT true,
   order_index   SMALLINT NOT NULL CHECK (order_index BETWEEN 1 AND 5), -- tối đa 5 KU/khái niệm
@@ -4004,7 +4007,7 @@ Trích nguyên văn phần Khái niệm 2 trong `content/toan4-phan-so/` (bản 
 ```yaml
 # Bản nháp do đội soạn. Giáo viên cố vấn CHƯA duyệt (teacher_approved: false), nên seed_content.py từ chối
 # nạp nếu không có --allow-draft. Sửa nội dung thì tăng content_version.
-content_version: "0.2.0"
+content_version: "0.3.0"
 textbook_series: ket-noi-tri-thuc
 subject: toan
 grade: 4
@@ -4028,6 +4031,7 @@ concepts:
         claim_kinds: [compare_same_den]
         naive_prompt: "Nếu hai phân số giống mẫu số thì mình xem số nào đây bạn nhỏ?"
         hint_text: "Nếu hai cái bánh được chia thành số phần bằng nhau, mình nhìn số phần được lấy nhé."
+        parent_prompt: "Hai cái bánh như nhau, cái nào cũng cắt thành 8 miếng bằng nhau. Lấy 3 miếng của cái này hay 5 miếng của cái kia thì được nhiều hơn? Con viết hai phân số đó ra nhé?"
         is_core: true
       - ku_id: ku_ss_cung_tu_quy_tac
         title: So sánh hai phân số cùng tử số
@@ -4036,6 +4040,7 @@ concepts:
         claim_kinds: [compare_same_num]
         naive_prompt: "Ơ, hai phân số có tử số bằng nhau thì cái nào lớn hơn nhỉ?"
         hint_text: "Cùng lấy số phần như nhau, chia thành nhiều phần hơn thì mỗi phần thế nào?"
+        parent_prompt: "Cùng một cái bánh, chia đều cho 3 người hay chia đều cho 4 người thì mỗi người được miếng to hơn? Vì sao hả con?"
         is_core: true
       - ku_id: ku_ss_vi_du
         title: Nêu được ví dụ so sánh đúng
@@ -4044,6 +4049,7 @@ concepts:
         claim_kinds: [compare_same_den, compare_same_num, compare_other]
         naive_prompt: "Bạn nhỏ cho Bơ xin một ví dụ so sánh hai phân số cụ thể đi!"
         hint_text: "Bạn nhỏ thử chọn hai phân số có cùng tử số hoặc cùng mẫu số nhé."
+        parent_prompt: "Con tự chọn hai phân số, rồi vẽ hai cái bánh to bằng nhau để chỉ cho bố mẹ thấy phân số nào lớn hơn nhé?"
         is_core: true
 ```
 
@@ -4053,7 +4059,7 @@ concepts:
 |---|---|
 | `textbook_series`, `topic` | `topics.textbook_series`, `topics.code` |
 | `concept_id` | `concepts.code` |
-| `ku_id`, `evidence_type`, `naive_prompt` | `knowledge_units.code`, `.evidence_type`, `.naive_prompt` |
+| `ku_id`, `evidence_type`, `naive_prompt`, `parent_prompt` | `knowledge_units.code`, `.evidence_type`, `.naive_prompt`, `.parent_prompt` |
 | `misconception_id`, `detector_json` | `misconceptions.code`, `.detector_json` |
 | `knowledge_card_id`, `reinforce_widget_json` | `knowledge_cards.code`, `.reinforce_widget_json` |
 | `quiz_item_id`, `not_taught_option_id` | `quiz_items.code`, `.not_taught_option_id` |

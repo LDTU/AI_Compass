@@ -81,6 +81,17 @@ async def test_full_session_and_report(api):
     assert "Bảo An" not in dump and not any(p in dump for p in ("điểm kém", "yếu", "chẩn đoán"))
 
 
+async def test_report_suggests_a_question_for_the_parent(api):
+    """Câu gợi ý là lời cho bố mẹ (`parent_prompt`), ưu tiên điều bé dạy sai, không phải lời Bơ nói với bé."""
+    kid = await api.kid()
+    await kid.start()
+    await kid.turn("chào Bơ")
+    await kid.turn("1/3 lớn hơn 1/2")
+    await kid.end("abandoned")
+    suggested = (await kid.report())["content"]["suggested_next"]
+    assert suggested.startswith("Thử hỏi con trong 2 phút") and "chia đều cho 3 người hay chia đều cho 4 người" in suggested
+
+
 async def test_wrong_bo_answer_always_shows_card(api):
     """Bé dạy sai → Bơ làm sai → dù bé bấm "Bơ đúng" vẫn thấy Thẻ Sự Thật ngay."""
     kid = await api.kid()

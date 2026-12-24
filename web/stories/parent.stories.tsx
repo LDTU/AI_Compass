@@ -9,7 +9,7 @@ const content: NonNullable<Report["content"]> = {
   practice_signal: { level: "dang_mo", units: [{ title: "So sánh hai phân số cùng mẫu số", display: "bo_da_hieu" }, { title: "So sánh hai phân số cùng tử số", display: "dang_mo" }] },
   strengths: [], needs_practice: [], ai_check_skill: { challenge: "caught_and_explained", quiz_verification: { accurate: 2, total: 3 } },
   evidence_notes: ["“cùng mẫu số thì tử số lớn hơn là lớn hơn”"], uncertainty_note: "Đây là tín hiệu từ 1 buổi khoảng 7 phút, chưa phải đánh giá con đã nắm chắc bài.",
-  suggested_next: "Gợi ý cho lần sau: Cùng lấy số phần như nhau, chia nhiều phần hơn thì mỗi phần thế nào?", ai_lesson: { text: "AI có thể nói sai mà nghe rất chắc chắn." }, safety_notice: null,
+  suggested_next: "Thử hỏi con trong 2 phút: “Cùng một cái bánh, chia đều cho 3 người hay chia đều cho 4 người thì mỗi người được miếng to hơn? Vì sao hả con?”", ai_lesson: { text: "AI có thể nói sai mà nghe rất chắc chắn." }, safety_notice: null,
 };
 const disclaimer = "Tín hiệu luyện tập theo khái niệm từ phiên học ngắn, không phải điểm số hay đánh giá thành thạo.";
 type Story = StoryObj;

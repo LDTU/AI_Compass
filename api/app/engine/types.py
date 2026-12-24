@@ -52,6 +52,7 @@ class KnowledgeUnit:
     claim_kinds: tuple[str, ...] = ()
     is_core: bool = True
     order_index: int = 1
+    parent_prompt: str | None = None  # nội dung phát hành trước 0.3.0 chưa có
 
 
 @dataclass(frozen=True)

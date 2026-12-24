@@ -1,6 +1,6 @@
 # Bản nháp do đội soạn. Giáo viên cố vấn CHƯA duyệt (teacher_approved: false), nên seed_content.py từ chối
 # nạp nếu không có --allow-draft. Sửa nội dung thì tăng content_version.
-content_version: "0.2.0"
+content_version: "0.3.0"
 textbook_series: ket-noi-tri-thuc
 subject: toan
 grade: 4
@@ -24,6 +24,7 @@ concepts:
         claim_kinds: []
         naive_prompt: "Bơ cắt bánh miếng to miếng nhỏ có được không bạn nhỏ, hay phải cắt thế nào?"
         hint_text: "Nếu miếng to miếng nhỏ thì chia cho hai bạn có công bằng không?"
+        parent_prompt: "Chia cái bánh cho hai người, một miếng to, một miếng nhỏ. Mỗi người có được nửa cái bánh không con? Vì sao?"
         is_core: true
       - ku_id: ku_ps_tu_mau
         title: Ý nghĩa của tử số và mẫu số
@@ -32,6 +33,7 @@ concepts:
         claim_kinds: [shade]
         naive_prompt: "Một phân số có số ở trên và số ở dưới, mỗi số nói với mình điều gì vậy bạn nhỏ?"
         hint_text: "Đếm xem cả cái bánh có mấy phần, rồi đếm mấy phần đã được tô nhé."
+        parent_prompt: "Cái bánh cắt thành 8 miếng bằng nhau, con ăn 3 miếng. Con viết phân số chỉ phần đã ăn, rồi nói xem mỗi số cho biết điều gì nhé?"
         is_core: true
       - ku_id: ku_ps_bieu_dien
         title: Đọc và viết phân số từ hình vẽ
@@ -40,6 +42,7 @@ concepts:
         claim_kinds: [shade]
         naive_prompt: "Bạn nhỏ tô một hình rồi đọc phân số của hình đó cho Bơ nghe với!"
         hint_text: "Bấm vào thanh phân số để tô vài phần, rồi nói xem tô mấy phần trên tổng mấy phần."
+        parent_prompt: "Con gấp tờ giấy thành 4 phần bằng nhau, tô vài phần, rồi đọc phân số chỉ phần đã tô cho bố mẹ nghe nhé?"
         is_core: true
 
   - concept_id: so-sanh-phan-so
@@ -58,6 +61,7 @@ concepts:
         claim_kinds: [compare_same_den]
         naive_prompt: "Nếu hai phân số giống mẫu số thì mình xem số nào đây bạn nhỏ?"
         hint_text: "Nếu hai cái bánh được chia thành số phần bằng nhau, mình nhìn số phần được lấy nhé."
+        parent_prompt: "Hai cái bánh như nhau, cái nào cũng cắt thành 8 miếng bằng nhau. Lấy 3 miếng của cái này hay 5 miếng của cái kia thì được nhiều hơn? Con viết hai phân số đó ra nhé?"
         is_core: true
       - ku_id: ku_ss_cung_tu_quy_tac
         title: So sánh hai phân số cùng tử số
@@ -66,6 +70,7 @@ concepts:
         claim_kinds: [compare_same_num]
         naive_prompt: "Ơ, hai phân số có tử số bằng nhau thì cái nào lớn hơn nhỉ?"
         hint_text: "Cùng lấy số phần như nhau, chia thành nhiều phần hơn thì mỗi phần thế nào?"
+        parent_prompt: "Cùng một cái bánh, chia đều cho 3 người hay chia đều cho 4 người thì mỗi người được miếng to hơn? Vì sao hả con?"
         is_core: true
       - ku_id: ku_ss_vi_du
         title: Nêu được ví dụ so sánh đúng
@@ -74,6 +79,7 @@ concepts:
         claim_kinds: [compare_same_den, compare_same_num, compare_other]
         naive_prompt: "Bạn nhỏ cho Bơ xin một ví dụ so sánh hai phân số cụ thể đi!"
         hint_text: "Bạn nhỏ thử chọn hai phân số có cùng tử số hoặc cùng mẫu số nhé."
+        parent_prompt: "Con tự chọn hai phân số, rồi vẽ hai cái bánh to bằng nhau để chỉ cho bố mẹ thấy phân số nào lớn hơn nhé?"
         is_core: true
 
   - concept_id: phan-so-bang-nhau-rut-gon
@@ -92,6 +98,7 @@ concepts:
         claim_kinds: [equal]
         naive_prompt: "Bơ muốn tìm một phân số khác mà vẫn bằng phân số cũ, Bơ phải làm gì với hai số đây?"
         hint_text: "Cắt đôi mỗi miếng bánh thì số miếng lấy và tổng số miếng thay đổi thế nào?"
+        parent_prompt: "Con có nửa cái bánh, giờ cắt đôi miếng đó ra. Bánh của con có nhiều lên không? Lúc này mình viết phân số thế nào?"
         is_core: true
       - ku_id: ku_bang_nhau_chia
         title: Chia cả tử số và mẫu số cho cùng một số
@@ -100,6 +107,7 @@ concepts:
         claim_kinds: [equal]
         naive_prompt: "Các số trong phân số to quá, Bơ muốn chúng nhỏ lại mà phân số vẫn bằng thì làm sao?"
         hint_text: "Gộp các miếng bánh lại từng nhóm đều nhau, rồi đếm lại số nhóm nhé."
+        parent_prompt: "Cái bánh cắt thành 8 miếng bằng nhau, con lấy 4 miếng. Có cách nào nói gọn hơn là con lấy mấy phần cái bánh không?"
         is_core: true
       - ku_id: ku_rut_gon
         title: Rút gọn được một phân số
@@ -108,4 +116,5 @@ concepts:
         claim_kinds: [reduce, irreducible]
         naive_prompt: "Rút gọn phân số là làm gì vậy bạn nhỏ? Bạn nhỏ rút gọn thử một phân số cho Bơ xem!"
         hint_text: "Tìm một số mà cả tử số và mẫu số đều chia hết cho nó."
+        parent_prompt: "Vỉ trứng có 12 quả, nhà mình đã dùng 6 quả. Con viết phân số chỉ số trứng đã dùng, rồi rút gọn giúp bố mẹ nhé?"
         is_core: true

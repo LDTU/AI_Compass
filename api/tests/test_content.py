@@ -37,6 +37,7 @@ def test_audit_catches_mistakes():
     assert "A7" in edit(["misconceptions", m, "statement"], "Bơ nghĩ 1/3 bé hơn 1/2.")
     assert "A14" in edit(["misconceptions", m, "type"], "misunderstanding")
     assert "A17" in edit(["topic", "concepts", 1, "knowledge_units", 1, "hint_text"], "Nhớ là 1/3 bé hơn 1/2 nhé.")
+    assert "A17" in edit(["topic", "concepts", 1, "knowledge_units", 1, "parent_prompt"], "Con thấy 1/3 bé hơn 1/2 chưa?")
 
 
 def test_stock_covers_every_category_the_engine_uses():

@@ -97,7 +97,7 @@ def _concept(r: ConceptRow, version: str, kus, mcs, cards, items) -> Concept:
         kus=tuple(
             KnowledgeUnit(
                 k.id, k.code, k.title, k.naive_prompt, k.hint_text, k.evidence_type, tuple(k.claim_kinds_json),
-                k.is_core, k.order_index,
+                k.is_core, k.order_index, k.parent_prompt,
             )
             for k in kus
         ),

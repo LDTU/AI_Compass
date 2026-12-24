@@ -105,7 +105,7 @@ def audit_bundle(b: Bundle) -> list[Finding]:
                 fail("A16", k.ku_id, f"claim_kinds không hợp lệ: {sorted(bad)}")
             if k.evidence_type != "rule" and not k.claim_kinds:
                 fail("A16", k.ku_id, "KU chứng minh bằng ví dụ phải khai báo claim_kinds")
-            for text in (k.naive_prompt, k.hint_text):
+            for text in (k.naive_prompt, k.hint_text, k.parent_prompt):
                 text_ok(k.ku_id, text)
                 if extract_claims(text):
                     fail("A17", k.ku_id, "câu hỏi/gợi ý chứa mệnh đề toán, dễ lộ đáp án")
