@@ -88,8 +88,8 @@ async def seed(db: AsyncSession, bundle: Bundle, security: Security, login: str 
         db.add_all(
             KnowledgeUnitRow(
                 id=k.id, concept_id=c.id, code=k.code, title=k.title, goal=goals[k.code], evidence_type=k.evidence_type,
-                naive_prompt=k.naive_prompt, hint_text=k.hint_text, claim_kinds_json=list(k.claim_kinds), is_core=k.is_core,
-                order_index=k.order_index,
+                naive_prompt=k.naive_prompt, hint_text=k.hint_text, parent_prompt=k.parent_prompt,
+                claim_kinds_json=list(k.claim_kinds), is_core=k.is_core, order_index=k.order_index,
             )
             for k in c.kus
         )  # fmt: skip

@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { button, call, enter, family, RULES, say, signIn, startLesson, toChallenge } from "./helpers";
 
@@ -239,6 +240,63 @@ test("chỉ dùng bàn phím: sang bước mới thì focus đi theo, không rơ
   await page.getByRole("dialog").getByRole("button", { name: "Nghỉ" }).focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: /^(Bơ nghỉ một lát|Thẻ Sự Thật)$/ })).toBeFocused();
+});
+
+test("điện thoại: Bơ hiểu thêm một phần thì icon Sổ tay có dấu, mở ra xem là hết", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await startLesson(page, (await family()).kid);
+  const news = button(page, "Sổ tay Bơ, có phần Bơ mới hiểu");
+  await expect(news).toHaveCount(0);
+  // Lời giảng được chấm ở nền theo cặp nên Sổ tay cập nhật ở lượt sau đó
+  for (const line of [RULES[0]!, "mình nghĩ vậy đó", "tại vì nó như vậy"]) await say(page, line);
+  await expect(page.getByText(/^Bơ đã hiểu “So sánh hai phân số/)).toHaveCount(1);
+  await news.click();
+  await page.getByRole("dialog").getByText("Bơ đã hiểu").first().waitFor();
+  await page.getByRole("dialog").getByRole("button", { name: "Đóng" }).click();
+  await expect(news).toHaveCount(0);
+  await expect(button(page, "Sổ tay Bơ")).toBeVisible();
+});
+
+test("giáo viên tạo lớp rồi chép được tin nhắn mời phụ huynh", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/register/");
+  await page.getByLabel("Bạn là").selectOption("teacher");
+  await page.getByLabel("Tên hiển thị").fill("Cô Hoa");
+  await page.getByLabel("Email hoặc số điện thoại").fill(`${crypto.randomUUID()}@example.com`);
+  await page.getByLabel("Mật khẩu").fill("mat-khau-1");
+  await page.getByLabel("Mã mời giáo viên").fill("GIAOVIEN");
+  await button(page, "Tạo tài khoản").click();
+  await page.getByLabel("Thêm lớp").fill("4A3");
+  await button(page, "Tạo lớp").click();
+  await button(page, "Chép tin nhắn mời phụ huynh").click();
+  await expect(page.getByRole("status")).toContainText("Đã chép");
+  const code = (await page.locator("strong").textContent())!;
+  const sent = await page.evaluate(() => navigator.clipboard.readText());
+  for (const part of ["lớp 4A3", code, "Cô Hoa", new URL("/", page.url()).href]) expect(sent).toContain(part);
+  await expect(page.getByText(sent.split("\n")[0]!)).toBeVisible();
+
+  // Máy không cho chép (trình duyệt trong Zalo): vẫn đưa tin nhắn ra để chép tay
+  await page.evaluate(() => Object.defineProperty(navigator, "clipboard", { value: undefined }));
+  await button(page, "Chép tin nhắn mời phụ huynh").click();
+  await expect(page.getByText("Máy không cho chép tự động")).toBeVisible();
+  await expect(page.getByText(sent.split("\n")[0]!)).toBeVisible();
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
+});
+
+test("trang đầu: trả lời xong thấy Thẻ Sự Thật, xem được báo cáo mẫu khi chưa có tài khoản", async ({ page }) => {
+  await page.goto("/");
+  for (const answer of ["Bơ nói đúng", "Bơ nói sai"]) {
+    await button(page, answer).click();
+    await expect(page.getByRole("heading", { name: "Thẻ Sự Thật" })).toBeFocused();
+    await button(page, "Xem lại từ đầu").click();
+  }
+  await button(page, "Xem báo cáo mẫu").first().click();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet.getByText("Buổi học minh họa")).toBeVisible();
+  await expect(sheet.getByText("Thử hỏi con trong 2 phút")).toBeVisible();
+  await sheet.getByRole("button", { name: "Đóng" }).click();
+  await expect(sheet).toHaveCount(0);
 });
 
 test("đồng ý: nút luôn bấm được và nói rõ còn thiếu gì", async ({ page }) => {

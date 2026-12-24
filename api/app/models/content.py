@@ -55,6 +55,7 @@ class KnowledgeUnitRow(Base):
     evidence_type: Mapped[str] = mapped_column(Text, server_default=FetchedValue())
     naive_prompt: Mapped[str] = mapped_column(Text)
     hint_text: Mapped[str] = mapped_column(Text)
+    parent_prompt: Mapped[str | None] = mapped_column(Text)
     claim_kinds_json: Mapped[Any] = mapped_column(JSONB(none_as_null=True), server_default=FetchedValue())
     is_core: Mapped[bool] = mapped_column(Boolean, server_default=FetchedValue())
     order_index: Mapped[int] = mapped_column(SmallInteger)

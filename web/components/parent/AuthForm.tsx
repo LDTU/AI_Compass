@@ -63,7 +63,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
         <Field id="password" type="password" label={t.password} hint={signup ? t.passwordHint : undefined} error={errors.password?.message} autoComplete={signup ? "new-password" : "current-password"} {...register("password")} />
         {teacher && <Field id="teacher_invite_code" label={t.inviteCode} hint={t.inviteCodeHint} {...register("teacher_invite_code")} />}
         <Problem error={failure} />
-        <Button type="submit" isDisabled={isSubmitting}>{signup ? t.register : t.login}</Button>
+        <Button type="submit" isBusy={isSubmitting}>{signup ? t.register : t.login}</Button>
       </form>
       <p>
         {signup ? t.hasAccount : t.noAccount}{" "}

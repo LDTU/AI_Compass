@@ -153,7 +153,8 @@ CREATE TABLE knowledge_units (
   evidence_type TEXT NOT NULL DEFAULT 'rule'
                 CHECK (evidence_type IN ('representation','rule','comparison')),
   naive_prompt  TEXT NOT NULL CHECK (char_length(naive_prompt) <= 160),-- câu hỏi ngây ngô của Bơ, KHÔNG chứa đáp án
-  hint_text     TEXT NOT NULL CHECK (char_length(hint_text) <= 200),   -- gợi ý Sổ tay
+  hint_text     TEXT NOT NULL CHECK (char_length(hint_text) <= 200),   -- gợi ý Sổ tay, nói với bé
+  parent_prompt TEXT CHECK (char_length(parent_prompt) <= 200),        -- câu bố mẹ hỏi con ở nhà; trống ở nội dung phát hành trước 0.3.0
   claim_kinds_json JSONB NOT NULL DEFAULT '[]' CHECK (jsonb_typeof(claim_kinds_json) = 'array'), -- loại mệnh đề math_check thuộc KU này (§11.2.6)
   is_core       BOOLEAN NOT NULL DEFAULT true,
   order_index   SMALLINT NOT NULL CHECK (order_index BETWEEN 1 AND 5), -- tối đa 5 KU/khái niệm

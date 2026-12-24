@@ -138,7 +138,7 @@ export function Consent() {
           </Card>
         );
       })}
-      {!leaving && offered.length > 0 && (
+      {data && !leaving && offered.length > 0 && (
         <>
           {todo && <Notice tone={recipient && todo === t.checkRecipient(recipient.name) ? "info" : "warn"}>{todo}</Notice>}
           <Button onPress={proceed}>{t.submit}</Button>

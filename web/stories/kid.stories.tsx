@@ -52,7 +52,7 @@ export const NutBam: Story = {
       <Button tone="paper">Nghỉ</Button>
       <Button isDisabled>Đang chờ</Button>
       <Button tone="quiet">Bỏ qua bước này</Button>
-      <div className="flex gap-4"><IconButton name="keyboard" label="Gõ chữ" showLabel /><IconButton name="bar" label="Tô hình" showLabel /></div>
+      <div className="flex gap-4"><IconButton name="keyboard" label="Gõ chữ" showLabel /><IconButton name="bar" label="Tô hình" showLabel /><IconButton name="notebook" label="Sổ tay Bơ, có phần Bơ mới hiểu" news /></div>
       <Notice>Thông tin thường</Notice>
       <Notice tone="warn">Ơ, mạng chập chờn rồi.</Notice>
     </div>

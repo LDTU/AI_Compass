@@ -33,7 +33,9 @@ class Settings(BaseSettings):
     llm_price_in_usd_per_mtok: float = 0.10
     llm_price_out_usd_per_mtok: float = 0.50
     usd_vnd: float = 26_000
-    analyzer_timeout_s: float = 1.2
+    analyzer_timeout_s: float = 2.0  # lượt bé đang chờ Bơ trả lời
+    # Lượt chấm nền. Để rời khỏi hạn trên: lượt sau có thể phải chờ lời gọi nền này xong rồi mới chấm được
+    analyzer_background_timeout_s: float = 3.6
 
     voice_provider: Literal["mock", "zen", "commercial"] = "mock"
     voice_id: str = "bo_v1"

@@ -413,7 +413,7 @@ Sự mơ hồ lớn nhất của các sản phẩm giáo dục AI là dùng mộ
 
 **Cách hoạt động thực tế:**
 
-1. Giáo viên champion nhận link giao bài cho lớp (20–30 HS), chọn 1 trong 3 khái niệm đã duyệt. *(v2.3: ứng dụng tạo lớp và mã mời 6 ký tự; hạn nộp và lời nhắn bài do giáo viên ghi trong nhóm lớp, MVP không lưu.)*
+1. Giáo viên champion nhận link giao bài cho lớp (20–30 HS), chọn 1 trong 3 khái niệm đã duyệt. *(v2.3: ứng dụng tạo lớp và mã mời 6 ký tự; màn Lớp học có nút chép sẵn tin nhắn mời gồm link, mã lớp và cách bắt đầu để dán vào nhóm Zalo; hạn nộp do giáo viên tự ghi thêm, MVP không lưu.)*
 2. Phụ huynh ký consent (kèm assent của trẻ từ 7 tuổi), ghi rõ **tên giáo viên nhận CSV**.
 3. Trẻ làm bài tại nhà: 5–8 phút, một khái niệm, đúng luồng 5 pha.
 4. Đội gửi lại CSV/Google Sheet **read-only** tổng hợp lỗ hổng chung của lớp trước buổi sau.
@@ -872,7 +872,7 @@ Biên gộp trên **chưa trừ**: phí thanh toán (3–5% khi có cổng), ho�
 > **4 nguyên tắc kiến trúc không được phá:**
 > 1. **Toán học do code quyết định, LLM chỉ diễn đạt.** Phép so sánh, rút gọn và đáp án Quiz được tính bằng `fractions.Fraction` và luật tất định. LLM không bao giờ "đoán" toán.
 > 2. **Không lộ dữ liệu ra ngoài khi chưa lọc.** `Local Safety & PII Redactor` chạy trước **mọi** lời gọi LLM. Tên thật của trẻ không bao giờ có trong prompt hay lệnh TTS.
-> 3. **Không chặn phiên học.** Mỗi chỗ có thể treo (Analyzer chậm, trẻ im lặng, chưa đạt gate, STT kém) đều có hạn mức và đường thoát tất định: `timeout 1,2s`, `unclear`, `gate_timeout`, stock line.
+> 3. **Không chặn phiên học.** Mỗi chỗ có thể treo (Analyzer chậm, trẻ im lặng, chưa đạt gate, STT kém) đều có hạn mức và đường thoát tất định: `timeout 2s`, `unclear`, `gate_timeout`, stock line.
 > 4. **Không có nội dung chưa duyệt đến tay trẻ.** Nội dung sư phạm chỉ được đọc từ kho tĩnh đã có `content_version` và người duyệt. Bản nháp do AI sinh nằm cách ly trong `content_drafts`.
 
 ---
@@ -913,7 +913,7 @@ flowchart LR
     GUARD["Local Safety & PII Redactor<br/>(regex + từ khóa, dưới 10ms)"]
     NORM["math_check.py<br/>(chuẩn hóa ba phần tư → 3/4 + Fraction)"]
     TE["Turn Engine<br/>(State Machine 2 tầng)"]
-    AN["Analyzer có điều kiện<br/>(model nhỏ, JSON ≤ 100 token, timeout 1,2s)"]
+    AN["Analyzer có điều kiện<br/>(model nhỏ, JSON ≤ 100 token, timeout 2s)"]
     BO["Bơ Speaker<br/>(LLM streaming, persona Bơ)"]
     OUT["Output Rule Check<br/>(kiểm từng câu)"]
     STOCK["Stock Lines<br/>(câu soạn sẵn + audio cache ≥ 50% lượt)"]
@@ -947,7 +947,7 @@ flowchart LR
   TE -->|"Đường 1 · TEACHING thường: 1 call"| BO
   TE -->|"Đường 2 · CHALLENGE_ACTIVE / QUIZ / chuyển pha"| AN
   AN -->|"JSON enum hợp lệ"| TE
-  AN -->|"timeout 1,2s hoặc không chắc → unclear"| STOCK
+  AN -->|"timeout 2s hoặc không chắc → unclear"| STOCK
   TE -.->|"async micro-batch 2 lượt (flush 3s trước gate)"| AN
   TE -->|"stock hit"| STOCK
   TE -->|"Thẻ Sự Thật tĩnh (không qua LLM)"| SSE
@@ -976,7 +976,7 @@ flowchart LR
 | `engine/safety_guard.py` | PII Redactor đầu vào, phân loại rủi ro, Output Rule Check đầu ra | Không | < 10ms/lượt |
 | `engine/math_check.py` | Chuẩn hóa số và phân số tiếng Việt, kiểm chứng mệnh đề bằng `Fraction`, nhận diện lỗi sai tất định | Không | < 5ms |
 | `engine/turn_engine.py` | State Machine 2 tầng, chọn `action`, Mastery Gate, `gate_timeout`, xử lý ngoại lệ | Không | < 20ms |
-| `engine/analyzer.py` | Phân loại ý định và trạng thái KU, trả JSON ≤ 100 token | Có (model nhỏ) | timeout cứng 1,2s |
+| `engine/analyzer.py` | Phân loại ý định và trạng thái KU, trả JSON ≤ 100 token | Có (model nhỏ) | timeout cứng 2s (nền 3,6s) |
 | `engine/bo_speaker.py` | Sinh lời Bơ ≤ 2 câu, streaming | Có | TTFT p50 0,3s |
 | `engine/quiz_engine.py` | Chọn câu hỏi và chốt đáp án của Bơ, 100% tất định (trả JSON thường) | Không (MVP dùng template trích `evidence_quote`) | < 5ms |
 | `engine/reporter.py` | Báo cáo text template (P0), Voice Note template (P1), CSV script | Không (MVP bỏ Grader LLM async) | Async |
@@ -1032,7 +1032,7 @@ sequenceDiagram
     G->>T: masked_text + kết quả Fraction từ text gốc
     T->>T: Cập nhật memory tất định nếu có mệnh đề kiểm chứng được
     alt Đường 2: CHALLENGE_ACTIVE, QUIZ_REPAIR hoặc chuyển pha (flush Analyzer đang chạy tối đa 3s)
-      T->>A: masked_text + KU alias + lỗi sai của khái niệm (timeout 1,2s)
+      T->>A: masked_text + KU alias + lỗi sai của khái niệm (timeout 2s)
       alt Timeout hoặc Analyzer không chắc
         A-->>T: status = unclear (không phạt, không ghi taught_wrong)
         T->>S: Stock line ASK_REPEAT theo ngữ cảnh pha
@@ -1073,10 +1073,11 @@ sequenceDiagram
 | Nhánh | Điều kiện kích hoạt | Hành vi | Gọi LLM? | Dữ liệu ghi |
 |---|---|---|---|---|
 | **Local PII block** | Redactor phát hiện SĐT, email, địa chỉ, tên trường, ngày sinh, họ tên thật hoặc từ cấm hoặc tín hiệu rủi ro | Không gửi gì ra ngoài. Phát stock line (vd: *"Bơ không cần biết số điện thoại đâu, mình quay lại bài phân số nha!"*) | **Không** | `turns.pii_blocked = true`, `masked_text` đã che, `safety_events` |
-| **`unclear`** | Analyzer quá 1,2s, JSON lỗi parse, KU alias không hợp lệ, hoặc Analyzer tự trả `unclear` | Stock line hỏi lại. KU giữ nguyên trạng thái cũ (`unclear` chỉ ghi đè `not_taught`) | Có call nhưng bỏ kết quả | `turns.eval_json->>'result_status' ∈ {timeout, parse_error, unclear}` *(tách sang `turn_evaluations` từ GĐ2)* |
+| **`unclear`** | Analyzer quá 2s, JSON lỗi parse, KU alias không hợp lệ, hoặc Analyzer tự trả `unclear` | Stock line hỏi lại. KU giữ nguyên trạng thái cũ (`unclear` chỉ ghi đè `not_taught`) | Có call nhưng bỏ kết quả | `turns.eval_json->>'result_status' ∈ {timeout, parse_error, unclear}` *(tách sang `turn_evaluations` từ GĐ2)* |
 | **Thẻ Sự Thật tĩnh** | Kết thúc `CHALLENGE_ACTIVE`: bé bắt được lỗi, hoặc đã hết 2 lượt | Gửi sự kiện `truth_card` với nội dung **nguyên văn** từ `knowledge_cards` và audio dựng sẵn bằng giọng người dẫn | **Không** | `challenges.truth_card_id`, `turns.speaker = 'system'` |
 | **Đường 1** | `TEACHING` thường | 1 bước sinh phản hồi (LLM hoặc stock), Analyzer chạy nền | 0–1 | `turns.analyzer_mode = 'async'` |
 | **Đường 2** | `CHALLENGE_ACTIVE`, `REINFORCE`, giải thích `QUIZ`, `PHASE_TRANSITION` | Analyzer chạy đồng bộ rồi mới đến Bơ hoặc stock | 1–2 | `turns.analyzer_mode = 'sync'` |
+| **Bắt lỗi có bằng chứng** | `CHALLENGE_ACTIVE`, code tự kết luận được `caught_and_explained` (§11.5.2) | Không chờ Analyzer, hiện Thẻ Sự Thật ngay. Lượt vào hàng đợi chấm nền để vẫn dò tín hiệu `safety` | 1, chạy nền | `turns.analyzer_mode = 'async'` |
 
 ### 10.4. Ngân sách độ trễ theo tầng (p50 & p90 end-to-end)
 
@@ -1088,7 +1089,7 @@ sequenceDiagram
 |---|---:|---:|---|
 | ① Upload clip + STT batch | 0,60 | 1,00 | Clip theo câu 2–8s, Opus/AAC mono, server gần (Singapore) |
 | ② Local Guard + Chuẩn hóa + Turn Engine | 0,03 | 0,05 | Python thuần, regex biên dịch sẵn, KU cache trong process |
-| ③ Analyzer đồng bộ *(chỉ Đường 2)* | 0,75 | 1,00 | Model nhỏ, `max_tokens = 300`, **cắt cứng ở 1,2s** |
+| ③ Analyzer đồng bộ *(chỉ Đường 2)* | 0,75 | 1,00 | Model nhỏ, `max_tokens = 300`, **cắt cứng ở 2s** |
 | ④ Bơ Speaker TTFT | 0,30 | 0,60 | Model nhỏ, prompt caching, không gửi lịch sử thô |
 | ⑤ Hoàn tất câu đầu + Output Check | 0,20 | 0,40 | Câu đầu ≤ 15 từ, check < 5ms |
 | ⑥ TTS chunk đầu tiên | 0,30 | 0,50 | TTS theo câu, không chờ cả đoạn |
@@ -1103,7 +1104,7 @@ sequenceDiagram
 | `CHALLENGE_ACTIVE` / `QUIZ` / chuyển pha (Đường 2, 2 call) | ①②③④⑤⑥⑦ | **~2,3s** | **≤ 3,8s** |
 | `PHASE_TRANSITION` có lượt chờ chấm (thêm tối đa 1 call dọn hàng đợi) | ①②③ × 2 ④⑤⑥⑦ | ~3,0s | **≤ 4,5s** |
 | Đường 2 kết thúc bằng stock (`CHALLENGE_ACTIVE` thường gặp) | ①②③ + audio tĩnh | ~1,5s | ≤ 2,3s |
-| Nhánh `unclear` do timeout | ①② + 1,2s + audio tĩnh | ~2,0s | ≤ 2,4s |
+| Nhánh `unclear` do timeout | ①② + 2s + audio tĩnh | ~2,8s | ≤ 3,2s |
 | Nhánh Local PII block | ①② + audio tĩnh | ~0,8s | ≤ 1,3s |
 | Thẻ Sự Thật tĩnh | ①②③ + audio dựng sẵn | ~1,5s | ≤ 2,3s |
 | Đầu vào text / widget (bỏ chặng ①) | Đường 1 / Đường 2 | ~0,9s / ~1,7s | ≤ 1,8s / ≤ 2,8s |
@@ -1258,9 +1259,9 @@ def gate_passed(memory: dict[UUID, MemoryItem], core_ku_ids: list[UUID]) -> bool
 | Thuộc tính | Giá trị |
 |---|---|
 | Model | Model nhỏ/nhanh, **tách biệt** với Bơ Speaker (khác prompt, khác client, có thể khác model) |
-| Chạy đồng bộ ở | `CHALLENGE_ACTIVE`, `REINFORCE` (nếu nói), giải thích `QUIZ`, `PHASE_TRANSITION` |
+| Chạy đồng bộ ở | `CHALLENGE_ACTIVE` (trừ khi code đã tự kết luận, §11.5.2), `REINFORCE` (nếu nói), giải thích `QUIZ`, `PHASE_TRANSITION` |
 | Chạy async ở | `TEACHING` thường, micro-batch 2 lượt/call. Hàng đợi chính là bảng `turns` (`analyzer_mode = 'async'` và `eval_json IS NULL`), nên tiến trình chết giữa chừng không mất việc; hạn giờ nền 3,6s |
-| Timeout | **1,2s** (`asyncio.wait_for`), quá hạn → `unclear` |
+| Timeout | **2s** khi bé đang chờ (`ANALYZER_TIMEOUT_S`), quá hạn → `unclear`. Lượt nền có hạn riêng **3,6s** (`ANALYZER_BACKGROUND_TIMEOUT_S`), không nới theo: lượt sau có thể phải chờ lời gọi nền xong mới chấm được |
 | Đầu ra | JSON theo schema, khoảng 65 token/lượt; `max_tokens = 300` để JSON 2 lượt không bị cắt giữa chừng |
 | Tham số sinh | `temperature = 0` với API kiểu OpenAI đã tắt suy luận; Claude và model có suy luận từ chối tham số này nên không gửi |
 | **Không nhận** | `correct_explanation`, `knowledge_cards.rule_text / example_text`, đáp án Quiz, tên thật |
@@ -1778,6 +1779,8 @@ def pick_fake_fact(concept_id, memory, history) -> Misconception | None:
 
 Nếu Analyzer báo `caught_and_explained` nhưng `math_check` thấy mệnh đề bé nêu **sai**, hạ xuống `suspected_only`.
 
+**Code tự kết luận, không chờ Analyzer:** bé nêu mệnh đề đúng cùng loại với câu Bơ nói sai, không kèm mệnh đề sai nào, và có lý do ("vì…", "nghĩa là…" + ít nhất 3 từ). Khi đó Analyzer nói gì thì kết luận cũng là `caught_and_explained`, nên thẻ hiện ngay và lượt được chấm nền.
+
 #### 11.5.3. Nghi thức chốt kiến thức 2 bước (không phá vai Bơ)
 
 ```text
@@ -1985,7 +1988,7 @@ Do **Post-session Async Job** sinh ra sau `POST /end`. Job chạy in-process (`a
 
 ```json
 {
-  "template_version": "report-v1",
+  "template_version": "report-v2",
   "nickname": "Mèo Mun",
   "concept": { "code": "so-sanh-phan-so", "name": "So sánh phân số", "content_version": "1.0.0" },
   "duration_minutes": 6,
@@ -2001,12 +2004,14 @@ Do **Post-session Async Job** sinh ra sau `POST /end`. Job chạy in-process (`a
   "evidence_notes": [],
   "gate_timeout": false,
   "uncertainty_note": "Đây là tín hiệu từ 1 buổi khoảng 6 phút, chưa phải đánh giá con đã nắm chắc bài.",
-  "suggested_next": "Gợi ý cho lần sau: Cùng lấy số phần như nhau, chia thành nhiều phần hơn thì mỗi phần thế nào?",
+  "suggested_next": "Thử hỏi con trong 2 phút: “Cùng một cái bánh, chia đều cho 3 người hay chia đều cho 4 người thì mỗi người được miếng to hơn? Vì sao hả con?”",
   "ai_lesson": { "code": "AI-1", "stock_line_id": "AI_LESSON_CONFIDENT_WRONG_01",
                  "text": "Hôm nay con thấy rồi: AI có thể nói sai mà nghe rất chắc chắn. Mình luôn kiểm tra lại nhé!" },
   "safety_notice": null
 }
 ```
+
+**`suggested_next`** là `parent_prompt` của KU cần ôn: ưu tiên KU bé dạy sai, rồi tới KU còn mờ hoặc chưa dạy. Câu này viết cho bố mẹ, bằng tình huống trong nhà mà người lớn tự biết câu trả lời, nên không dùng lại `hint_text` (gợi ý Bơ nói với bé). Không còn KU nào cần ôn thì mời sang khái niệm tiếp theo.
 
 **Luật chọn `ai_lesson` (tất định, v2.2):** ưu tiên AI-2 nếu có `quiz_attempts.reason_code = 'TAUGHT_WRONG'` và bé đã sửa được (`repair_status = 'explained'`); nếu không, AI-1 nếu `challenges.mode = 'fake_fact'`; nếu không, AI-3 nếu có ít nhất 1 `kid_verification_accurate = true`; nếu không có khoảnh khắc nào, bỏ trống (không chèn câu chung chung).
 
@@ -2072,7 +2077,7 @@ WHERE cm.class_id = :class_id;
 
 | Giai đoạn | Nguồn nội dung | Công cụ | Trạng thái trong MVP |
 |---|---|---|---|
-| **1 (MVP)** | Đội + giáo viên cố vấn soạn **YAML** trong `content/toan4-phan-so/` | Git PR + checklist duyệt của giáo viên → `scripts/seed_content.py` chạy **cùng bộ kiểm toán** `content/audit.py` → phát hành | **Xây thật** |
+| **1 (MVP)** | Đội + giáo viên cố vấn soạn **YAML** trong `content/toan4-phan-so/` | Git PR + phiếu duyệt của giáo viên (`scripts/export_review_sheet.py` xuất toàn bộ nội dung ra một file HTML in được) → `scripts/seed_content.py` chạy **cùng bộ kiểm toán** `content/audit.py` → phát hành | **Xây thật** |
 | **2 (D2C)** | Mở rộng thư viện GDPT 2018 + bài ôn cá nhân hóa ghép từ `practice_signals` / `student_memory_items` | AI sinh nháp → `content_drafts` → giáo viên cộng tác duyệt | **Chỉ thiết kế schema** |
 | **3 (B2B)** | Giáo viên/trường tải tài liệu riêng | AI + kiểm toán → giáo viên **"Duyệt phát hành" (1–2 phút)** → kho tĩnh theo `school_id` | **Chỉ thiết kế schema** |
 
@@ -2118,7 +2123,7 @@ Bài ôn cá nhân hóa ở Giai đoạn 2 **chỉ ghép lại các `quiz_items`
 | A14 | Mỗi KU lõi có ≥ 1 `fake_fact`, nếu không thử thách có thể không mở được | Chặn |
 | A15 | Mỗi KU lõi có ≥ 2 câu quiz, để buổi sau không lặp câu | Chặn |
 | A16 | `claim_kinds` hợp lệ; KU `comparison`/`representation` phải khai báo; `detector_json.kind` có thật | Chặn |
-| A17 | `naive_prompt`, `hint_text` không chứa mệnh đề toán (dễ lộ đáp án) | Cảnh báo |
+| A17 | `naive_prompt`, `hint_text`, `parent_prompt` không chứa mệnh đề toán (dễ lộ đáp án) | Chặn |
 | A18 | Mỗi KU có Thẻ Sự Thật, vì mọi câu Bơ sai đều cần thẻ để đính chính | Chặn |
 | S1–S6 | `stock_lines.yaml`: đủ số câu mỗi nhóm, mã không trùng, không biến, không đại từ đoán giới tính, từ ngữ phù hợp, không mệnh đề toán | Chặn |
 
@@ -2154,7 +2159,7 @@ def publish(draft_id, reviewer_id):
 - Enum dùng `TEXT + CHECK`, dễ migrate hơn kiểu `ENUM`. Thời gian là `TIMESTAMPTZ` (UTC). Khóa chính là `UUID` (`gen_random_uuid()`, có sẵn từ PG13). Bảng log tăng nhanh dùng `BIGINT IDENTITY`.
 - **Không có cột lưu audio.** Tên thật chỉ có ở `users.real_name_encrypted` (AES-256-GCM; ở giai đoạn mở rộng chuyển sang KMS envelope theo từng bản ghi và tách role truy cập giải mã riêng).
 - Xóa dữ liệu trẻ: xóa dòng `users` của bé sẽ `CASCADE` sang dữ liệu học tập. Riêng `llm_usage` giữ `family_id` (không FK) và `session_id SET NULL` để không mất khả năng đối soát trần `36.000đ/hộ/tháng`. `deletion_requests` không có FK để còn lại làm vết kiểm toán.
-- Migration bằng **Alembic**. DDL Khối A dưới đây là nguồn chuẩn cho revision 0001 ở MVP.
+- Migration bằng **Alembic**. DDL Khối A dưới đây là nguồn chuẩn cho revision 0001 ở MVP. Đổi DDL sau khi đã có người dựng DB thì viết thêm một revision (0002, 0003…) dùng `IF NOT EXISTS`, để DB cũ lẫn DB mới đều ra cùng một kết quả.
 
 ### 12.2. DDL đầy đủ
 
@@ -2314,7 +2319,8 @@ CREATE TABLE knowledge_units (
   evidence_type TEXT NOT NULL DEFAULT 'rule'
                 CHECK (evidence_type IN ('representation','rule','comparison')),
   naive_prompt  TEXT NOT NULL CHECK (char_length(naive_prompt) <= 160),-- câu hỏi ngây ngô của Bơ, KHÔNG chứa đáp án
-  hint_text     TEXT NOT NULL CHECK (char_length(hint_text) <= 200),   -- gợi ý Sổ tay
+  hint_text     TEXT NOT NULL CHECK (char_length(hint_text) <= 200),   -- gợi ý Sổ tay, nói với bé
+  parent_prompt TEXT CHECK (char_length(parent_prompt) <= 200),        -- câu bố mẹ hỏi con ở nhà; trống ở nội dung phát hành trước 0.3.0
   claim_kinds_json JSONB NOT NULL DEFAULT '[]' CHECK (jsonb_typeof(claim_kinds_json) = 'array'), -- loại mệnh đề math_check thuộc KU này (§11.2.6)
   is_core       BOOLEAN NOT NULL DEFAULT true,
   order_index   SMALLINT NOT NULL CHECK (order_index BETWEEN 1 AND 5), -- tối đa 5 KU/khái niệm
@@ -3260,7 +3266,7 @@ AI_Compass/
 │   │   │   ├── turn_engine.py       # state machine 2 tầng, gate, trần phiên, ngoại lệ
 │   │   │   ├── math_check.py        # chuẩn hóa tiếng Việt + Fraction + stance + detector
 │   │   │   ├── evidence.py          # bằng chứng → cập nhật bộ nhớ (§11.2.3, §11.2.6)
-│   │   │   ├── analyzer.py          # analyzer-output-v2, hạn giờ 1,2s, hậu kiểm V1–V9
+│   │   │   ├── analyzer.py          # analyzer-output-v2, hạn giờ 2s (nền 3,6s), hậu kiểm V1–V9
 │   │   │   ├── intents.py           # regex bí bài / xin giải hộ / ngoài bài
 │   │   │   ├── bo_speaker.py        # streaming + Output Rule Check R1–R7
 │   │   │   ├── quiz_engine.py · safety_guard.py · stock_lines.py · contexts.py · types.py
@@ -3286,7 +3292,7 @@ AI_Compass/
 │   ├── stories/ · .storybook/ · tests/ · e2e/
 │   ├── scripts/                     # build-sw · check-bundle · serve · make-icons
 │   └── nginx.conf · Dockerfile
-├── scripts/                         # seed_content · build_stock_tts · export_champion_csv · voice_spike_eval
+├── scripts/                         # seed_content · export_review_sheet · build_stock_tts · export_champion_csv · voice_spike_eval
 │                                    # gen_env · check_plan_sync · process_deletions · purge_old_text · list_safety_queue
 └── docs/                            # bản này · state-machine · runbook-demo · incident-runbook · safeguarding-runbook
                                      # privacy-dpia · prepost_items · reviews/
@@ -3448,7 +3454,7 @@ AI_Compass/
 | Nhãn nút chính | Baloo 2 | 20 px | 700 | 1,25 |
 | Nội dung thường (bé) | Nunito | **18 px** (tối thiểu) | 500 | 1,55 |
 | Phân số trong câu | Nunito, `font-variant-numeric: tabular-nums` | như chữ chứa nó | 700 | — |
-| Phía phụ huynh | Nunito | 16 / 17 px | 400–600 | 1,55 |
+| Phía phụ huynh | Nunito | 17 px | 500–700 | 1,55 |
 
 - **Line-height ≥ 1,5** cho chữ tiếng Việt có dấu chồng; kiểm bằng ảnh chụp các chuỗi "Ừmmm, để Bơ nghĩ xíu…", "ặ ẫ ỗ ữ ợ".
 - Phân số trong Thẻ Sự Thật và Quiz hiển thị **dạng chồng** (tử trên, gạch ngang, mẫu dưới) bằng component `<Frac n={1} d={3}/>`, vì SGK lớp 4 viết như vậy; trong bong bóng lời thoại dùng dạng `1/3` để không vỡ dòng.
@@ -3518,6 +3524,9 @@ Có nút tắt hiệu ứng âm thanh riêng (giữ giọng Bơ). Tổng dung l�
   --text-body-kid: 1.125rem; /* 18px */
   --radius-card: 1.5rem;
   --radius-bubble: 1.25rem;
+  --radius-panel: 1rem;      /* thẻ người lớn, nút hình */
+  --radius-field: 0.75rem;   /* ô nhập, thông báo, thanh để tô */
+  --radius-bar: 0.5rem;      /* thanh phân số nhỏ, tiến trình */
   --shadow-press: 0 5px 0 rgb(43 42 51 / 0.16);
 
   --size-ptt: 5.5rem;        /* 88px */
@@ -3554,7 +3563,7 @@ Có nút tắt hiệu ứng âm thanh riêng (giữ giọng Bơ). Tổng dung l�
 | Thả nút → chờ phản hồi | `thinking` (mắt nhìn lên, hạt bơ xoay chậm) + tiếng đệm | Che độ trễ §10.4 |
 | `event: sentence` + `audio` đang phát | `talking`, miệng theo biên độ âm thanh | §14.7.3 |
 | `done.concept_state = TAUGHT_WRONG` / `ECHO_CHECK` | `confused` nhẹ (vẫn tò mò) | Không có vẻ "bé sai" |
-| Ô Sổ tay → "Bơ đã hiểu" | `happy` + trigger `celebrate` (ngắn ≤ 1,2 s) | — |
+| Ô Sổ tay → "Bơ đã hiểu" | `happy` + trigger `celebrate` (ngắn ≤ 1,2 s) | Điện thoại: icon Sổ tay có dấu ✓ tới khi bé mở ra xem. Sổ tay đang khóa thì không hiện dấu |
 | `CHALLENGE_ANNOUNCE` / `CHALLENGE_ACTIVE` | `detective` (đeo kính lúp, nền chuyển tông tím) | Báo trước bằng hình ảnh, khớp §11.5.1 |
 | Bơ nói `FAKE_FACT` | `proud` (tự tin thái quá — hài hước) | Giúp bé nhận ra "tự tin ≠ đúng" |
 | `truth_card` | Bơ thu nhỏ sang góc, ngước nhìn thẻ | Thẻ là "giọng hệ thống", Bơ không đọc thẻ |
@@ -3601,6 +3610,8 @@ Lý do: H1 (trẻ thích dạy Bơ) cần được kiểm ở Wizard-of-Oz **tr�
 | P1 | **Đồng ý** (nhiều scope) + màn **assent cho bé** (hình Bơ, 3 câu ngắn) | Phụ huynh + bé | Đồng ý từng mục | Hiển thị nguyên văn `recipient_name` (§13.3) |
 | P2 | **Báo cáo** | Phụ huynh | Đọc trong ≤ 60 s; "Nghe Bơ kể" (P1) | Banner `safety_notice` L3 |
 | P3 | **Dữ liệu của con** | Phụ huynh | Thu hồi / yêu cầu xóa | — |
+| T1 | **Lớp học** | Giáo viên | Tạo lớp; chép tin nhắn mời phụ huynh | Máy không cho chép → hiện nguyên văn để chép tay |
+| X0 | **Trang đầu** | Người chưa có tài khoản | Thử bắt lỗi Bơ một câu; xem báo cáo mẫu | Trả lời xong luôn thấy Thẻ Sự Thật, đúng nguyên văn trong `content/` |
 | X1 | **Mở bằng trình duyệt** (khi ở Zalo/Facebook in-app) | Bé/phụ huynh | Hướng dẫn 2 bước có hình | Vẫn có nút "Học bằng gõ chữ ngay" |
 | X2 | **Xin quyền mic** | Bé | Hình minh họa nút "Cho phép" của trình duyệt | Từ chối → text/Widget, không chặn |
 
@@ -3807,7 +3818,7 @@ Khuyến nghị: tuyển designer, vì Bơ là tài sản cảm xúc của sản
 | Stack 1 Next.js PWA + 1 FastAPI + 1 PostgreSQL, bỏ Redis/`pgvector`/S3/WebRTC/telephony/Vision | §9.1, §14.1 |
 | Redactor < 10ms chạy trước LLM & trước lưu `masked_text`; `math_check` chạy trên bản RAM gốc | §11.7.1 |
 | Turn Engine 2 tầng + `math_check.py` (`Fraction`, *"ba phần tư" → 3/4*) | §11.1, §11.2.5 |
-| Analyzer: JSON khoảng 65 token/lượt (`analyzer-output-v2`, 1–2 lượt/call), timeout 1,2s, không nhận `correct_explanation`, `unclear` không phạt, ~1,3 call LLM/lượt (B1, tắt Grader async) | §10.1, §11.2, Phụ lục B1 |
+| Analyzer: JSON khoảng 65 token/lượt (`analyzer-output-v2`, 1–2 lượt/call), timeout 2s, không nhận `correct_explanation`, `unclear` không phạt, ~1,3 call LLM/lượt (B1, tắt Grader async) | §10.1, §11.2, Phụ lục B1 |
 | Bơ Speaker streaming, stock ≥ 50%, `{nickname}`, không giả lập `FAKE_FACT` bằng LLM | §11.3, Phụ lục B2 |
 | Quiz tất định JSON + `kid_verification_signal` tách khỏi gate (`quiz_phrasing` LLM tắt ở MVP) | §11.4, §13.8 |
 | Mastery Gate ≥ 2/3 KU lõi + `gate_timeout` 6–8 lượt | §11.1.3–§11.1.4 |
@@ -4001,7 +4012,7 @@ Trích nguyên văn phần Khái niệm 2 trong `content/toan4-phan-so/` (bản 
 ```yaml
 # Bản nháp do đội soạn. Giáo viên cố vấn CHƯA duyệt (teacher_approved: false), nên seed_content.py từ chối
 # nạp nếu không có --allow-draft. Sửa nội dung thì tăng content_version.
-content_version: "0.2.0"
+content_version: "0.3.0"
 textbook_series: ket-noi-tri-thuc
 subject: toan
 grade: 4
@@ -4025,6 +4036,7 @@ concepts:
         claim_kinds: [compare_same_den]
         naive_prompt: "Nếu hai phân số giống mẫu số thì mình xem số nào đây bạn nhỏ?"
         hint_text: "Nếu hai cái bánh được chia thành số phần bằng nhau, mình nhìn số phần được lấy nhé."
+        parent_prompt: "Hai cái bánh như nhau, cái nào cũng cắt thành 8 miếng bằng nhau. Lấy 3 miếng của cái này hay 5 miếng của cái kia thì được nhiều hơn? Con viết hai phân số đó ra nhé?"
         is_core: true
       - ku_id: ku_ss_cung_tu_quy_tac
         title: So sánh hai phân số cùng tử số
@@ -4033,6 +4045,7 @@ concepts:
         claim_kinds: [compare_same_num]
         naive_prompt: "Ơ, hai phân số có tử số bằng nhau thì cái nào lớn hơn nhỉ?"
         hint_text: "Cùng lấy số phần như nhau, chia thành nhiều phần hơn thì mỗi phần thế nào?"
+        parent_prompt: "Cùng một cái bánh, chia đều cho 3 người hay chia đều cho 4 người thì mỗi người được miếng to hơn? Vì sao hả con?"
         is_core: true
       - ku_id: ku_ss_vi_du
         title: Nêu được ví dụ so sánh đúng
@@ -4041,6 +4054,7 @@ concepts:
         claim_kinds: [compare_same_den, compare_same_num, compare_other]
         naive_prompt: "Bạn nhỏ cho Bơ xin một ví dụ so sánh hai phân số cụ thể đi!"
         hint_text: "Bạn nhỏ thử chọn hai phân số có cùng tử số hoặc cùng mẫu số nhé."
+        parent_prompt: "Con tự chọn hai phân số, rồi vẽ hai cái bánh to bằng nhau để chỉ cho bố mẹ thấy phân số nào lớn hơn nhé?"
         is_core: true
 ```
 
@@ -4050,7 +4064,7 @@ concepts:
 |---|---|
 | `textbook_series`, `topic` | `topics.textbook_series`, `topics.code` |
 | `concept_id` | `concepts.code` |
-| `ku_id`, `evidence_type`, `naive_prompt` | `knowledge_units.code`, `.evidence_type`, `.naive_prompt` |
+| `ku_id`, `evidence_type`, `naive_prompt`, `parent_prompt` | `knowledge_units.code`, `.evidence_type`, `.naive_prompt`, `.parent_prompt` |
 | `misconception_id`, `detector_json` | `misconceptions.code`, `.detector_json` |
 | `knowledge_card_id`, `reinforce_widget_json` | `knowledge_cards.code`, `.reinforce_widget_json` |
 | `quiz_item_id`, `not_taught_option_id` | `quiz_items.code`, `.not_taught_option_id` |
@@ -4188,7 +4202,7 @@ Chỉ trả JSON viết liền trên một dòng. Mỗi lượt đầu vào có 
 {"turns":[{"at":1,"intent":"teach","gist":"…","idea":"full","ku":[{"k":"K1","st":"taught_correct","wrong":null}],"caught":"na","safety":false}]}
 ```
 
-*Ghi chú:* Trích dẫn nguyên văn `evidence_quote` được engine trích **tất định** từ `turns.masked_text` (không bắt LLM xuất `quote` để tiết kiệm token và chống bịa). Timeout ứng dụng: **1,2 giây**; quá hạn hoặc sai schema thì fallback sang `unclear` (không phạt trẻ) và Bơ hỏi lại bằng stock line.
+*Ghi chú:* Trích dẫn nguyên văn `evidence_quote` được engine trích **tất định** từ `turns.masked_text` (không bắt LLM xuất `quote` để tiết kiệm token và chống bịa). Timeout ứng dụng: **2 giây** khi bé đang chờ, 3,6 giây khi chấm nền; quá hạn hoặc sai schema thì fallback sang `unclear` (không phạt trẻ) và Bơ hỏi lại bằng stock line.
 
 ### B2. Prompt `Bơ Speaker` *(đồng bộ `SpeakerContext` §11.3)*
 

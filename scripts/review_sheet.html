@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phiếu duyệt nội dung Học Trò AI {{VERSION}}</title>
+<style>
+  :root { --ink: #2b2a33; --soft: #5b5a66; --line: #c9c2b4; --truth: #3949ab; --leaf: #2f7d32; --warm: #6b4a00; }
+  * { box-sizing: border-box; }
+  body { margin: 0 auto; max-width: 60rem; padding: 2rem 1.25rem 6rem; color: var(--ink); background: #fff;
+    font: 1rem/1.5 "Segoe UI", system-ui, -apple-system, Roboto, "Noto Sans", sans-serif; }
+  h1, h2, h3, p, ul { margin: 0; }
+  h1 { font-size: 1.9rem; line-height: 1.2; }
+  h2 { font-size: 1.5rem; border-bottom: 3px solid var(--ink); padding-bottom: .3rem; margin: 3rem 0 1rem; }
+  h3 { font-size: 1.15rem; }
+  .intro { display: grid; gap: .8rem; }
+  .who { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: .8rem 1.5rem; margin-top: .4rem; }
+  .who input, .page input { border: 0; border-bottom: 1.5px solid var(--soft); font: inherit; background: none; border-radius: 0; }
+  .who input { width: 100%; }
+  .page input { width: 5rem; }
+  ol { margin: 0; padding-left: 1.3rem; }
+  .group { margin-top: 1.8rem; }
+  .code { color: var(--soft); font-size: .8rem; }
+  .row { display: grid; grid-template-columns: 10rem 1fr auto; gap: .3rem 1.2rem; padding: .7rem 0; border-top: 1px solid var(--line); break-inside: avoid; }
+  .group > h3 { break-after: avoid; }
+  .group > .code { margin-bottom: .5rem; }
+  .what { color: var(--soft); font-size: .9rem; }
+  .short { grid-template-columns: 1fr auto; padding: .4rem 0; }
+  .short .what { display: none; }
+  .text { display: grid; gap: .4rem; min-width: 0; }
+  .false .text p:first-child { font-weight: 600; }
+  .false .what { color: var(--warm); font-weight: 600; }
+  .choice { border: 0; margin: 0; padding: 0; display: flex; gap: 1rem; align-items: start; white-space: nowrap; }
+  .choice label { cursor: pointer; padding: .1rem 0; }
+  .choice input { width: 1.1rem; height: 1.1rem; vertical-align: -.15rem; accent-color: var(--leaf); }
+  .careful { color: var(--warm); font-size: .9rem; font-weight: 600; }
+  .truth { border: 2px solid var(--truth); border-radius: .6rem; padding: .7rem .9rem; display: grid; gap: .5rem; }
+  .rule { color: var(--truth); font-weight: 700; }
+  .soft { color: var(--soft); }
+  .bar { display: grid; grid-template-columns: 2rem 1fr; gap: .6rem; align-items: center; max-width: 24rem; }
+  .bar b { font-weight: 400; }
+  .bar > span { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border: 1.5px solid var(--ink); border-radius: .2rem; overflow: hidden; }
+  .bar i { height: 1.2rem; border-left: 1.5px solid var(--ink); }
+  .bar i:first-child { border-left: 0; }
+  .bar i.on { background: var(--truth); print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .frac { display: inline-grid; vertical-align: middle; text-align: center; line-height: 1.1; font-size: .92em; margin: 0 .1em; }
+  .frac span:first-child { border-bottom: 1.5px solid currentColor; padding: 0 .2em; }
+  .ask { font-weight: 600; }
+  .options { list-style: none; padding: 0; display: grid; gap: .3rem; }
+  .options li { display: grid; grid-template-columns: 1.4rem minmax(6rem, 1fr) 1.6fr; gap: .2rem .6rem; align-items: center; }
+  .options em { font-style: normal; color: var(--soft); font-size: .9rem; }
+  .options strong { color: var(--leaf); }
+  .note { display: grid; gap: .2rem; color: var(--soft); font-size: .9rem; margin-top: .4rem; }
+  textarea { font: inherit; color: var(--ink); border: 1px solid var(--line); border-radius: .3rem; padding: .4rem; width: 100%; resize: vertical; }
+  button { font: inherit; font-weight: 600; color: var(--ink); background: #fff; border: 1.5px solid var(--soft); border-radius: 2rem; padding: .35rem 1rem; cursor: pointer; }
+  .all { margin: .3rem 0 .6rem; }
+  :focus-visible { outline: 3px solid var(--truth); outline-offset: 2px; }
+  .hide { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .dock { position: fixed; inset: auto 0 0; background: #fff; border-top: 2px solid var(--ink); padding: .6rem 1.25rem; display: flex; gap: 1rem; justify-content: center; align-items: center; }
+  .sign { margin-top: 3rem; break-inside: avoid; display: grid; gap: .8rem; }
+  .sign .choice { flex-wrap: wrap; white-space: normal; }
+  .sign div { height: 5rem; border-bottom: 1.5px solid var(--soft); max-width: 20rem; }
+  @media (max-width: 40rem) {
+    .row, .short { grid-template-columns: 1fr; }
+    .options li { grid-template-columns: 1.4rem 1fr; }
+    .options em { grid-column: 2; }
+  }
+  @media print {
+    @page { size: A4; margin: 12mm; }
+    html { font-size: 9.5pt; }
+    body { max-width: none; padding: 0; line-height: 1.4; }
+    .dock, .all { display: none; }
+    .part:not(:first-child) { break-before: page; }
+    h2 { margin: 0 0 .6rem; }
+    .group { margin-top: 1.1rem; }
+    .group > .code { break-after: avoid; margin-bottom: .2rem; }
+    .row { padding: .35rem 0; }
+    .short { padding: .15rem 0; }
+    .note { break-inside: avoid; }
+    textarea { height: 3.2em; resize: none; }
+  }
+</style>
+<body>
+<header class="intro">
+  <h1>Phiếu duyệt nội dung Học Trò AI</h1>
+  <p>{{TOPIC}}. Bộ sách {{SERIES}}. Phiên bản nội dung {{VERSION}}.</p>
+  <p>Bé lớp 4 dạy phân số cho Bơ, một học trò AI hay nhớ nhầm. Trong mỗi buổi, Bơ cố ý nói sai một câu để bé bắt lỗi, rồi Thẻ Sự Thật hiện ra ngay để nói điều đúng. Phiếu này có mọi câu bé và bố mẹ sẽ thấy, tổng cộng {{ROWS}} mục.</p>
+  {{BLOCKED}}
+  <h3>Cách duyệt</h3>
+  <ol>
+    <li>Chọn <strong>Duyệt</strong> hoặc <strong>Cần sửa</strong> ở từng mục. Mục cần sửa thì viết câu thầy cô muốn thay vào ô Ghi chú.</li>
+    <li>Ghi số trang sách giáo khoa ở mỗi Thẻ Sự Thật.</li>
+    <li>Đọc kỹ {{CAREFUL}} mục có dòng “Máy không tự kiểm được”, và nhóm câu về an toàn của trẻ.</li>
+    <li>Xong thì bấm <strong>In hoặc lưu PDF</strong> ở cuối màn hình rồi gửi lại cho đội. Làm trên máy thì phiếu tự nhớ phần đã chọn trong trình duyệt này.</li>
+  </ol>
+  <div class="who">
+    <label>Giáo viên <input type="text" name="who:name"></label>
+    <label>Trường <input type="text" name="who:school"></label>
+    <label>Ngày duyệt <input type="text" name="who:date"></label>
+  </div>
+</header>
+<main>{{BODY}}</main>
+<section class="sign">
+  <h2>Kết luận</h2>
+  <fieldset class="choice"><legend class="hide">Kết luận</legend>
+    <label><input type="radio" name="final" value="ok"> Dùng được với trẻ</label>
+    <label><input type="radio" name="final" value="after"> Dùng được sau khi sửa các mục đã ghi</label>
+    <label><input type="radio" name="final" value="again"> Cần sửa rồi gửi duyệt lại</label>
+  </fieldset>
+  <p>Chữ ký</p>
+  <div></div>
+</section>
+<div class="dock"><span id="done" role="status"></span><button type="button" id="print">In hoặc lưu PDF</button></div>
+<script>
+  const key = "hta-review {{VERSION}}";
+  const fields = [...document.querySelectorAll("input, textarea")];
+  const rows = [...document.querySelectorAll("main .choice")];
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(key)) ?? {}; } catch { /* trình duyệt chặn lưu thì vẫn điền và in được */ }
+  for (const f of fields) f.type === "radio" ? (f.checked = saved[f.name] === f.value) : (f.value = saved[f.name] ?? "");
+  function save() {
+    for (const f of fields) if (f.type !== "radio" || f.checked) saved[f.name] = f.value;
+    try { localStorage.setItem(key, JSON.stringify(saved)); } catch { /* như trên */ }
+    const n = rows.filter((r) => r.querySelector(":checked")).length;
+    document.getElementById("done").textContent = `Đã xem ${n} trên ${rows.length} mục`;
+  }
+  addEventListener("input", save);
+  for (const b of document.querySelectorAll(".all")) b.onclick = () => {
+    for (const ok of b.parentElement.querySelectorAll("[value=ok]")) if (!ok.closest(".choice").querySelector(":checked")) ok.checked = true;
+    save();
+  };
+  document.getElementById("print").onclick = () => print();
+  save();
+</script>
+</body>
+</html>

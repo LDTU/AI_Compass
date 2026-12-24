@@ -11,3 +11,4 @@ playwright-report/
 storybook-static/
 *.tsbuildinfo
 next-env.d.ts
+/phieu-duyet*.html

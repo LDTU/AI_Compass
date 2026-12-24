@@ -1,7 +1,7 @@
 """Cổng ra LLM duy nhất. Engine chỉ biết `LLMClient`; đổi nhà cung cấp không đụng tới lõi.
 
 `anthropic`: Claude qua SDK chính thức. Mặc định dùng model nhỏ/nhanh theo §14.1, tắt thinking và đặt
-effort thấp vì lượt chat của trẻ có hạn 1,2 giây. `openai_compatible`: mọi API kiểu OpenAI
+effort thấp vì lượt chat của trẻ có hạn 2 giây. `openai_compatible`: mọi API kiểu OpenAI
 (`/chat/completions`, có `json_schema`). `mock`: chạy offline cho test, CI và phát triển.
 """
 

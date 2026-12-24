@@ -9,6 +9,8 @@ export const vi = {
     resume: "Dạy tiếp Bơ nhé?",
     leave: "Nghỉ",
     notebook: "Sổ tay Bơ",
+    notebookNews: "Sổ tay Bơ, có phần Bơ mới hiểu",
+    learned: (title: string) => `Bơ đã hiểu “${title}” rồi. Bạn nhỏ mở Sổ tay ra xem nha.`,
     mute: "Tắt tiếng",
     unmute: "Bật tiếng",
     you: "Bạn nhỏ",

@@ -24,6 +24,7 @@ from app.models import (
     SchoolClass,
     Turn,
 )
+from app.reporting.reporter import TEMPLATE_VERSION
 from app.services import analyzer_worker as worker
 from app.services import views
 from app.services.access import active_consents, require_consent
@@ -554,7 +555,7 @@ async def end(
         report = await db.scalar(select(Report).where(Report.session_id == s.id))
         if ended and report is None:
             report = Report(
-                student_id=s.student_id, session_id=s.id, template_version="report-v1", status="queued", content_json={}
+                student_id=s.student_id, session_id=s.id, template_version=TEMPLATE_VERSION, status="queued", content_json={}
             )
             db.add(report)
             await db.flush()

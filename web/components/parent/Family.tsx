@@ -72,7 +72,7 @@ function ChildCard({ child }: { child: Child }) {
       {child.deletion_due_at ? (
         <Notice>{adult.deletionDue(day(child.deletion_due_at))}</Notice>
       ) : ready ? (
-        <Button isDisabled={entering} onPress={() => (child.has_pin ? setAsking(true) : void enter())}>{t.handOver(child.nickname)}</Button>
+        <Button isBusy={entering} onPress={() => (child.has_pin ? setAsking(true) : void enter())}>{t.handOver(child.nickname)}</Button>
       ) : (
         <>
           <p>{t.needConsent}</p>
@@ -88,7 +88,7 @@ function ChildCard({ child }: { child: Child }) {
         <form className="flex flex-col gap-4" noValidate onSubmit={(e) => { e.preventDefault(); if (pin.length === 4) return void enter(pin); setPinProblem(adult.child.badPin); goTo("pin"); }}>
           <Field id="pin" label={t.pinLabel} error={pinProblem} inputMode="numeric" autoComplete="off" maxLength={4} value={pin} onChange={(e) => { setPin(e.target.value.replace(/\D/g, "")); setPinProblem(""); }} />
           <Problem error={failure} />
-          <Button type="submit" isDisabled={entering}>{t.enter}</Button>
+          <Button type="submit" isBusy={entering}>{t.enter}</Button>
         </form>
       </Sheet>
     </Card>
@@ -137,7 +137,7 @@ function AddChild({ onDone }: { onDone: () => void }) {
       <Field id="kid-real" label={c.realName} hint={c.realNameHint} autoComplete="off" {...register("real_name")} />
       <Field id="kid-pin" label={c.pin} hint={c.pinHint} inputMode="numeric" maxLength={4} autoComplete="off" error={errors.pin?.message} {...register("pin")} />
       <Problem error={failure} />
-      <Button type="submit" isDisabled={isSubmitting}>{c.save}</Button>
+      <Button type="submit" isBusy={isSubmitting}>{c.save}</Button>
     </form>
   );
 }

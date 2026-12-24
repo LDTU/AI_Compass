@@ -110,7 +110,7 @@ export function PttButton({ waiting, speaking, disabled, onClip, onActive, onDen
     <button
       type="button"
       disabled={disabled}
-      className="touch-none select-none rounded-3xl px-4 py-2 [-webkit-touch-callout:none]"
+      className="touch-none select-none rounded-card px-4 py-2 [-webkit-touch-callout:none]"
       onPointerDown={(e) => { if (e.button === 0) { e.currentTarget.setPointerCapture(e.pointerId); void press(); } }}
       onPointerUp={() => void release()}
       onPointerCancel={() => void release()}

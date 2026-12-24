@@ -1,4 +1,4 @@
-"""Chấm nền các lượt TEACHING theo cặp (nhật ký D1).
+"""Chấm nền các lượt TEACHING theo cặp (nhật ký D1), và lượt bắt lỗi mà code đã tự kết luận được.
 
 Hàng đợi chính là bảng `turns`: lượt bé có `analyzer_mode='async'` và `eval_json IS NULL` là đang chờ.
 Tiến trình chết giữa chừng thì không mất việc. Mỗi phiên chỉ có một người chấm tại một thời điểm.
@@ -90,7 +90,7 @@ async def drain_session(app: Container, session_id: UUID, *, minimum: int = 1) -
                     concept=concept,
                     phase=State.TEACHING,
                     turns=[to_analyze(t) for t in batch],
-                    timeout_s=app.settings.analyzer_timeout_s * 3,  # chạy nền nên không cần gắt như lượt đồng bộ
+                    timeout_s=app.settings.analyzer_background_timeout_s,
                 )
             else:
                 results = [TurnAnalysis(status="error") for _ in batch]

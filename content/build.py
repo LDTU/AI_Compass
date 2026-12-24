@@ -35,7 +35,7 @@ def build_concepts(bundle: Bundle) -> dict[str, Concept]:
             kus=tuple(
                 KnowledgeUnit(
                     cid(k.ku_id), k.ku_id, k.title, k.naive_prompt, k.hint_text, k.evidence_type,
-                    tuple(k.claim_kinds), k.is_core, i,
+                    tuple(k.claim_kinds), k.is_core, i, k.parent_prompt,
                 )
                 for i, k in enumerate(spec.knowledge_units, 1)
             ),

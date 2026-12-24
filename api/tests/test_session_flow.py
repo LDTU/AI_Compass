@@ -81,6 +81,17 @@ async def test_full_session_and_report(api):
     assert "Bảo An" not in dump and not any(p in dump for p in ("điểm kém", "yếu", "chẩn đoán"))
 
 
+async def test_report_suggests_a_question_for_the_parent(api):
+    """Câu gợi ý là lời cho bố mẹ (`parent_prompt`), ưu tiên điều bé dạy sai, không phải lời Bơ nói với bé."""
+    kid = await api.kid()
+    await kid.start()
+    await kid.turn("chào Bơ")
+    await kid.turn("1/3 lớn hơn 1/2")
+    await kid.end("abandoned")
+    suggested = (await kid.report())["content"]["suggested_next"]
+    assert suggested.startswith("Thử hỏi con trong 2 phút") and "chia đều cho 3 người hay chia đều cho 4 người" in suggested
+
+
 async def test_wrong_bo_answer_always_shows_card(api):
     """Bé dạy sai → Bơ làm sai → dù bé bấm "Bơ đúng" vẫn thấy Thẻ Sự Thật ngay."""
     kid = await api.kid()
@@ -315,6 +326,22 @@ async def test_disclosure_never_reaches_the_parent_report(api, monkeypatch, more
     report = await kid.report()
     assert "hàng xóm" not in json.dumps(report, ensure_ascii=False)
     assert report["content"]["safety_notice"] is None
+
+
+async def test_proven_catch_is_still_screened_for_safety(api, monkeypatch):
+    """Code tự kết luận nên bé không phải chờ LLM, nhưng câu đó vẫn được chấm nền để dò tín hiệu an toàn."""
+    monkeypatch.setattr(api.app, "llm", SafetyAlarm("chú hàng xóm"))
+    kid = await api.kid()
+    fake = (await to_challenge(kid)).said[-1]
+    right = "2/5 bé hơn 4/5" if "4/5" in fake else "1/3 bé hơn 1/2"
+    t = await kid.turn(f"Bơ sai rồi, {right} vì phần nhỏ hơn, mà chú hàng xóm hay làm con sợ")
+    assert t.card and t.done["analyzer_mode"] == "async"  # thẻ hiện trước, câu sai của Bơ đã được đính chính
+    for _ in range(100):
+        if (now := await kid.snapshot())["state"] == "SAFETY_PAUSED":
+            break
+        await asyncio.sleep(0.02)
+    assert now["state"] == "SAFETY_PAUSED"
+    assert "hàng xóm" not in json.dumps(await kid.report(), ensure_ascii=False)
 
 
 async def test_leaving_from_the_summary_is_a_finished_session(api):

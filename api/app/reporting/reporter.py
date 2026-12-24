@@ -9,7 +9,7 @@ from app.models import SafetyEvent
 from app.services import views
 from app.services.state import Snapshot
 
-TEMPLATE_VERSION = "report-v1"
+TEMPLATE_VERSION = "report-v2"
 FORBIDDEN_PHRASES = ("điểm kém", "thành thạo 100%", "yếu", "chẩn đoán", "kém cỏi")
 HELPLINE = "Tổng đài quốc gia bảo vệ trẻ em 111 (miễn phí, 24/7)"
 
@@ -64,7 +64,8 @@ def _suggest(fuzzy, status) -> str:
     if not fuzzy:
         return "Lần sau con có thể dạy Bơ khái niệm tiếp theo."
     first = next((k for k in fuzzy if status[k.id] == WRONG), fuzzy[0])
-    return f"Gợi ý cho lần sau: {first.hint_text}"
+    # `hint_text` là lời Bơ nói với bé, chỉ dùng tạm cho nội dung cũ chưa có câu hỏi cho bố mẹ
+    return f"Thử hỏi con trong 2 phút: “{first.parent_prompt or first.hint_text}”"
 
 
 def _safety_notice(events: list[SafetyEvent]) -> dict[str, str] | None:

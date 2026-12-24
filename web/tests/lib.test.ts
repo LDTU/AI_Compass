@@ -5,9 +5,11 @@ import * as parent from "@/copy/parent";
 import { shared } from "@/copy/shared";
 import * as site from "@/copy/site";
 import { vi } from "@/copy/vi";
+import { sampleReport } from "@/copy/sample-report";
 import { inAppBrowser } from "@/lib/browser";
 import { bubble } from "@/lib/bubble";
 import { moodOf, type MoodInput } from "@/lib/mood";
+import { report } from "@/lib/schemas";
 import { readSse } from "@/lib/sse";
 
 function stream(...chunks: Uint8Array[]): ReadableStream<Uint8Array> {
@@ -91,6 +93,18 @@ describe("chữ trên giao diện", () => {
   });
 });
 
+describe("trang đầu chỉ dùng câu chữ đã có trong nội dung bài", () => {
+  const content = ["knowledge_cards", "concepts"].map((f) => readFileSync(`../content/toan4-phan-so/${f}.yaml`, "utf8")).join();
+  it("Thẻ Sự Thật", () => {
+    for (const text of Object.values(site.landing.try.card)) expect(content).toContain(text);
+  });
+  it("báo cáo mẫu", () => {
+    expect(report.shape.content.parse(sampleReport)).toEqual(sampleReport);
+    for (const u of sampleReport.practice_signal.units) expect(content).toContain(u.title);
+    expect(content).toContain(/“(.+)”/.exec(sampleReport.suggested_next)![1]);
+  });
+});
+
 describe("màu", () => {
   const css = readFileSync("design/tokens.css", "utf8");
   const color = (name: string) => css.match(new RegExp(`--color-${name}: (#[0-9a-f]{6})`))![1]!;
@@ -105,7 +119,7 @@ describe("màu", () => {
   it.each([
     ["ink", "bg"], ["ink-soft", "bg"], ["ink-soft", "paper"], ["ink-soft", "bo-100"], ["ink", "bo-100"], ["white", "bo-600"], ["bo-600", "bg"],
     ["white", "truth-600"], ["truth-700", "white"], ["ink", "truth-50"], ["white", "detective-600"], ["detective-600", "detective-50"],
-    ["todo", "todo-bg"], ["fuzzy", "fuzzy-bg"], ["done", "done-bg"], ["fix-700", "bg"], ["ink", "fuzzy-bg"], ["seed-600", "bg"],
+    ["todo", "todo-bg"], ["fuzzy", "fuzzy-bg"], ["done", "done-bg"], ["fix-700", "bg"], ["ink", "fuzzy-bg"], ["ink", "done-bg"], ["white", "done"], ["seed-600", "bg"],
   ])("chữ %s trên nền %s ≥ 4,5:1", (fg, bg) => expect(contrast(fg, bg)).toBeGreaterThanOrEqual(4.5));
   it("viền ô bấm được ≥ 3:1", () => expect(contrast("line-strong", "bg")).toBeGreaterThanOrEqual(3));
 });

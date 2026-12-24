@@ -13,7 +13,7 @@ export default function Privacy() {
       <h1 className="text-4xl">{t.title}</h1>
       <p>{t.lead}</p>
       {/* Điện thoại: mỗi loại dữ liệu là một khối xếp dọc, không phải kéo ngang mới thấy cột cuối */}
-      <table role="table" className="block rounded-2xl border-2 border-line bg-white text-left md:table md:border-separate md:border-spacing-0">
+      <table role="table" className="block rounded-panel border-2 border-line bg-white text-left md:table md:border-separate md:border-spacing-0">
         <thead role="rowgroup" className="font-display text-lg max-md:sr-only">
           <tr role="row">{t.columns.map((c) => <th key={c} role="columnheader" scope="col" className="p-4">{c}</th>)}</tr>
         </thead>

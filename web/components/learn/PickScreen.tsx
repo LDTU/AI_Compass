@@ -68,7 +68,7 @@ export function PickScreen() {
       <div className="mx-auto flex max-w-3xl flex-col gap-6">
         <header className="flex items-end gap-4">
           <Bo mood="talking" className="h-32 shrink-0 sm:h-44" />
-          <div className="mb-3 rounded-bubble rounded-bl-sm bg-bo-100 px-5 py-3">
+          <div className="mb-3 rounded-bubble rounded-bl-tail bg-bo-100 px-5 py-3">
             <p className="font-semibold">{t.hello(auth.profile.nickname)}</p>
             <h1 className="text-2xl sm:text-3xl">{t.title}</h1>
           </div>
@@ -88,7 +88,7 @@ export function PickScreen() {
                 type="button"
                 disabled={busy}
                 onClick={() => void open({ concept_code: c.code, input_mode })}
-                className="grid w-full grid-cols-[5rem_1fr] items-center gap-4 rounded-card border-[3px] border-ink bg-white p-4 text-left shadow-press active:translate-y-1 active:shadow-none disabled:opacity-60 sm:grid-cols-[9rem_1fr_auto]"
+                className="grid w-full grid-cols-[5rem_1fr] items-center gap-4 rounded-card border-[3px] border-ink bg-white p-4 text-left shadow-press active:translate-y-1 active:shadow-none disabled:opacity-60 hover:not-disabled:brightness-95 sm:grid-cols-[9rem_1fr_auto]"
               >
                 <span className="flex flex-col gap-2">
                   {(PICTURE[c.code] ?? [[1, 2]]).map(([n, d]) => <StaticBar key={`${n}/${d}`} n={n} d={d} tone="bg-bo-600" />)}

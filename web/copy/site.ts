@@ -26,11 +26,11 @@ export const landing = {
     ["Tổng kết", "Con xem Bơ đã hiểu gì, phần nào lần sau dạy tiếp."],
   ],
   facts: [
-    { title: "Bố mẹ biết con hiểu tới đâu", body: "Sau mỗi buổi có một báo cáo đọc trong một phút: phần con đã giảng rõ, phần nên ôn thêm, và con kiểm tra lời Bơ thế nào. Không điểm số, không xếp hạng." },
+    { title: "Bố mẹ biết con hiểu tới đâu", body: "Sau mỗi buổi có một báo cáo đọc trong một phút: phần con đã giảng rõ, phần nên ôn thêm, và con kiểm tra lời Bơ thế nào. Không điểm số, không xếp hạng.", sample: true },
     { title: "Kiến thức đúng không do AI viết ra", body: "Phép tính phân số do chương trình kiểm tra. Lời giải thích đúng nằm trong Thẻ Sự Thật soạn theo sách giáo khoa. AI giúp Bơ hiểu lời con và nói chuyện tự nhiên, nên đôi khi có thể hiểu nhầm con." },
     { title: "Giọng nói của con không bị lưu", body: "Tiếng nói được đổi thành chữ rồi bỏ ngay. Số điện thoại, địa chỉ và tên thật được tự động che trước khi gửi tới dịch vụ AI.", more: "Xem chi tiết" },
     { title: "Đang trong giai đoạn thử nghiệm", body: "Hiện có ba bài phân số của Toán lớp 4. Nội dung bài đang chờ giáo viên duyệt trước khi mở cho học sinh." },
-  ] as { title: string; body: string; more?: string }[],
+  ] as { title: string; body: string; more?: string; sample?: boolean }[],
   /** Màn thử bắt lỗi Bơ */
   try: {
     claim: "Bơ biết nè! 1/3 lớn hơn 1/2, vì 3 lớn hơn 2.",
@@ -39,6 +39,19 @@ export const landing = {
     right: "Bơ nói đúng",
     wrong: "Bơ nói sai",
     again: "Xem lại từ đầu",
+    /** Đúng nguyên văn thẻ `card_ss_cung_tu` trong `content/` */
+    card: {
+      rule: "Hai phân số có cùng tử số: phân số có mẫu số lớn hơn thì bé hơn.",
+      example: "1/3 < 1/2 vì cùng một cái bánh, chia 3 phần thì mỗi phần nhỏ hơn khi chia 2 phần.",
+      source: "SGK Toán 4 Kết nối tri thức, bài So sánh phân số",
+    },
+  },
+  sample: {
+    open: "Xem báo cáo mẫu",
+    title: "Báo cáo mẫu cho bố mẹ",
+    lead: "Buổi học minh họa, không phải của bé nào. Sau mỗi buổi, bố mẹ nhận một báo cáo như thế này.",
+    loading: "Đang mở báo cáo mẫu…",
+    close: "Đóng",
   },
 };
 

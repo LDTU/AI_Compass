@@ -66,7 +66,7 @@ export function DataPage() {
               ? t.afterRevokeAll
               : t.afterRevoke}
         </p>
-        <Button isDisabled={busy} onPress={() => void revoke()}>{confirm?.deletion ? t.delete : t.revoke}</Button>
+        <Button isBusy={busy} onPress={() => void revoke()}>{confirm?.deletion ? t.delete : t.revoke}</Button>
         <Button tone="paper" onPress={() => setConfirm(null)}>{t.keep}</Button>
       </Sheet>
     </Page>

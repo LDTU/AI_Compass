@@ -125,7 +125,7 @@ function Lesson() {
   const [attending, setAttending] = useState(false);
   const [book, setBook] = useState(false);
   const [leaving, setLeaving] = useState(false);
-  const celebrate = useCelebrate(s.notebook);
+  const { celebrate, learned, markSeen } = useLearned(s.notebook);
   const waiting = s.busy === "turn" && s.lines.length === 0;
   const slow = useSlow(waiting);
   // Đang nói lại cho Bơ thì mở lại thẻ được, xem xong quay về đúng chỗ
@@ -140,6 +140,7 @@ function Lesson() {
   });
   const item = s.settled ?? currentItem(s);
   const notebookOpen = state === "WARMUP" || state === "TEACHING" || step === "HINT_REVIEW";
+  const news = notebookOpen ? learned : ""; // Sổ tay đang khóa thì không mời bé mở
   const inQuiz = !!item && (state === "QUIZ" ? step !== "QUIZ_ITEM" : !!s.settled);
   const claim = detective ? session.fake_fact : null;
   const said = bubble(s.lines, talk, claim, !!card);
@@ -191,8 +192,9 @@ function Lesson() {
             <IconButton name="back" label={t.leave} onPress={() => setLeaving(true)} />
             <h1 className="min-w-0 flex-1 truncate text-xl">{session.concept.name}</h1>
             <IconButton name={talk.muted ? "mute" : "sound"} label={talk.muted ? t.unmute : t.mute} onPress={() => setMuted(!talk.muted)} />
-            <IconButton name={notebookOpen ? "notebook" : "lock"} label={t.notebook} onPress={() => setBook(true)} className={cx(notebookOpen && "lg:hidden")} />
+            <IconButton name={notebookOpen ? "notebook" : "lock"} news={!!news} label={news ? t.notebookNews : t.notebook} onPress={() => { markSeen(); setBook(true); }} className={cx(notebookOpen && "lg:hidden")} />
           </header>
+          <p aria-live="polite" className="sr-only">{news && t.learned(news)}</p>
           <LessonBar state={state} className="typing:hidden flat:w-1/2 flat:pb-0" />
         </div>
 
@@ -209,7 +211,7 @@ function Lesson() {
           </div>
           {kidText && (
             <p className="mx-auto w-full max-w-2xl text-right text-kid">
-              <span className="inline-block rounded-bubble rounded-br-sm border-2 border-line bg-white px-4 py-2 text-left">
+              <span className="inline-block rounded-bubble rounded-br-tail border-2 border-line bg-white px-4 py-2 text-left">
                 <span className="sr-only">{t.you}: </span>
                 <MathText inline>{kidText}</MathText>
               </span>
@@ -283,27 +285,30 @@ function BookPages({ open, canForget, onDone }: { open: boolean; canForget: bool
 function Bubble({ side, detective, children }: { side: "top" | "left"; detective: boolean; children: ReactNode }) {
   return (
     <div className={cx("relative min-w-0 text-pretty rounded-bubble px-5 py-3 text-bubble font-semibold leading-normal md:text-2xl md:leading-normal", detective ? "bg-white" : "bg-bo-100", side === "left" ? "flex-1" : "max-w-xl")}>
-      <span aria-hidden className={cx("absolute size-5 rotate-45 rounded-[3px]", detective ? "bg-white" : "bg-bo-100", side === "left" ? "-left-2 top-4" : "-top-2 left-1/2 -translate-x-1/2")} />
+      <span aria-hidden className={cx("absolute size-5 rotate-45 rounded-tail", detective ? "bg-white" : "bg-bo-100", side === "left" ? "-left-2 top-4" : "-top-2 left-1/2 -translate-x-1/2")} />
       <div aria-live="polite" className="relative flex flex-col gap-1">{children}</div>
     </div>
   );
 }
 
-/** Đúng lúc một mục chuyển sang "Bơ đã hiểu", Bơ mừng 1,2 giây. */
-function useCelebrate(notes: Note[]): boolean {
-  const known = notes.filter((n) => n.display === "bo_da_hieu").length;
+/** Đúng lúc một mục chuyển sang "Bơ đã hiểu": Bơ mừng 1,2 giây, icon Sổ tay có dấu ✓ tới khi bé mở ra xem. */
+function useLearned(notes: Note[]) {
+  const known = notes.filter((n) => n.display === "bo_da_hieu").map((n) => n.title);
   const [last, setLast] = useState(known);
   const [on, setOn] = useState(false);
-  if (known !== last) {
+  const [learned, setLearned] = useState("");
+  if (known.join() !== last.join()) {
+    const fresh = known.find((title) => !last.includes(title)) ?? "";
     setLast(known);
-    setOn(known > last);
+    setOn(!!fresh);
+    setLearned(fresh);
   }
   useEffect(() => {
     if (!on) return;
     const timer = setTimeout(() => setOn(false), 1200);
     return () => clearTimeout(timer);
   }, [on]);
-  return on;
+  return { celebrate: on, learned, markSeen: () => setLearned("") };
 }
 
 function useSlow(waiting: boolean): boolean {
