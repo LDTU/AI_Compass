@@ -1815,6 +1815,7 @@ CHALLENGE_ACTIVE (tối đa 2 lượt bé)
 BƯỚC 1 · THẺ SỰ THẬT TĨNH (speaker = 'system')
    - Nội dung NGUYÊN VĂN từ knowledge_cards: rule_text + example_text + common_trap + source_ref
    - Giao diện: thẻ nền khác màu Bơ, viền và icon "Sự thật", giọng người dẫn (audio dựng sẵn)
+   - Đầu thẻ ghi "Theo sách giáo khoa, không phải Bơ nói": lời trên thẻ do đội viết theo sách, không phải trích nguyên văn
    - Câu dẫn của Bơ (stock): "Ồ, thẻ Sự Thật hiện ra rồi! Bạn nhỏ đọc giúp Bơ với!"
    ▼
 BƯỚC 2 · BÉ CHỐT LẠI (bắt buộc 1 trong 2 cách để mở khóa)

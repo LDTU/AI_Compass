@@ -66,7 +66,7 @@ export const vi = {
   },
   card: {
     title: "Thẻ Sự Thật",
-    from: "Trích từ sách, không phải Bơ nói",
+    from: "Theo sách giáo khoa, không phải Bơ nói",
     trap: "Nhớ nha:",
     ack: "Đã xem xong",
     listen: "Nghe thẻ",
