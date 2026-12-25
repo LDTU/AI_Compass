@@ -423,7 +423,10 @@ Sự mơ hồ lớn nhất của các sản phẩm giáo dục AI là dùng mộ
 
 **Cách hoạt động thực tế:**
 
-1. Giáo viên champion nhận link giao bài cho lớp (20–30 HS), chọn 1 trong 3 khái niệm đã duyệt. *(v2.3: ứng dụng tạo lớp và mã mời 6 ký tự; màn Lớp học có nút chép sẵn tin nhắn mời gồm link, mã lớp và cách bắt đầu để dán vào nhóm Zalo; hạn nộp do giáo viên tự ghi thêm, MVP không lưu.)*
+1. Giáo viên champion nhận link giao bài cho lớp (20–30 HS), chọn 1 trong 3 khái niệm đã duyệt. *(v2.3: ứng dụng tạo lớp và mã mời 6 ký tự; ở màn Lớp học giáo viên chọn "Bài lớp vừa học" rồi chép tin nhắn soạn sẵn gồm tên bài, link, mã lớp và cách bắt đầu để dán vào nhóm Zalo; hạn nộp do giáo viên tự ghi thêm, MVP không lưu.)*
+   - Link có dạng `/?bai=<mã bài>`, không mang tên hay dữ liệu của học sinh nào. Trang đầu nhớ mã trên máy (`localStorage`), màn chọn bài đưa bài đó lên đầu với nhãn *"Bài thầy cô giao"*, các bài khác nằm dưới *"Bài khác"* và vẫn mở được. Server không lưu việc giao bài.
+   - Giao bài mới thì gửi tin mới: link sau thay mã cũ, link không nêu bài thì giữ mã cũ. Mã lạ thì màn chọn bài như thường. Tải danh sách bài lỗi thì giáo viên vẫn chép được tin nhắn chung.
+   - Giới hạn đã biết: anh chị em dùng chung máy thấy cùng một bài được giao; phụ huynh tự gõ địa chỉ, hoặc đã sang trang khác rồi mới chuyển từ Zalo sang trình duyệt, thì mất mã. Vì vậy tên bài luôn nằm trong chữ của tin nhắn.
 2. Phụ huynh ký consent (kèm assent của trẻ từ 7 tuổi), ghi rõ **tên giáo viên nhận CSV**.
 3. Trẻ làm bài tại nhà: 5–8 phút, một khái niệm, đúng luồng 5 pha.
 4. Đội gửi lại CSV/Google Sheet **read-only** tổng hợp lỗ hổng chung của lớp trước buổi sau.
@@ -3395,7 +3398,7 @@ AI_Compass/
 
 **(b) Trình duyệt trong app Zalo/Facebook/Messenger.** Giáo viên Việt Nam thường gửi link qua nhóm Zalo → link mở trong WebView của Zalo, nơi quyền mic và audio có thể khác trình duyệt chuẩn. *(Giả định cần kiểm thử, chưa xác nhận.)*
 - Nhận diện user-agent của các trình duyệt trong app; nếu mic không khả dụng → màn hướng dẫn có hình "Mở bằng Chrome/Safari" (2 bước, có ảnh chụp) + vẫn cho học bằng text/Widget ngay tại chỗ.
-- Trong tin nhắn giao bài mẫu cho giáo viên, ghi sẵn "Bấm ⋯ → Mở bằng trình duyệt".
+- Tin nhắn soạn sẵn cho giáo viên ghi ngay ở bước đầu: *"Nếu mở trong Zalo: bấm ⋯ rồi chọn “Mở bằng trình duyệt” để con nói được với Bơ"*. Chuyển từ trang đầu thì link còn nguyên mã bài. Chưa thử trên Zalo thật.
 
 **(c) Chính sách tự phát âm thanh.** Trình duyệt di động chặn phát audio trước khi người dùng chạm. Màn bắt đầu có nút lớn **"Gặp Bơ!"** — cú chạm này mở khóa `AudioContext` cho cả phiên.
 
@@ -3639,7 +3642,7 @@ Lý do: H1 (trẻ thích dạy Bơ) cần được kiểm ở Wizard-of-Oz **tr�
 | Mã | Màn | Ai dùng | Hành động chính | Trạng thái đặc biệt |
 |---|---|---|---|---|
 | K1 | **Chào & chọn hồ sơ** (PIN 4 số nếu có) | Bé | "Gặp Bơ!" (mở khóa audio) | Thiếu consent → chuyển phụ huynh |
-| K2 | **Chọn bài** | Bé | Chạm thẻ bài giáo viên giao (GĐ1) / "Tuần này con học bài gì?" (GĐ2) | Bài chưa tới hiển thị mờ (§1.5.3); có phiên `PAUSED` → "Dạy tiếp Bơ nhé?" |
+| K2 | **Chọn bài** | Bé | Chạm thẻ bài: bài giáo viên giao đứng đầu (GĐ1) / "Tuần này con học bài gì?" (GĐ2) | Không có bài được giao → danh sách thường, không tiêu đề phụ; bài chưa tới hiển thị mờ (GĐ2, §1.5.3); có phiên `PAUSED` → "Dạy tiếp Bơ nhé?" |
 | K3 | **Màn học** (WARMUP → TEACHING → CHALLENGE → QUIZ) | Bé | PTT / gõ / tô Widget | 6 trạng thái PTT; chế độ Thám tử; Sổ tay khóa trong CHALLENGE/QUIZ |
 | K4 | **Thẻ Sự Thật** (lớp phủ trên K3) | Bé | Nói lại / tô Widget | Nút "Bỏ qua" chỉ hiện sau lần thử 1 |
 | K5 | **Quiz** (trong K3) | Bé | "Bơ làm đúng" / "Bơ làm sai" | Vòng sửa `QUIZ_REPAIR` |
@@ -3647,7 +3650,7 @@ Lý do: H1 (trẻ thích dạy Bơ) cần được kiểm ở Wizard-of-Oz **tr�
 | P1 | **Đồng ý** (nhiều scope) + màn **assent cho bé** (hình Bơ, 3 câu ngắn) | Phụ huynh + bé | Đồng ý từng mục | Hiển thị nguyên văn `recipient_name` (§13.3) |
 | P2 | **Báo cáo** | Phụ huynh | Đọc trong ≤ 60 s; "Nghe Bơ kể" (P1) | Banner `safety_notice` L3 |
 | P3 | **Dữ liệu của con** | Phụ huynh | Thu hồi / yêu cầu xóa | — |
-| T1 | **Lớp học** | Giáo viên | Tạo lớp; chép tin nhắn mời phụ huynh | Máy không cho chép → hiện nguyên văn để chép tay |
+| T1 | **Lớp học** | Giáo viên | Tạo lớp; chọn bài lớp vừa học; chép tin nhắn mời phụ huynh | Máy không cho chép → hiện nguyên văn để chép tay; không tải được danh sách bài → ẩn ô chọn bài, vẫn chép được |
 | X0 | **Trang đầu** | Người chưa có tài khoản | Thử bắt lỗi Bơ một câu; xem báo cáo mẫu | Trả lời xong luôn thấy Thẻ Sự Thật, đúng nguyên văn trong `content/` |
 | X1 | **Mở bằng trình duyệt** (khi ở Zalo/Facebook in-app) | Bé/phụ huynh | Hướng dẫn 2 bước có hình | Vẫn có nút "Học bằng gõ chữ ngay" |
 | X2 | **Xin quyền mic** | Bé | Hình minh họa nút "Cho phép" của trình duyệt | Từ chối → text/Widget, không chặn |

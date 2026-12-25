@@ -271,7 +271,7 @@ test("điện thoại: Bơ hiểu thêm một phần thì icon Sổ tay có dấ
   await expect(button(page, "Sổ tay Bơ")).toBeVisible();
 });
 
-test("giáo viên tạo lớp rồi chép được tin nhắn mời phụ huynh", async ({ page, context }) => {
+test("giáo viên tạo lớp rồi chép được tin nhắn giao bài cho phụ huynh", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/register/");
   await page.getByLabel("Bạn là").selectOption("teacher");
@@ -282,11 +282,21 @@ test("giáo viên tạo lớp rồi chép được tin nhắn mời phụ huynh"
   await button(page, "Tạo tài khoản").click();
   await page.getByLabel("Thêm lớp").fill("4A3");
   await button(page, "Tạo lớp").click();
-  await button(page, "Chép tin nhắn mời phụ huynh").click();
-  await expect(page.getByRole("status")).toContainText("Đã chép");
+  const copied = async () => {
+    await button(page, "Chép tin nhắn mời phụ huynh").click();
+    await expect(page.getByRole("status")).toContainText("Đã chép");
+    return page.evaluate(() => navigator.clipboard.readText());
+  };
+  const lesson = page.getByLabel("Bài lớp vừa học");
+  await expect(lesson).toHaveValue("");
+  const home = new URL("/", page.url()).href;
   const code = (await page.locator("strong").textContent())!;
-  const sent = await page.evaluate(() => navigator.clipboard.readText());
-  for (const part of ["lớp 4A3", code, "Cô Hoa", new URL("/", page.url()).href]) expect(sent).toContain(part);
+  const general = await copied();
+  for (const part of ["lớp 4A3", code, "Cô Hoa", `${home} `]) expect(general).toContain(part);
+  await lesson.selectOption("So sánh phân số");
+  await expect(page.getByLabel("Tin nhắn mời")).toHaveCount(0); // tin cũ không còn khớp với bài đang chọn
+  const sent = await copied();
+  for (const part of ["bài “So sánh phân số”", `${home}?bai=so-sanh-phan-so `]) expect(sent).toContain(part);
   await expect(page.getByText(sent.split("\n")[0]!)).toBeVisible();
 
   // Máy không cho chép (trình duyệt trong Zalo): vẫn đưa tin nhắn ra để chép tay
@@ -296,6 +306,34 @@ test("giáo viên tạo lớp rồi chép được tin nhắn mời phụ huynh"
   await expect(page.getByText(sent.split("\n")[0]!)).toBeVisible();
   const { violations } = await new AxeBuilder({ page }).analyze();
   expect(violations.map((v) => v.id)).toEqual([]);
+
+  // Không tải được danh sách bài: mất ô chọn, tin nhắn chung vẫn chép được
+  await page.route("**/topics*", (route) => route.abort());
+  await page.reload();
+  expect(await copied()).toBe(general);
+  await expect(lesson).toHaveCount(0);
+});
+
+test("mở link giao bài: bài đó đứng đầu màn chọn bài, các bài khác vẫn mở được", async ({ page }) => {
+  const { kid } = await family();
+  const lessons = page.getByRole("listitem");
+  const follow = async (code: string) => {
+    await page.goto(`/?bai=${code}`);
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("hta.lesson"))).toBe(code);
+    await enter(page, kid);
+    await expect(lessons).toHaveCount(6);
+  };
+  await follow("so-sanh-phan-so");
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText(["Bài thầy cô giao", "Bài khác"]);
+  await expect(lessons.nth(0)).toContainText("So sánh phân số");
+  await expect(lessons.nth(1)).toContainText("Khái niệm phân số");
+  for (const lesson of await lessons.getByRole("button").all()) await expect(lesson).toBeEnabled();
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
+
+  await follow("bai-khong-co");
+  await expect(page.getByRole("heading", { level: 2 })).toHaveCount(0);
+  await expect(lessons.nth(0)).toContainText("Khái niệm phân số");
 });
 
 test("trang đầu: trả lời xong thấy Thẻ Sự Thật, xem được báo cáo mẫu khi chưa có tài khoản", async ({ page }) => {

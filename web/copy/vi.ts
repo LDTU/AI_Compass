@@ -121,6 +121,8 @@ export const vi = {
     continue: "Học tiếp bài đó",
     replace: "Bắt đầu bài mới",
     draft: "Nội dung thử nghiệm, giáo viên chưa duyệt.",
+    assigned: "Bài thầy cô giao",
+    others: "Bài khác",
     demo: "Phiên trình diễn: vào thẳng phần Bắt lỗi",
     leave: "Thoát hồ sơ",
   },

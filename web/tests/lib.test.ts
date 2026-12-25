@@ -1,11 +1,12 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi as mock } from "vitest";
 import { crash, lost } from "@/copy/crash";
 import * as parent from "@/copy/parent";
 import { shared } from "@/copy/shared";
 import * as site from "@/copy/site";
 import { vi } from "@/copy/vi";
 import { sampleReport } from "@/copy/sample-report";
+import { lessonIn, lessonLink, rememberLesson, splitAssigned } from "@/lib/assigned";
 import { inAppBrowser } from "@/lib/browser";
 import { bubble } from "@/lib/bubble";
 import { moodOf, type MoodInput } from "@/lib/mood";
@@ -77,6 +78,35 @@ it("nhận ra trình duyệt trong Zalo và Facebook", () => {
   expect(inAppBrowser("Mozilla/5.0 (Linux; Android 14) Zalo android/12091234")).toBe("Zalo");
   expect(inAppBrowser("Mozilla/5.0 (iPhone) [FBAN/FBIOS;FBAV/450.0]")).toBe("Facebook");
   expect(inAppBrowser("Mozilla/5.0 (Linux; Android 14) Chrome/140 Mobile Safari/537.36")).toBeNull();
+});
+
+describe("bài giáo viên giao", () => {
+  it.each([
+    ["?bai=so-sanh-phan-so", "so-sanh-phan-so"], ["?utm_source=zalo&bai=quy-dong-mau-so", "quy-dong-mau-so"],
+    ["", null], ["?bai=", null], ["?bai=So-Sanh", null], ["?bai=a%0A", null], ["?bai=%3Cb%3E", null], [`?bai=${"a".repeat(61)}`, null],
+  ])("mã trong địa chỉ %s → %s", (search, want) => expect(lessonIn(search)).toBe(want));
+  it("link không nêu bài thì giữ mã cũ, bài mới thì thay, storage bị chặn thì thôi", () => {
+    for (const search of ["?bai=bai-1", "", "?bai=BAI", "?bai=bai-2"]) rememberLesson(search);
+    expect(localStorage.getItem("hta.lesson")).toBe("bai-2");
+    const blocked = mock.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("blocked"); });
+    expect(() => rememberLesson("?bai=bai-3")).not.toThrow();
+    blocked.mockRestore();
+  });
+  it("bài được giao tách ra trước, mã lạ thì danh sách như cũ", () => {
+    const [a, b, c] = ["a", "b", "c"].map((code) => ({ code }));
+    expect(splitAssigned([a!, b!, c!], "b")).toEqual({ assigned: [b], others: [a, c] });
+    for (const code of ["x", null]) expect(splitAssigned([a!, b!], code)).toEqual({ assigned: [], others: [a, b] });
+  });
+  it("tin nhắn nêu tên bài và link có mã; không chọn bài thì link trần", () => {
+    const about = { className: "4A3", teacher: "Cô Hoa", code: "ABC234" };
+    const one = parent.adult.teacher.invite({ ...about, lesson: "So sánh phân số", link: lessonLink("https://a.vn", "so-sanh-phan-so") });
+    expect(one).toContain("“So sánh phân số”, bài lớp vừa học");
+    expect(one).toContain("https://a.vn/?bai=so-sanh-phan-so ");
+    const none = parent.adult.teacher.invite({ ...about, link: lessonLink("https://a.vn", "") });
+    expect(none).toContain("Mời các con dạy phân số cho Bơ, một học trò AI hay nói nhầm.");
+    expect(none).toContain("https://a.vn/ ");
+    for (const text of [one, none]) expect(text).toContain("bấm ⋯ rồi chọn “Mở bằng trình duyệt”");
+  });
 });
 
 describe("chữ trên giao diện", () => {
