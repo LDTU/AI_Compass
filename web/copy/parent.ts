@@ -166,17 +166,20 @@ export const adult = {
     addHint: "Ví dụ “4A3”.",
     create: "Tạo lớp",
     needName: "Nhập tên lớp.",
+    lesson: "Bài lớp vừa học",
+    lessonHint: "Bài này được nêu trong tin nhắn và nằm đầu màn chọn bài của con.",
+    anyLesson: "Không nêu bài cụ thể",
     copy: "Chép tin nhắn mời phụ huynh",
     copied: "Đã chép. Mở nhóm Zalo của lớp rồi dán vào ô tin nhắn.",
     notCopied: "Máy không cho chép tự động. Bấm vào tin nhắn bên dưới để chọn hết, rồi chép bằng tay.",
     message: "Tin nhắn mời",
     /** Không có tên hay dữ liệu của học sinh nào: tin này được dán vào nhóm chung. */
-    invite: (o: { className: string; teacher: string; code: string; link: string }) => `Kính gửi bố mẹ lớp ${o.className},
+    invite: (o: { className: string; teacher: string; code: string; link: string; lesson?: string }) => `Kính gửi bố mẹ lớp ${o.className},
 
-Mời các con dạy phân số cho Bơ, một học trò AI hay nói nhầm. Con giảng bài cho Bơ, tìm chỗ Bơ nói sai rồi chấm bài cho Bơ. Mỗi buổi 5 đến 8 phút.
+${o.lesson ? `Mời các con học bài “${o.lesson}”, bài lớp vừa học, bằng cách dạy lại cho Bơ,` : "Mời các con dạy phân số cho Bơ,"} một học trò AI hay nói nhầm. Con giảng bài cho Bơ, tìm chỗ Bơ nói sai rồi chấm bài cho Bơ. Mỗi buổi 5 đến 8 phút.
 
-1. Bố mẹ mở ${o.link} và tạo tài khoản.
-2. Thêm hồ sơ cho con bằng một biệt danh, không cần tên thật.
+1. Bố mẹ mở ${o.link} trên máy con sẽ học. Nếu trang hiện ra trong Zalo: bấm ⋯ rồi chọn “Mở bằng trình duyệt” để con nói được với Bơ.
+2. Tạo tài khoản và thêm hồ sơ cho con bằng một biệt danh, không cần tên thật. Đã có rồi thì chỉ cần đăng nhập.
 3. Bố mẹ và con cùng xem phần đồng ý, rồi đưa máy cho con.
 
 Nếu muốn cho giáo viên xem tiến độ của con, chọn mục “Chia sẻ tiến độ với giáo viên” và nhập mã lớp ${o.code}. Tên người nhận hiện ra phải là ${o.teacher}. Không chia sẻ thì con vẫn học bình thường.

@@ -4,7 +4,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { vi } from "@/copy/vi";
-import { ApiError, get } from "@/lib/api";
+import { ApiError, DEMO, get } from "@/lib/api";
+import { splitAssigned, useAssigned } from "@/lib/assigned";
 import { unlockAudio } from "@/lib/audio";
 import { setAuth } from "@/lib/auth";
 import { openSession, resetLearn, whyNot, type OpenOptions } from "@/lib/learn-store";
@@ -18,7 +19,6 @@ import { NoteBadge } from "./Notebook";
 import { CardPage } from "./TruthCard";
 
 const t = vi.pick;
-const DEMO = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
 /** Hình nhỏ gợi nội dung từng bài: đọc là hiểu ngay bài nói về gì. */
 const PICTURE: Record<string, [number, number][]> = {
   "khai-niem-phan-so": [[3, 4]],
@@ -36,6 +36,7 @@ export function PickScreen() {
   const [busy, setBusy] = useState(false);
   const [conflict, setConflict] = useState<{ wanted: OpenOptions; code: string; name: string; card: TruthCardData | null } | null>(null);
   const [correcting, setCorrecting] = useState(false);
+  const lesson = useAssigned();
   const { data, isError, refetch } = useQuery({ queryKey: ["topics", auth?.profile.user_id], queryFn: () => get(topicsSchema, "/topics?grade=4"), enabled: !!auth, staleTime: 0 });
   if (!auth) return null;
   const voice = auth.consents_active?.includes("voice_stt") ?? false;
@@ -63,6 +64,7 @@ export function PickScreen() {
   }
   const input_mode = voice ? "voice_ptt" : "text";
   const topic = data?.topics[0];
+  const { assigned, others } = splitAssigned(topic?.concepts ?? [], lesson);
 
   // Bài cũ dừng lúc Bơ còn nói sai: bỏ bài đó thì vẫn phải thấy điều đúng trước
   if (correcting && conflict?.card) return <CardPage card={conflict.card} onAck={startOver} />;
@@ -84,24 +86,29 @@ export function PickScreen() {
         )}
         {!data && !isError && <p role="status" className="text-ink-soft">{t.loading}</p>}
         {data && !topic?.concepts.length && <Notice>{t.empty}</Notice>}
-        <ul className="flex flex-col gap-4">
-          {topic?.concepts.map((c) => (
-            <li key={c.code}>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void open({ concept_code: c.code, input_mode })}
-                className="grid w-full grid-cols-[5rem_1fr] items-center gap-4 rounded-card border-[3px] border-ink bg-white p-4 text-left shadow-press active:translate-y-1 active:shadow-none disabled:opacity-60 hover:not-disabled:brightness-95 sm:grid-cols-[9rem_1fr_auto]"
-              >
-                <span className="flex flex-col gap-2">
-                  {(PICTURE[c.code] ?? [[1, 2]]).map(([n, d]) => <StaticBar key={`${n}/${d}`} n={n} d={d} tone="bg-bo-600" />)}
-                </span>
-                <span className="font-display text-2xl font-bold leading-tight">{c.name}</span>
-                {c.practice_level && <span className="col-start-2 sm:col-start-3"><NoteBadge display={c.practice_level} /></span>}
-              </button>
-            </li>
-          ))}
-        </ul>
+        {[{ title: t.assigned, lessons: assigned }, { title: assigned.length ? t.others : "", lessons: others }].map(({ title, lessons }) => lessons.length > 0 && (
+          <section key={title} className="flex flex-col gap-3">
+            {title && <h2 className="text-2xl">{title}</h2>}
+            <ul className="flex flex-col gap-4">
+              {lessons.map((c) => (
+                <li key={c.code}>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void open({ concept_code: c.code, input_mode })}
+                    className="grid w-full grid-cols-[5rem_1fr] items-center gap-4 rounded-card border-[3px] border-ink bg-white p-4 text-left shadow-press active:translate-y-1 active:shadow-none disabled:opacity-60 hover:not-disabled:brightness-95 sm:grid-cols-[9rem_1fr_auto]"
+                  >
+                    <span className="flex flex-col gap-2">
+                      {(PICTURE[c.code] ?? [[1, 2]]).map(([n, d]) => <StaticBar key={`${n}/${d}`} n={n} d={d} tone="bg-bo-600" />)}
+                    </span>
+                    <span className="font-display text-2xl font-bold leading-tight">{c.name}</span>
+                    {c.practice_level && <span className="col-start-2 sm:col-start-3"><NoteBadge display={c.practice_level} /></span>}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
         {DEMO && !!topic?.concepts.length && <Button tone="paper" icon="search" isDisabled={busy} onPress={() => void open({ concept_code: "so-sanh-phan-so", input_mode, demo: true })}>{t.demo}</Button>}
         <Button tone="quiet" className="self-center" onPress={() => setAuth(null)}>{t.leave}</Button>
       </div>

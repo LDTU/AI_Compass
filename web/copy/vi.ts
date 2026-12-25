@@ -54,6 +54,7 @@ export const vi = {
     shadeTarget: (n: number, d: number) => `Tô ${n}/${d} cho Bơ xem nha`,
     cell: (i: number, on: boolean) => `Phần ${i}, ${on ? "đã tô" : "chưa tô"}`,
     send: "Cho Bơ xem hình",
+    sent: "Hình bạn nhỏ vừa tô",
   },
   notebook: {
     lead: "Đây là những gì Bơ nhớ được từ lời bạn nhỏ dạy.",
@@ -65,7 +66,7 @@ export const vi = {
   },
   card: {
     title: "Thẻ Sự Thật",
-    from: "Trích từ sách, không phải Bơ nói",
+    from: "Theo sách giáo khoa, không phải Bơ nói",
     trap: "Nhớ nha:",
     ack: "Đã xem xong",
     listen: "Nghe thẻ",
@@ -120,6 +121,8 @@ export const vi = {
     continue: "Học tiếp bài đó",
     replace: "Bắt đầu bài mới",
     draft: "Nội dung thử nghiệm, giáo viên chưa duyệt.",
+    assigned: "Bài thầy cô giao",
+    others: "Bài khác",
     demo: "Phiên trình diễn: vào thẳng phần Bắt lỗi",
     leave: "Thoát hồ sơ",
   },

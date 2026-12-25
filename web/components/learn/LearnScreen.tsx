@@ -1,8 +1,10 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { vi } from "@/copy/vi";
+import { DEMO } from "@/lib/api";
 import { setMuted, stopSpeaking, unlockAudio, useTalk } from "@/lib/audio";
 import { bubble } from "@/lib/bubble";
 import {
@@ -14,6 +16,7 @@ import type { Note } from "@/lib/schemas";
 import { useMedia } from "@/lib/use-media";
 import { Bo, type Mood } from "../bo/Bo";
 import { Button, cx, focusHere, IconButton, MathText, Notice, Sheet } from "../ui/ui";
+import { StaticBar } from "./FractionBar";
 import { LessonBar } from "./LessonBar";
 import { Notebook } from "./Notebook";
 import { JudgeButtons, QuizSheet } from "./QuizPanel";
@@ -21,6 +24,7 @@ import { TalkControls } from "./TalkControls";
 import { CardActions, CardPage, TruthCard } from "./TruthCard";
 
 const t = vi.learn;
+const RestartKey = dynamic(() => import("./DemoKeys").then((m) => m.RestartKey), { ssr: false });
 let leavingPage: ReturnType<typeof setTimeout> | undefined;
 
 export function LearnScreen() {
@@ -36,8 +40,12 @@ export function LearnScreen() {
   }, []);
   if (!session) return <Welcome />;
   if (session.state === "SAFETY_PAUSED") return <Safety />;
-  if (session.state === "PAUSED" || session.state === "ABORTED") return <Paused />;
-  return <Lesson />;
+  return (
+    <>
+      {session.state === "PAUSED" || session.state === "ABORTED" ? <Paused /> : <Lesson key={session.session_id} />}
+      {DEMO && session.is_demo && <RestartKey />}
+    </>
+  );
 }
 
 /** Mở lại trang: cần một cú chạm để trình duyệt cho phát tiếng, tiện thể chào lại bé. */
@@ -146,9 +154,9 @@ function Lesson() {
   const said = bubble(s.lines, talk, claim, !!card);
   const claimed = !claim || said.some((l) => l.text === claim.text); // Bơ đã nói tới câu sai chưa
 
-  // Lời cũ của bé nhường chỗ cho câu Bơ vừa nói sai và cho thẻ
-  const kidText = card || s.lines.some((l) => l.text === claim?.text) ? null : s.kidText;
-  const wordy = Math.max(...s.lines.map((l) => l.text.length), 0) + (kidText?.length ?? 0) > 90;
+  // Lời và hình cũ của bé nhường chỗ cho câu Bơ vừa nói sai và cho thẻ
+  const { kidText, kidShape } = card || s.lines.some((l) => l.text === claim?.text) ? { kidText: null, kidShape: null } : s;
+  const wordy = Math.max(...s.lines.map((l) => l.text.length), 0) + (kidShape ? 30 : (kidText?.length ?? 0)) > 90; // hình cao bằng một dòng chữ
   const side = !!card || inQuiz || restating || step === "HINT_REVIEW";
   // Màn thấp thì Bơ cũng đứng cạnh bong bóng: đứng trên thì mặt Bơ bị đẩy khỏi màn
   const low = useMedia("(max-height: 45rem)");
@@ -209,13 +217,14 @@ function Lesson() {
               )}
             </Bubble>
           </div>
-          {kidText && (
-            <p className="mx-auto w-full max-w-2xl text-right text-kid">
-              <span className="inline-block rounded-bubble rounded-br-tail border-2 border-line bg-white px-4 py-2 text-left">
-                <span className="sr-only">{t.you}: </span>
-                <MathText inline>{kidText}</MathText>
-              </span>
-            </p>
+          {(kidText || kidShape) && (
+            <div className="mx-auto w-full max-w-2xl text-right text-kid">
+              <div className="inline-block rounded-bubble rounded-br-tail border-2 border-line bg-white px-4 py-2 text-left">
+                {kidText && <><span className="sr-only">{t.you}: </span><MathText inline>{kidText}</MathText></>}
+                {/* Không ghi phân số cạnh hình: đó là điều bé phải tự nói ra */}
+                {kidShape && <div className="w-52"><StaticBar n={kidShape.shaded} d={kidShape.parts} tone="bg-bo-600" label={vi.widget.sent} /></div>}
+              </div>
+            </div>
           )}
           <div className={cx("mx-auto flex w-full max-w-2xl flex-col gap-3", !side && "mb-auto")}>
             {card && <TruthCard card={card} />}

@@ -585,7 +585,9 @@ async def _history(db, s: LearningSession) -> _History:
     turns = list(await db.scalars(select(Turn).where(Turn.session_id == s.id).order_by(Turn.seq.desc()).limit(40)))
     kid = [t for t in turns if t.speaker == "kid"]
     replies = [(t.seq, t.reply_json or {}) for t in kid]
-    widget = kid[0].widget_payload_json if kid else None
+    # Bé im lặng hay Bơ nghe chưa rõ thì chưa có lời mới: hình tô trước đó vẫn là chuyện đang nói
+    no_answer = {t.reply_to_turn_id for t in turns if t.action in ("NUDGE", "ASK_REPEAT")}
+    widget = next((t.widget_payload_json for t in kid if t.widget_payload_json or t.id not in no_answer), None)
     asked = next((r["asked_ku"] for _, r in replies if r.get("asked_ku")), None)
     used = await db.scalars(
         select(Challenge.misconception_id)

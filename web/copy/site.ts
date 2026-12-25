@@ -21,7 +21,7 @@ export const landing = {
   steps: [
     ["Khởi động", "Bơ kể một tình huống, ví dụ chia bánh, và nhờ con giúp."],
     ["Dạy Bơ", "Con giảng bằng lời của mình hoặc tô hình. Bơ hỏi lại chỗ chưa rõ và ghi vào Sổ tay."],
-    ["Bắt lỗi", "Bơ báo trước rồi nói một câu sai. Con tìm chỗ sai, sau đó xem Thẻ Sự Thật trích từ sách."],
+    ["Bắt lỗi", "Bơ báo trước rồi nói một câu sai. Con tìm chỗ sai, sau đó xem Thẻ Sự Thật soạn theo sách giáo khoa."],
     ["Bơ làm bài", "Bơ trả lời đúng theo những gì con đã dạy. Con chấm và sửa cho Bơ."],
     ["Tổng kết", "Con xem Bơ đã hiểu gì, phần nào lần sau dạy tiếp."],
   ],

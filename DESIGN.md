@@ -106,7 +106,7 @@ Hai phông không cài sẵn trên máy; ai vẽ trong Figma thì lấy từ Goo
 | `PttButton` | Giữ để nói, Ø 88 px | `Icon` | 6 trạng thái: ready, recording, too_short, waiting, bo_speaking, disabled |
 | `FractionBar` | Bé chia và tô | `IconButton`, `Frac`, `Button` | 1 đến 12 phần, mỗi ô ≥ 28 px |
 | `LessonBar` | Tiến trình là phân số `n/5` | `Frac` | Không đếm lượt, không phần trăm |
-| `TruthCard` + `CardActions` | Điều đúng, trích từ sách | `Frac`, `StaticBar`, `Button` | Nút ở chân màn |
+| `TruthCard` + `CardActions` | Điều đúng, soạn theo sách giáo khoa | `Frac`, `StaticBar`, `Button` | Nút ở chân màn |
 | `QuizSheet` + `JudgeButtons` | Bài làm của Bơ để bé chấm | `Bo`, `MathText`, `Button` | Các dòng là chữ trên giấy, không bấm được |
 | `Notebook` | Sổ tay Bơ | `NoteBadge`, `MathText` | Khóa khi thử thách và làm bài. Trên điện thoại, icon có dấu ✓ từ lúc Bơ hiểu thêm một phần tới khi bé mở ra xem |
 | `Notice` | Thông báo tại chỗ | – | info, done, warn |

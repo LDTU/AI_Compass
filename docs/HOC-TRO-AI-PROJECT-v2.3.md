@@ -423,7 +423,10 @@ Sự mơ hồ lớn nhất của các sản phẩm giáo dục AI là dùng mộ
 
 **Cách hoạt động thực tế:**
 
-1. Giáo viên champion nhận link giao bài cho lớp (20–30 HS), chọn 1 trong 3 khái niệm đã duyệt. *(v2.3: ứng dụng tạo lớp và mã mời 6 ký tự; màn Lớp học có nút chép sẵn tin nhắn mời gồm link, mã lớp và cách bắt đầu để dán vào nhóm Zalo; hạn nộp do giáo viên tự ghi thêm, MVP không lưu.)*
+1. Giáo viên champion nhận link giao bài cho lớp (20–30 HS), chọn 1 trong 3 khái niệm đã duyệt. *(v2.3: ứng dụng tạo lớp và mã mời 6 ký tự; ở màn Lớp học giáo viên chọn "Bài lớp vừa học" rồi chép tin nhắn soạn sẵn gồm tên bài, link, mã lớp và cách bắt đầu để dán vào nhóm Zalo; hạn nộp do giáo viên tự ghi thêm, MVP không lưu.)*
+   - Link có dạng `/?bai=<mã bài>`, không mang tên hay dữ liệu của học sinh nào. Trang đầu nhớ mã trên máy (`localStorage`), màn chọn bài đưa bài đó lên đầu với nhãn *"Bài thầy cô giao"*, các bài khác nằm dưới *"Bài khác"* và vẫn mở được. Server không lưu việc giao bài.
+   - Giao bài mới thì gửi tin mới: link sau thay mã cũ, link không nêu bài thì giữ mã cũ. Mã lạ thì màn chọn bài như thường. Tải danh sách bài lỗi thì giáo viên vẫn chép được tin nhắn chung.
+   - Giới hạn đã biết: anh chị em dùng chung máy thấy cùng một bài được giao; phụ huynh tự gõ địa chỉ, hoặc đã sang trang khác rồi mới chuyển từ Zalo sang trình duyệt, thì mất mã. Vì vậy tên bài luôn nằm trong chữ của tin nhắn.
 2. Phụ huynh ký consent (kèm assent của trẻ từ 7 tuổi), ghi rõ **tên giáo viên nhận CSV**.
 3. Trẻ làm bài tại nhà: 5–8 phút, một khái niệm, đúng luồng 5 pha.
 4. Đội gửi lại CSV/Google Sheet **read-only** tổng hợp lỗ hổng chung của lớp trước buổi sau.
@@ -1812,6 +1815,7 @@ CHALLENGE_ACTIVE (tối đa 2 lượt bé)
 BƯỚC 1 · THẺ SỰ THẬT TĨNH (speaker = 'system')
    - Nội dung NGUYÊN VĂN từ knowledge_cards: rule_text + example_text + common_trap + source_ref
    - Giao diện: thẻ nền khác màu Bơ, viền và icon "Sự thật", giọng người dẫn (audio dựng sẵn)
+   - Đầu thẻ ghi "Theo sách giáo khoa, không phải Bơ nói": lời trên thẻ do đội viết theo sách, không phải trích nguyên văn
    - Câu dẫn của Bơ (stock): "Ồ, thẻ Sự Thật hiện ra rồi! Bạn nhỏ đọc giúp Bơ với!"
    ▼
 BƯỚC 2 · BÉ CHỐT LẠI (bắt buộc 1 trong 2 cách để mở khóa)
@@ -1972,7 +1976,7 @@ Kèm nút **"Dừng Bơ"** luôn hiển thị: dừng phát, ghi log JSON (`even
 | Payload | `{"parts": N, "shaded": M}` với `1 ≤ N ≤ 12`, `0 ≤ M ≤ N` (Pydantic + CHECK ở DB) |
 | Kích thước | Các ô **rộng bằng nhau tuyệt đối** (có test đo). Ô tối thiểu 28px với N = 12 trên màn 360px; để đủ chỗ, thanh 11–12 phần lấn ra lề 8px mỗi bên |
 | Hiển thị | Phía trên thanh, bên phải, hiện phân số `M/N` dạng chồng để bé đối chiếu |
-| Ngữ nghĩa ở engine | Lượt Widget không tự nâng KU. Khi bé **nói tiếp** một phân số ngay sau đó, engine ghép thành `Claim(kind = "shade", left = <phân số bé nói>, target = RawFraction(M, N))`. Ghi `turns.input_mode = 'widget'` |
+| Ngữ nghĩa ở engine | Lượt Widget không tự nâng KU. Khi bé **nói tiếp** một phân số ngay sau đó (lượt im lặng hay nghe chưa rõ xen giữa không tính), engine ghép thành `Claim(kind = "shade", left = <phân số bé nói>, target = RawFraction(M, N))`. Ghi `turns.input_mode = 'widget'` |
 | Lộ trình | **Schema `{parts, shaded}` là P0** (API, DB, engine). UI gắn vào vòng repair ở **M3**. Tự nâng lên P0 nếu STT trượt cổng Tuần 2 |
 
 Widget được dùng ở 3 điểm: `TEACHING` (minh họa khái niệm), `REINFORCE` (bước 2 nghi thức) và `QUIZ_REPAIR`.
@@ -3437,7 +3441,7 @@ AI_Compass/
 
 **(b) Trình duyệt trong app Zalo/Facebook/Messenger.** Giáo viên Việt Nam thường gửi link qua nhóm Zalo → link mở trong WebView của Zalo, nơi quyền mic và audio có thể khác trình duyệt chuẩn. *(Giả định cần kiểm thử, chưa xác nhận.)*
 - Nhận diện user-agent của các trình duyệt trong app; nếu mic không khả dụng → màn hướng dẫn có hình "Mở bằng Chrome/Safari" (2 bước, có ảnh chụp) + vẫn cho học bằng text/Widget ngay tại chỗ.
-- Trong tin nhắn giao bài mẫu cho giáo viên, ghi sẵn "Bấm ⋯ → Mở bằng trình duyệt".
+- Tin nhắn soạn sẵn cho giáo viên ghi ngay ở bước đầu, trước bước tạo tài khoản: *"Nếu trang hiện ra trong Zalo: bấm ⋯ rồi chọn “Mở bằng trình duyệt” để con nói được với Bơ"*. Chuyển từ trang đầu thì link còn nguyên mã bài; tạo tài khoản xong mới chuyển thì mất mã và phải đăng nhập lại. Chưa thử trên Zalo thật.
 
 **(c) Chính sách tự phát âm thanh.** Trình duyệt di động chặn phát audio trước khi người dùng chạm. Màn bắt đầu có nút lớn **"Gặp Bơ!"** — cú chạm này mở khóa `AudioContext` cho cả phiên.
 
@@ -3681,7 +3685,7 @@ Lý do: H1 (trẻ thích dạy Bơ) cần được kiểm ở Wizard-of-Oz **tr�
 | Mã | Màn | Ai dùng | Hành động chính | Trạng thái đặc biệt |
 |---|---|---|---|---|
 | K1 | **Chào & chọn hồ sơ** (PIN 4 số nếu có) | Bé | "Gặp Bơ!" (mở khóa audio) | Thiếu consent → chuyển phụ huynh |
-| K2 | **Chọn bài** | Bé | Chạm thẻ bài giáo viên giao (GĐ1) / "Tuần này con học bài gì?" (GĐ2) | Bài chưa tới hiển thị mờ (§1.5.3); có phiên `PAUSED` → "Dạy tiếp Bơ nhé?" |
+| K2 | **Chọn bài** | Bé | Chạm thẻ bài: bài giáo viên giao đứng đầu (GĐ1) / "Tuần này con học bài gì?" (GĐ2) | Không có bài được giao → danh sách thường, không tiêu đề phụ; bài chưa tới hiển thị mờ (GĐ2, §1.5.3); có phiên `PAUSED` → "Dạy tiếp Bơ nhé?" |
 | K3 | **Màn học** (WARMUP → TEACHING → CHALLENGE → QUIZ) | Bé | PTT / gõ / tô Widget | 6 trạng thái PTT; chế độ Thám tử; Sổ tay khóa trong CHALLENGE/QUIZ |
 | K4 | **Thẻ Sự Thật** (lớp phủ trên K3) | Bé | Nói lại / tô Widget | Nút "Bỏ qua" chỉ hiện sau lần thử 1 |
 | K5 | **Quiz** (trong K3) | Bé | "Bơ làm đúng" / "Bơ làm sai" | Vòng sửa `QUIZ_REPAIR` |
@@ -3689,7 +3693,7 @@ Lý do: H1 (trẻ thích dạy Bơ) cần được kiểm ở Wizard-of-Oz **tr�
 | P1 | **Đồng ý** (nhiều scope) + màn **assent cho bé** (hình Bơ, 3 câu ngắn) | Phụ huynh + bé | Đồng ý từng mục | Hiển thị nguyên văn `recipient_name` (§13.3) |
 | P2 | **Báo cáo** | Phụ huynh | Đọc trong ≤ 60 s; "Nghe Bơ kể" (P1) | Banner `safety_notice` L3 |
 | P3 | **Dữ liệu của con** | Phụ huynh | Thu hồi / yêu cầu xóa | — |
-| T1 | **Lớp học** | Giáo viên | Tạo lớp; chép tin nhắn mời phụ huynh | Máy không cho chép → hiện nguyên văn để chép tay |
+| T1 | **Lớp học** | Giáo viên | Tạo lớp; chọn bài lớp vừa học; chép tin nhắn mời phụ huynh | Máy không cho chép → hiện nguyên văn để chép tay; không tải được danh sách bài → ẩn ô chọn bài, vẫn chép được |
 | X0 | **Trang đầu** | Người chưa có tài khoản | Thử bắt lỗi Bơ một câu; xem báo cáo mẫu | Trả lời xong luôn thấy Thẻ Sự Thật, đúng nguyên văn trong `content/` |
 | X1 | **Mở bằng trình duyệt** (khi ở Zalo/Facebook in-app) | Bé/phụ huynh | Hướng dẫn 2 bước có hình | Vẫn có nút "Học bằng gõ chữ ngay" |
 | X2 | **Xin quyền mic** | Bé | Hình minh họa nút "Cho phép" của trình duyệt | Từ chối → text/Widget, không chặn |
@@ -3725,9 +3729,10 @@ Lý do: H1 (trẻ thích dạy Bơ) cần được kiểm ở Wizard-of-Oz **tr�
 
 **Chi tiết chốt khi dựng (v2.3):**
 - Bong bóng dài hơn 2 dòng thì chỉ hiện câu đang được đọc, để bé nhìn đúng câu mình nghe.
-- Câu Bơ nói sai (`fake_fact`) **chỉ hiện khi Bơ nói tới nó**; trước đó màn ghi *"Bơ sắp nói một câu có thể sai đó!"* và chưa mời bé trả lời. Từ lúc đó câu sai nằm yên trong bong bóng suốt `CHALLENGE_ACTIVE`; câu gợi mở của Bơ hiện bên dưới nó. `done` còn mang `fake_fact` và `can_skip_reinforce` như snapshot phiên, và `quiz` khi lượt vừa khép một câu quiz.
-- Bé im lặng thì câu hỏi đang có vẫn ở trên màn, lời nhắc của Bơ nằm thêm bên dưới.
-- Lúc bé nói lại cho Bơ (`REINFORCE`, `QUIZ_REPAIR`), Bơ thu nhỏ để lời Bơ và ô trả lời cùng nằm trong màn, có nút *"Xem lại thẻ"* và ghi rõ cần tô phân số nào.
+- Câu Bơ nói sai (`fake_fact`) **chỉ hiện khi Bơ nói tới nó**; trước đó màn ghi *"Bơ sắp nói một câu có thể sai đó!"* và chưa mời bé trả lời. Từ lúc đó câu sai nằm yên trong bong bóng suốt `CHALLENGE_ACTIVE`; câu gợi mở của Bơ hiện bên dưới nó. `done` còn mang `fake_fact` và `can_skip_reinforce` như snapshot phiên, và `quiz` khi lượt vừa khép một câu quiz.
+- Bé im lặng thì câu hỏi đang có vẫn ở trên màn, lời nhắc của Bơ nằm thêm bên dưới.
+- Hình bé vừa tô nằm lại trong bong bóng của bé tới khi Bơ trả lời lượt nói kế tiếp, để bé nhìn vào mà nói; bé im lặng hay Bơ nghe chưa rõ thì hình vẫn còn, có Thẻ Sự Thật thì ẩn. Không ghi phân số cạnh hình, kể cả trong nhãn cho trình đọc màn hình, vì đó là điều bé phải tự nói ra. Tải lại trang thì hình mất.
+- Lúc bé nói lại cho Bơ (`REINFORCE`, `QUIZ_REPAIR`), Bơ thu nhỏ để lời Bơ và ô trả lời cùng nằm trong màn, có nút *"Xem lại thẻ"* và ghi rõ cần tô phân số nào.
 - Ở pha thử thách, khi gõ chữ có sẵn hai câu mở đầu *"Bơ đúng, vì…"* và *"Bơ sai, vì…"*: cùng cỡ, cùng màu, không gợi ý câu nào đúng.
 - Bé không thao tác 35 giây sau khi Bơ nói xong thì client gửi lượt `silence`. *(§11.1.6 ghi 10 giây; trẻ đang nghĩ cách giải thích thường im lâu hơn thế, và bị nhắc sau 10 giây là bị giục.)*
 - Quyền mic hỏi một lần mỗi lần mở app; từ chối thì chuyển sang gõ chữ, không hỏi lại.
@@ -3946,7 +3951,7 @@ Trong Giai đoạn 1, giáo viên **chọn bài có sẵn trong thư viện tĩn
 | **M4 — Voice PTT/SSE** | PTT, `POST /sessions/{id}/turn`, SSE text/audio; TTS cache; chống vọng 3 dòng; nhánh Widget + gõ phím nếu STT trượt. | Nếu STT được giữ: đạt cổng STT đã khóa tại M0; ghi p50/p90 trên 4G và cost mỗi phiên; mục tiêu cost **≤ 3.000đ/buổi**. TTS đầu ra hoạt động cả khi STT bị tắt. | Chạy tối thiểu 30 lượt đo trên 4G; xuất p50/p90 từ log; kiểm tra dừng TTS, guard 300ms, `echoCancellation`, chặn clip < 400ms và nút “Dừng Bơ”. |
 | **M5 — Báo cáo + Pilot 1 + Feature Freeze** | Báo cáo text P0; `scripts/export_champion_csv.py` xuất CSV ZIP có mật khẩu lọc đúng consent; Pilot 1 với 5 em; sửa lỗi Pilot 1; **đóng băng tính năng (Feature Freeze) cuối Tuần 7**. | 5 em được mời theo consent hợp lệ; mọi phiên có báo cáo text; CSV loại người chưa đồng ý chia sẻ; chốt issue list Pilot 1 và khóa nhánh tính năng cuối W7. | Kiểm tra consent theo từng scope; xuất CSV ZIP đối chiếu hồ sơ test; xác nhận không merge tính năng mới sau Feature Freeze W7. |
 | **M6 — Pilot 2 sau Freeze + LOI** | Pilot 2 sau Feature Freeze; Pre-test/Post-test 5 câu Phân số lưu ở **`docs/prepost_items.md` ngoài app**; thu LOI và số liệu vận hành. | Mời **9–10 em lớp 4 đã học bài Phân số trong 4 tuần gần nhất** (dự phòng rơi rụng để còn ≥ 8 hoàn tất); đếm tách bạch hoàn thành, bắt lỗi, **nói lại đúng / tô Widget đúng**, D7; mục tiêu **≥ 1–2 LOI**; đo cost, p50/p90, safety và Eval. | Đối chiếu danh sách/consent; chấm Pre/Post ngoài app theo đáp án đã khóa; xuất bảng số đếm trung thực và ghi rõ số thiếu dữ liệu. |
-| **M7 — Sẵn sàng pitching** | Runbook 3 chế độ hỏng; video demo 55 giây và backup offline 30 giây; kịch bản pitch; chế độ **`DEMO_MODE`** (`is_demo=true`, mốc quyết định 15s, cutoff cứng 40s, 1 phím tắt chuyển text + reset). | Đúng **120 giây** demo; cả 3 thành viên tự chạy độc lập; video công khai có consent riêng hoặc đã ẩn danh; có kết quả diễn tập từng chế độ hỏng và chuyển backup trước mốc 40s. | Bấm giờ 3 lượt/người; rút mạng, tắt mic và giả lập lỗi TTS; kiểm tra `DEMO_MODE` chuyển sang backup trơn tru. |
+| **M7 — Sẵn sàng pitching** | Runbook 3 chế độ hỏng; video demo 55 giây và backup offline 30 giây; kịch bản pitch; chế độ **`DEMO_MODE`** (`is_demo=true`, mốc quyết định 15s, cutoff cứng 40s, phím Alt+1 chuyển sang gõ với câu mẫu điền sẵn, phím Alt+2 diễn lại từ đầu). | Đúng **120 giây** demo; cả 3 thành viên tự chạy độc lập; video công khai có consent riêng hoặc đã ẩn danh; có kết quả diễn tập từng chế độ hỏng và chuyển backup trước mốc 40s. | Bấm giờ 3 lượt/người; rút mạng, tắt mic và giả lập lỗi TTS; kiểm tra `DEMO_MODE` chuyển sang backup trơn tru. |
 
 ## 18. Lộ trình `T-14`
 
@@ -4030,11 +4035,13 @@ Báo cáo số trẻ tăng/giữ/giảm số câu đúng, điểm từng câu v�
 
 | Sự cố | Chuyển chế độ | Thao tác tại chỗ | Câu dẫn ngắn |
 |---|---|---|---|
-| **Hội trường ồn / mic hỏng** | Live PTT → text/Widget bằng một phím tắt. | Dừng Bơ; nhập câu thoại đã chuẩn bị hoặc tô Widget; tiếp tục quiz đã seed. Nếu âm thanh video khó nghe, bật phụ đề và dùng phần trình bày live. | “Để giữ rõ phần suy luận, tôi chuyển sang nhập câu trả lời bằng chữ.” |
+| **Hội trường ồn / mic hỏng** | Live PTT → text bằng phím **Alt+1**, hoặc Widget. | Alt+1 điền sẵn câu thoại đã chuẩn bị, người diễn xem lại rồi tự gửi; tiếp tục quiz đã seed. Nếu âm thanh video khó nghe, bật phụ đề và dùng phần trình bày live. | “Để giữ rõ phần suy luận, tôi chuyển sang nhập câu trả lời bằng chữ.” |
 | **Mất mạng / API chậm** | Live → video backup **30 giây** preload offline. | Quyết định ở **giây 15** của phần live, không chờ thêm; sau video mở báo cáo text demo đã lưu cục bộ/ảnh CSV ẩn danh. Không lặp gọi API trước khán giả. | “Tôi chuyển sang bản chạy offline để tiếp tục đúng kịch bản.” |
 | **TTS lỗi** | Giữ text và luồng học; bỏ phát âm thanh. | Hiện phụ đề; người thuyết trình đọc lời Bơ. Mở báo cáo text P0 làm nguồn sự thật chính. | “Nội dung và quyết định của Bơ vẫn hiển thị; tôi đọc phần thoại trên màn hình.” |
 
-**Chuẩn bị sân khấu:** thử mạng và âm thanh tại địa điểm; sạc thiết bị; tắt thông báo; mở sẵn phiên demo; tải video backup offline; diễn tập chuyển input một phím tắt; không dùng dữ liệu nhận diện được của trẻ nếu chưa có consent công khai riêng.
+**Chuẩn bị sân khấu:** thử mạng và âm thanh tại địa điểm; sạc thiết bị; tắt thông báo; mở sẵn phiên demo; tải video backup offline; diễn tập hai phím tắt; không dùng dữ liệu nhận diện được của trẻ nếu chưa có consent công khai riêng.
+
+**Phím tắt sân khấu:** `Alt+1` ở phần Bắt lỗi, `Alt+2` ở mọi bước trừ màn an toàn. Chỉ có khi web build với `NEXT_PUBLIC_DEMO_MODE=true` **và** phiên có `is_demo`; ở phiên của bé không có tác dụng. `Alt+2` bỏ phiên đang diễn dù Bơ vừa nói sai: phiên mới mở đúng câu sai đó nên Thẻ Sự Thật vẫn tới ở lượt diễn sau. Danh sách việc trước giờ diễn nằm ở `docs/runbook-demo.md`.
 
 ### 8 câu Q&A giám khảo
 

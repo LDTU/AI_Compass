@@ -247,6 +247,21 @@ async def test_widget_then_reading_counts_as_evidence(api):
     assert book["ku_ps_bieu_dien"] == "bo_da_hieu"
 
 
+async def test_reading_still_counts_after_silence_or_unheard_voice(api):
+    kid = await api.kid(scopes=("app_use", "voice_stt"))
+    await kid.start("khai-niem-phan-so", input_mode="voice_ptt")
+    await kid.turn("chào Bơ")
+    await kid.turn(widget=(3, 4))
+    assert (await kid.turn()).done["action"] == "NUDGE"
+    data = {"client_turn_id": str(uuid4()), "duration_ms": "1800"}
+    unheard = await api.http.post(
+        f"{kid.path}/turn", files={"audio": ("a.webm", b"x" * 2000, "audio/webm")}, data=data, headers=kid.headers
+    )
+    assert '"action": "ASK_REPEAT"' in unheard.text
+    book = {n["ku_code"]: n["display"] for n in (await kid.turn("là 3/4")).done["notebook"]}
+    assert book["ku_ps_bieu_dien"] == "bo_da_hieu"
+
+
 async def test_forget_and_locked_notebook(api):
     kid = await api.kid()
     await kid.start()

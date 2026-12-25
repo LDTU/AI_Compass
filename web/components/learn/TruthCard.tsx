@@ -15,7 +15,7 @@ export function TruthCard({ card }: { card: TruthCardData }) {
     <section aria-labelledby="truth-title" className="animate-rise overflow-hidden rounded-card border-[3px] border-truth-600 bg-white text-kid">
       <header className="flex flex-wrap items-baseline justify-between gap-x-3 bg-truth-600 px-5 py-2.5 text-white">
         <h2 id="truth-title" ref={focusHere} tabIndex={-1} className="text-2xl outline-none">{t.title}</h2>
-        <p className="font-semibold">{t.from}</p>
+        <p className="text-balance font-semibold">{t.from}</p>
       </header>
       <div className="flex flex-col gap-4 p-5">
         <p className="text-2xl font-bold leading-snug text-truth-700">

@@ -6,7 +6,7 @@ declare const self: ServiceWorkerGlobalScope & { __SW_MANIFEST: (PrecacheEntry |
 // Chỉ giữ vỏ ứng dụng và tiếng dựng sẵn. Không cache API: dữ liệu của bé không nằm lại trên máy dùng chung.
 new Serwist({
   precacheEntries: self.__SW_MANIFEST,
-  precacheOptions: { cleanURLs: false, ignoreURLParametersMatching: [/^student$/] },
+  precacheOptions: { cleanURLs: false, ignoreURLParametersMatching: [/^(student|bai)$/] },
   skipWaiting: true,
   clientsClaim: true,
   navigationPreload: false,
