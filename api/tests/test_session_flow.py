@@ -61,13 +61,16 @@ async def test_full_session_and_report(api):
     assert (opened["state"], opened["opening"]["widget_suggest"]) == ("WARMUP", {"parts": 3})
     assert opened["bo_lines"][0]["text"] == opened["opening"]["text"]
     items = await to_quiz(kid)
-    assert len(items) == 3 and items[-1]["is_review"]
-    for item in items:
-        assert item["correct_option_id"] is None and "bo_is_correct" not in item
+    assert len(items) == 3 and opened["review_concept_code"] is None
+    for item in items:  # chưa dạy bài nào khác thì cả ba câu thuộc bài này
+        assert item["correct_option_id"] is None and "bo_is_correct" not in item and not item["is_review"]
     await finish_quiz(kid, items)
 
     snap = await kid.snapshot()
     assert snap["state"] == "SUMMARY"
+    assert snap["summary"]["quiz"] == {"bo_correct": 3, "total": 3}  # dạy đủ thì Bơ làm đúng hết
+    lessons = (await kid.call("GET", "/topics?grade=4"))["topics"][0]["concepts"]
+    assert [c["code"] for c in lessons if c["practice_level"] != "chua_hoc"] == [SS]
     assert snap["summary"]["ai_lesson"]["code"] in ("AI-1", "AI-2")
     ended = await kid.end()
     assert ended["report"]["status"] in ("queued", "ready")
@@ -149,9 +152,17 @@ async def test_a_stuck_child_gets_real_hints_then_the_quiz(api):
 
 
 async def test_blank_answer_is_taught_not_judged(api):
+    """Câu ôn lấy từ bài bé đã dạy dở: phần chưa dạy thì Bơ xin dạy ngay, không bắt bé chấm."""
     kid = await api.kid()
+    await kid.start("khai-niem-phan-so")
+    await kid.turn("chào Bơ")
+    await kid.turn(widget=(3, 4))
+    await kid.turn("là 3/4")
+    await kid.end("abandoned")
+    await kid.start()
     items = await to_quiz(kid)
     review = items[-1]
+    assert (kid.session["review_concept_code"], review["is_review"]) == ("khai-niem-phan-so", True)
     assert review["verify_mode"] == "teach_now"
     for item in items[:-1]:
         out = await kid.verify(item["item_id"], "correct")

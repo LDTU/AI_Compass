@@ -117,11 +117,13 @@ async def create(
             .where(LearningSession.student_id == student_id, Challenge.mode == "fake_fact")
             .limit(1)
         )
+        lessons = next((t.concepts for t in await app.content.topics() if concept in t.concepts), ())
+        review = qe.pick_review(concept, lessons, await load_memory(db, ai.id))
         s = LearningSession(
             student_id=student_id,
             ai_student_id=ai.id,
             concept_id=concept.id,
-            review_concept_id=concept.prerequisite_id,
+            review_concept_id=review.id if review else None,
             class_id=await _class_for(db, student_id, class_invite_code, warnings),
             content_version=concept.content_version,
             input_mode=input_mode,

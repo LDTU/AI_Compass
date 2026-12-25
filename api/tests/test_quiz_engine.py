@@ -1,4 +1,5 @@
 import inspect
+from dataclasses import replace
 
 import pytest
 
@@ -66,6 +67,26 @@ def test_selection_is_deterministic_and_covers_success(ss, concepts):
     assert picked & {"q_ss_cung_mau_01", "q_ss_cung_mau_02"}  # có câu Bơ làm đúng được
 
 
+def test_review_only_revisits_lessons_the_child_has_taught(concepts):
+    c1, c2, c3, c4, c5, c6 = concepts.values()
+
+    def review(concept, *taught):
+        found = qe.pick_review(concept, list(concepts.values()), {k: m for part in taught for k, m in part.items()})
+        return found and found.code
+
+    good = {c.code: memory(c, **{c.kus[0].code: CORRECT}) for c in concepts.values()}
+    assert review(c2) is None and review(c1, good[c1.code]) is None
+    assert review(c2, good[c3.code]) is None  # học trước bài sau thì bài đó không phải bài ôn
+    assert review(c2, good[c1.code]) == c1.code
+    assert review(c6, good[c1.code], good[c3.code]) == c3.code  # bài tiên quyết chưa học: lấy bài gần nhất
+    assert review(c6, good[c1.code], good[c5.code]) == c5.code
+    for status in (UNCLEAR, (WRONG, c1.misconceptions[0].code)):
+        assert review(c6, memory(c1, **{c1.kus[0].code: status}), good[c5.code]) == c1.code
+    fuzzy = [memory(c, **{c.kus[0].code: UNCLEAR}) for c in (c4, c5)]
+    assert review(c6, *fuzzy) == c5.code
+    assert review(replace(c6, prerequisite_id=c4.id), *fuzzy) == c4.code
+
+
 def test_recent_items_are_rotated_out(ss):
     mem = memory(ss, **RULES)
     first = {p.item.id for p in qe.select_quiz_items(mem, ss)}
@@ -74,5 +95,5 @@ def test_recent_items_are_rotated_out(ss):
 
 
 def test_no_verification_signal_in_quiz_inputs():
-    for fn in (qe.select_quiz_items, qe.decide_bo_answer):
+    for fn in (qe.select_quiz_items, qe.pick_review, qe.decide_bo_answer):
         assert not any("signal" in p or "verif" in p for p in inspect.signature(fn).parameters)

@@ -326,7 +326,7 @@ H1–H4 là giả thuyết sinh tử, kiểm chứng theo lịch ở Mục 7 v�
 
 ### 3.1. Kiến trúc sư phạm 5 pha
 
-Một phiên = **1 khái niệm sâu + 1 câu ôn khái niệm trước**. Năm pha cố định, không thêm bớt, để trẻ lớp 4 không quá tải và để hệ thống đo được từng bước:
+Một phiên = **1 khái niệm sâu + 1 câu ôn bài bé đã dạy trước đó** (chưa dạy bài nào khác thì không có câu ôn, §11.4.2). Năm pha cố định, không thêm bớt, để trẻ lớp 4 không quá tải và để hệ thống đo được từng bước:
 
 ```text
 [1. WARMUP — 0,5p]  Bơ nêu 1 tình huống/bài toán neo cụ thể
@@ -1142,7 +1142,7 @@ sequenceDiagram
 | `WARMUP` | `NONE` | 0,5 phút | Bơ nêu bài toán neo (stock) |
 | `TEACHING` | `NONE` | 2–3 phút, tối đa `teaching_turn_budget` lượt | Bé giảng, Bơ hỏi ngây ngô / xin ví dụ |
 | `CHALLENGE` | `CHALLENGE_ANNOUNCE` → `CHALLENGE_ACTIVE` → `TRUTH_CARD` → `REINFORCE`, **hoặc** `HINT_REVIEW` (khi `gate_timeout`) | 1–1,5 phút | Thám tử AI, tối đa 1 `FAKE_FACT` |
-| `QUIZ` | `QUIZ_ITEM` → `QUIZ_VERIFY` → (`QUIZ_REPAIR` → `QUIZ_CARD`) hoặc (`QUIZ_CARD` → `QUIZ_REPAIR`) | 1,5–2,5 phút | 2–3 câu MCQ tất định (có 1 câu ôn). Bơ sai thì luôn qua `QUIZ_CARD` |
+| `QUIZ` | `QUIZ_ITEM` → `QUIZ_VERIFY` → (`QUIZ_REPAIR` → `QUIZ_CARD`) hoặc (`QUIZ_CARD` → `QUIZ_REPAIR`) | 1,5–2,5 phút | 2–3 câu MCQ tất định (có 1 câu ôn nếu bé đã dạy bài đứng trước). Bơ sai thì luôn qua `QUIZ_CARD` |
 | `SUMMARY` | `NONE` | 0,5 phút | Tổng kết, kích hoạt job báo cáo |
 | `PAUSED` | Giữ `resume_state` | ≤ 24h | Bé rời ngang, cho phép quay lại (tối đa 1 phiên/bé) |
 | `SAFETY_PAUSED` | `NONE` | — | Tạm dừng bắt buộc khi `safety_level = L3` (không tự resume) |
@@ -1661,7 +1661,7 @@ Mọi lần thay thế ghi `turns.stock_line_id`, `safety_events(stage = 'output
 #### 11.4.1. Bộ nhớ có cấu trúc
 
 - Mỗi khái niệm có **3–5 KU** cố định (`knowledge_units`). Một số KU được đánh dấu `is_core`.
-- `student_memory_items` có **đúng 1 dòng / (`ai_student_id`, `ku_id`)**, tồn tại **xuyên phiên**: Bơ "nhớ" những gì bé đã dạy từ các buổi trước. Đây là cơ sở cho câu ôn khái niệm trước.
+- `student_memory_items` có **đúng 1 dòng / (`ai_student_id`, `ku_id`)**, tồn tại **xuyên phiên**: Bơ "nhớ" những gì bé đã dạy từ các buổi trước. Đây là cơ sở để chọn câu ôn (§11.4.2).
 
 | Cột | Ý nghĩa |
 |---|---|
@@ -1684,7 +1684,20 @@ Khi chuyển `content_version`, memory được ánh xạ sang KU mới theo `kn
 
 #### 11.4.2. Chọn câu Quiz (tất định)
 
-**Thành phần:** 2–3 câu MCQ = **1–2 câu của khái niệm hiện tại + 1 câu ôn** từ `concepts.prerequisite_concept_id` (nếu có). Với khái niệm đầu tiên `khai-niem-phan-so`, cả 3 câu thuộc khái niệm hiện tại.
+**Thành phần:** 2–3 câu MCQ = **1–2 câu của khái niệm hiện tại + 1 câu ôn**. Bài để ôn do `pick_review` chọn lúc mở phiên và khóa ở `sessions.review_concept_id`:
+
+```python
+def pick_review(concept, lessons, memory) -> Concept | None:
+    # Chỉ xét bài đứng trước (order_index nhỏ hơn) và đã có ít nhất một KU khác not_taught
+    taught = [c for c in lessons if c.order_index < concept.order_index
+              and any(status_of(memory, k.id) != NOT_TAUGHT for k in c.kus)]
+    def rank(c):                       # bài có KU sai/mờ → bài tiên quyết → bài gần nhất
+        fuzzy = any(status_of(memory, k.id) in (WRONG, UNCLEAR) for k in c.kus)
+        return (not fuzzy, c.id != concept.prerequisite_id, -c.order_index)
+    return min(taught, key=rank, default=None)
+```
+
+Bé chưa dạy bài nào đứng trước thì không có câu ôn, cả 3 câu thuộc khái niệm hiện tại. Nếu vẫn hỏi bài tiên quyết, bé dạy đúng hết vẫn thấy Bơ chỉ làm được 2/3, và bài chưa học lại bị ghi là "Đang mờ".
 
 ```python
 def select_quiz_items(memory, concept, review=None, recent_item_ids=()) -> list[PickedItem]:
