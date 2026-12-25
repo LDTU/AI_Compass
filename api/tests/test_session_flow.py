@@ -134,6 +134,20 @@ async def test_echo_reads_back_the_sentence_that_was_wrong(api):
     assert len(echoed) == 1 and wrong in echoed[0][0] and right not in " ".join(echoed[0])
 
 
+async def test_a_stuck_child_gets_real_hints_then_the_quiz(api):
+    """Bé nói "không biết" suốt buổi: mỗi lần một gợi ý khác nhau, hết lượt thì xem Sổ tay, không phần nào được ghi nhận."""
+    kid = await api.kid()
+    await kid.start("khai-niem-phan-so")
+    turned = [await kid.turn("con không biết")]
+    while turned[-1].done["state"] == "TEACHING":
+        turned.append(await kid.turn(*([] if len(turned) == 2 else ["con không biết"])))  # im lặng không làm mất bậc gợi ý
+    hints = [t.done["ui_hint"] for t in turned]
+    assert hints[:4] == ["open_notebook", "suggest_widget", None, None] and "công bằng không" in turned[0].said[1]
+    assert turned[3].said[-1].startswith("Một phân số có số ở trên")
+    assert (turned[-1].done["phase_step"], len(turned)) == ("HINT_REVIEW", 8)  # khởi động + 7 lượt
+    assert {n["display"] for n in turned[-1].done["notebook"]} == {"chua_hoc"}
+
+
 async def test_blank_answer_is_taught_not_judged(api):
     kid = await api.kid()
     items = await to_quiz(kid)

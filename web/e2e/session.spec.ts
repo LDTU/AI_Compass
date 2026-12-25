@@ -257,6 +257,25 @@ test("điện thoại: Bơ hiểu thêm một phần thì icon Sổ tay có dấ
   await expect(button(page, "Sổ tay Bơ")).toBeVisible();
 });
 
+test("bé bí trên máy nhỏ: lần đầu có gợi ý, lần sau có thanh phân số, phần cuối lời Bơ luôn trong màn", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await startLesson(page, (await family()).kid);
+  const stage = page.getByRole("region", { name: "Dạy Bơ" });
+  const spoken = stage.locator("[aria-live=polite] p");
+  const endInView = () => expect.poll(async () => {
+    const [box, line] = [await stage.boundingBox(), await spoken.last().boundingBox()];
+    return !!box && !!line && line.y + line.height <= box.y + box.height + 1 && line.y >= box.y - line.height;
+  }).toBe(true);
+  await say(page, "con không biết");
+  await expect(spoken.filter({ hasText: "Sổ tay ghi nè" })).toBeVisible();
+  await expect(spoken.last()).toHaveText(/giống mẫu số thì mình xem số nào/, { timeout: 15_000 }); // Bơ hỏi lại câu đang hỏi
+  await endInView();
+  await say(page, "em chịu");
+  await expect(button(page, "Cho Bơ xem hình")).toBeVisible();
+  await expect(spoken.last()).toHaveText(/tô/);
+  await endInView();
+});
+
 test("giáo viên tạo lớp rồi chép được tin nhắn mời phụ huynh", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/register/");

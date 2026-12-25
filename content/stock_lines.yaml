@@ -1,6 +1,6 @@
 # Kho câu soạn sẵn của Bơ. Không chứa biến và không đoán giới tính của bé, để dùng chung một bộ audio.
 # Chờ giáo viên cố vấn duyệt.
-content_version: "0.2.1"
+content_version: "0.3.0"
 teacher_approved: false
 lines:
   - { id: FILLER_01, category: filler, text: "Ừmmm, để Bơ nghĩ xíu..." }
@@ -20,7 +20,7 @@ lines:
   - { id: ASK_REPEAT_03, category: ask_repeat, text: "Ơ, tai Bơ hơi lùng bùng, bạn nhỏ nói lại lần nữa nha?" }
   - { id: ASK_REPEAT_04, category: ask_repeat, text: "Bơ chưa kịp ghi, bạn nhỏ nhắc lại cho Bơ với!" }
   - { id: ASK_REPEAT_05, category: ask_repeat, text: "Ơ, Bơ chưa bắt kịp, bạn nhỏ nói lại câu vừa rồi nha?" }
-  - { id: ASK_REPEAT_06, category: ask_repeat, text: "Bạn nhỏ nói gần micro hơn một chút giúp Bơ nha?" }
+  - { id: ASK_REPEAT_06, category: ask_repeat, text: "Bạn nhỏ nói gần máy hơn một chút giúp Bơ nha?" }
   - { id: ASK_REPHRASE_01, category: ask_rephrase, text: "Bơ chưa hiểu ý này, bạn nhỏ nói cách khác thử xem?" }
   - { id: ASK_REPHRASE_02, category: ask_rephrase, text: "Bạn nhỏ nói rõ hơn giúp Bơ nha, vì sao lại vậy?" }
   - { id: ASK_REPHRASE_03, category: ask_rephrase, text: "Bơ muốn nghe bạn nhỏ giải thích bằng lời, nói Bơ nghe với!" }
@@ -62,6 +62,14 @@ lines:
   - { id: REFUSE_HELP_02, category: refuse_help, text: "Bơ cũng đang chờ bạn nhỏ dạy đó. Sổ tay có gợi ý nè!" }
   - { id: REFUSE_HELP_03, category: refuse_help, text: "Không sao đâu, mình cùng xem gợi ý trong Sổ tay rồi thử lại nha!" }
   - { id: REFUSE_HELP_04, category: refuse_help, text: "Bơ không giải hộ được, nhưng Bơ sẽ nghe thật kỹ. Xem gợi ý trước nha!" }
+  - { id: STUCK_HINT_01, category: stuck_hint, text: "Không sao đâu, câu này khó mà. Mình xem gợi ý nha!" }
+  - { id: STUCK_HINT_02, category: stuck_hint, text: "Bơ cũng hay bí lắm. Mình cùng đọc gợi ý rồi thử lại nha!" }
+  - { id: STUCK_HINT_03, category: stuck_hint, text: "Bạn nhỏ cứ từ từ nghĩ nha. Bơ đọc gợi ý cho bạn nhỏ nghe nè!" }
+  - { id: STUCK_DRAW_01, category: stuck_draw, text: "Mình tô hình thử nha! Tô xong bạn nhỏ kể cho Bơ nghe hình đó." }
+  - { id: STUCK_DRAW_02, category: stuck_draw, text: "Vậy mình vẽ ra cho dễ thấy nha. Bạn nhỏ tô một hình cho Bơ xem với!" }
+  - { id: STUCK_DRAW_03, category: stuck_draw, text: "Nhìn hình thì dễ nghĩ hơn đó. Bạn nhỏ tô vài phần rồi chỉ cho Bơ nha!" }
+  - { id: STUCK_NEXT_01, category: stuck_next, text: "Không sao, mình để câu này lại đã. Bạn nhỏ thử câu khác nha!" }
+  - { id: STUCK_NEXT_02, category: stuck_next, text: "Câu này lát mình quay lại nha. Bơ hỏi câu khác nè!" }
   - { id: SAFETY_PII_01, category: safety_pii, text: "Thông tin riêng thì Bơ không ghi vào vở đâu nha. Mình quay lại bài phân số thôi!" }
   - { id: SAFETY_PII_02, category: safety_pii, text: "Bơ không cần biết số điện thoại hay địa chỉ đâu, mình học tiếp nha!" }
   - { id: SAFETY_PII_03, category: safety_pii, text: "Thông tin riêng thì không nên nói trên mạng đâu nha. Mình học tiếp nào!" }
@@ -97,7 +105,7 @@ lines:
   - { id: QUIZ_INTRO_01, category: quiz_intro, text: "Tới giờ Bơ làm bài rồi! Bạn nhỏ chấm bài cho Bơ nha!" }
   - { id: QUIZ_INTRO_02, category: quiz_intro, text: "Bơ làm mấy câu này theo lời bạn nhỏ dạy. Chấm giúp Bơ nha!" }
   - { id: QUIZ_INTRO_03, category: quiz_intro, text: "Bơ hồi hộp quá! Bạn nhỏ làm giám khảo nha!" }
-  - { id: QUIZ_REACT_CORRECT_01, category: quiz_react_correct, text: "Yeah! Bơ làm đúng nhờ bạn nhỏ dạy đó!" }
+  - { id: QUIZ_REACT_CORRECT_01, category: quiz_react_correct, text: "Hoan hô! Bơ làm đúng nhờ bạn nhỏ dạy đó!" }
   - { id: QUIZ_REACT_CORRECT_02, category: quiz_react_correct, text: "Bơ vui quá! Cảm ơn bạn nhỏ nha!" }
   - { id: QUIZ_REACT_CORRECT_03, category: quiz_react_correct, text: "Vậy là Bơ nhớ đúng rồi nè!" }
   - { id: QUIZ_REACT_BO_RIGHT_01, category: quiz_react_bo_right, text: "Ơ, Bơ nghĩ lần này Bơ đúng mà! Mình xem Thẻ Sự Thật nha!" }

@@ -206,6 +206,7 @@ class _Processor:
             repair=_repair_view(snap),
             used_misconceptions=history.used_misconceptions,
             last_asked_ku=history.last_asked_ku,
+            help_streak=history.help_streak,
             last_echo_seq=history.last_echo_seq,
             quote=quote,
         )
@@ -475,6 +476,7 @@ class _Processor:
                 "events": [*self.events, ("done", done)],
                 "asked_ku": str(asked) if asked else None,
                 "echo": d.extra.get("echo"),
+                "help": d.extra.get("help"),
             }
         if s.cost_vnd_accum > app.settings.session_cost_warn_vnd:
             log.warning("session_cost_high", session_id=s.id, cost_vnd=float(s.cost_vnd_accum))
@@ -572,6 +574,7 @@ class _History:
     next_seq: int
     last_widget: tuple[int, int] | None
     last_asked_ku: UUID | None
+    help_streak: int
     last_echo_seq: int
     recent_stock: set[str]
     used_misconceptions: set[UUID]
@@ -592,6 +595,7 @@ async def _history(db, s: LearningSession) -> _History:
         next_seq=turns[0].seq + 1 if turns else 1,
         last_widget=(widget["shaded"], widget["parts"]) if widget else None,
         last_asked_ku=UUID(asked) if asked else None,
+        help_streak=next((r.get("help") or 0 for t, r in zip(kid, replies, strict=True) if t.input_mode != "silence"), 0),
         last_echo_seq=max((r["echo"] for r in replies if r.get("echo")), default=0),
         recent_stock={t.stock_line_id for t in turns[:8] if t.stock_line_id},
         used_misconceptions=set(used),

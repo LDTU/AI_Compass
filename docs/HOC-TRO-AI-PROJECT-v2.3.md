@@ -1153,7 +1153,7 @@ sequenceDiagram
 | # | Từ | Sự kiện / Điều kiện (guard) | Đến | Hành động |
 |---|---|---|---|---|
 | S1 | — | `POST /sessions` hợp lệ (consent OK) | `WARMUP` | Tạo `ai_students` nếu chưa có, chọn bài toán neo, gửi stock `WARMUP_ANCHOR_*` |
-| S2 | `WARMUP` | Lượt đầu tiên của bé (bất kỳ nội dung) **hoặc** im lặng 35s | `TEACHING` | Stock `PHASE_TEACHING_INTRO`, đặt `teaching_turns = 0` |
+| S2 | `WARMUP` | Lượt đầu tiên của bé (bất kỳ nội dung) **hoặc** im lặng 35s | `TEACHING` | Stock `PHASE_TEACHING_INTRO`, đặt `teaching_turns = 0`. Bé nói *"không biết"* ngay từ đây thì Bơ đọc gợi ý như lần 1 ở §11.1.6 |
 | S3 | `TEACHING` | Lượt `PHASE_TRANSITION`: chấm đồng bộ các lượt còn chờ + lượt này → `gate_passed(session_memory) = true` | Nếu `pick_fake_fact() != None`: `CHALLENGE` / `CHALLENGE_ACTIVE`. Nếu `None`: `HINT_REVIEW` | Chọn misconception (§11.5.1) tạo `challenges(mode='fake_fact')`; nếu `None` tạo `challenges(mode='hint_review', reinforce_status='not_required')` |
 | S4 | `TEACHING` | `teaching_turns ≥ teaching_turn_budget` và chưa đạt gate | `CHALLENGE` / `HINT_REVIEW` | `sessions.gate_timeout = true`, `challenges(mode = 'hint_review')`, mở Sổ tay ở KU lõi còn thiếu, **không** nói `FAKE_FACT` |
 | S5 | `CHALLENGE_ANNOUNCE` | Cùng response với S3: stock `CHALLENGE_ANNOUNCE_*` rồi tới `FAKE_FACT` | `CHALLENGE_ACTIVE` | Bơ nói `FAKE_FACT` (nguyên văn `misconceptions.statement`). Bước này không chờ thêm sự kiện nào của client |
@@ -1254,13 +1254,15 @@ def gate_passed(memory: dict[UUID, MemoryItem], core_ku_ids: list[UUID]) -> bool
 
 | Tình huống | Phát hiện | Lần 1 | Lần 2 | Từ lần 3 / Giới hạn |
 |---|---|---|---|---|
-| **Im lặng** | Client: không bấm PTT/gửi trong **35s** sau khi Bơ nói xong → gửi `{"kind":"silence"}` | Stock `NUDGE_*` (*"Bạn nhỏ ơi, Bơ đang chờ nè!"*) | Mở Sổ tay ở KU kế tiếp + gợi ý Widget | **Không** tính vào trần 30 lượt; cap tối đa **3 lần liên tiếp** → tự `PAUSED` tránh treo |
-| **Bí bài** (*"con không biết"*) | Regex tại chỗ trong `engine/intents.py`, không chờ Analyzer | Mở Sổ tay + `hint_text` của KU | Bật Widget với bài neo | Như trên |
-| **Hỏi ngược** (*"Bơ giải hộ đi"*) | Regex tại chỗ (Analyzer nền chỉ bổ sung) | `REFUSE_HELP`: *"Bơ là học trò mà, Bơ chưa biết đâu! Bạn nhỏ mở Sổ tay xem gợi ý giúp Bơ nha?"* | Như lần 1 + mở Sổ tay | Không bao giờ giải bài |
+| **Im lặng** | Client: không bấm PTT/gửi trong **35s** sau khi Bơ nói xong → gửi `{"kind":"silence"}` | Stock `NUDGE_*` (*"Bạn nhỏ ơi, Bơ đang chờ nè!"*) | Đọc thêm `hint_text` của KU đang hỏi + mở Sổ tay | **Không** tính vào trần 30 lượt; cap tối đa **3 lần liên tiếp** → tự `PAUSED` tránh treo |
+| **Bí bài** (*"con không biết"*) | Regex tại chỗ trong `engine/intents.py`, không chờ Analyzer | Stock `stuck_hint` + đọc `hint_text` của KU đang hỏi + mở Sổ tay | Stock `stuck_draw` + bật Widget, số phần lấy từ bài neo | Stock `stuck_next` + hỏi `naive_prompt` của KU lõi khác chưa đạt, rồi đếm lại từ đầu. Không còn KU khác thì như lần 1 |
+| **Hỏi ngược** (*"Bơ giải hộ đi"*) | Regex tại chỗ (Analyzer nền chỉ bổ sung) | Stock `refuse_help` (*"Bơ là học trò mà, Bơ chưa biết đâu. Mình mở Sổ tay xem gợi ý nha!"*) + `hint_text` như trên | Như bí bài | Như bí bài. Không bao giờ giải bài |
 | **Off-topic / đùa** | `intent = off_topic` | Stock `REDIRECT_*` kéo về bài neo | Stock `REDIRECT_FIRM_*` | `off_topic_streak ≥ 3` → bật Widget làm kênh chính. Tổng off-topic ≥ 6 → `SUMMARY` sớm |
 | **Thoát ngang** | Tab đóng (`fetch` với `keepalive: true` → `POST /end` `reason = user_exit`; `sendBeacon` không gửi được header `Authorization`) hoặc 3 lượt im lặng liên tiếp | → `PAUSED` | Quay lại trong 24h → resume | Quá 24h → `ABORTED` |
 | **STT kém liên tiếp** | `unclear_streak ≥ 2` do STT | Gợi ý gõ phím / Widget | Tự đổi `input_mode` gợi ý sang text | — |
 | **Lượt gửi trùng** | Trùng `client_turn_id` | Trả lại kết quả cũ (idempotent) | — | — |
+
+**Bậc gợi ý:** `reply_json.help` đếm số lần xin giúp liên tiếp về cùng một KU; bé trả lời khác đi thì đếm lại, còn im lặng thì giữ nguyên. Lời đọc là *"Sổ tay ghi nè: “{hint_text}”"*. Gợi ý không phải câu hỏi thì Bơ hỏi lại `naive_prompt` ngay sau đó, để câu hỏi không biến khỏi màn. Xin giúp vẫn tính vào hạn mức lượt, và không KU nào được ghi nhận vì xin giúp.
 
 **Bảo toàn khi thoát đột ngột:** mỗi lượt được commit trong **1 transaction** (ghi `turns` + cập nhật `student_memory_items` + cập nhật `sessions`). Không có trạng thái nào chỉ nằm trong RAM. Analyzer async chạy **tối đa 1 worker in-flight/phiên** và ghi theo **upsert đơn điệu** (nếu KU đã đạt `taught_correct` ở lượt mới hơn thì kết quả async cũ không ghi đè lùi).
 
@@ -1600,7 +1602,7 @@ Với mọi loại KU: mệnh đề **sai** khớp detector → `taught_wrong(mc
 
 #### 11.3.3. Stock lines + TTS cache ≥ 50% lượt
 
-**Kho câu soạn sẵn** đặt tại `content/stock_lines.yaml`. Giáo viên cố vấn duyệt, có `content_version`, **không chứa biến** (không `{nickname}`) và **dùng 1 bộ xưng hô trung tính duy nhất** (xưng *"Bơ"*, gọi *"bạn nhỏ"* / *"chuyên gia nhí"*, xóa toàn bộ đại từ giới tính khỏi ~120 câu tĩnh) để audio dùng chung cho mọi bé, không nhân đôi file.
+**Kho câu soạn sẵn** đặt tại `content/stock_lines.yaml`. Giáo viên cố vấn duyệt, có `content_version`, **không chứa biến** (không `{nickname}`) và **dùng 1 bộ xưng hô trung tính duy nhất** (xưng *"Bơ"*, gọi *"bạn nhỏ"* / *"chuyên gia nhí"*, xóa toàn bộ đại từ giới tính khỏi các câu tĩnh) để audio dùng chung cho mọi bé, không nhân đôi file.
 
 ```yaml
 - id: FILLER_01
@@ -1621,13 +1623,14 @@ Với mọi loại KU: mệnh đề **sai** khớp detector → `taught_wrong(mc
 | `ask_repeat`, `ask_rephrase`, `nudge`, `ask_widget_meaning` | 6 + 3 + 4 + 3 | Nghe không rõ, nghe rõ mà chưa hiểu (kể cả khi gõ hay tô hình), im lặng, Widget chưa kèm lời |
 | `ask_example`, `ask_naive_generic`, `echo_check` | 6 + 6 + 4 | `TEACHING` |
 | `redirect`, `redirect_firm`, `refuse_help` | 6 + 3 + 4 | Ngoại lệ |
+| `stuck_hint`, `stuck_draw`, `stuck_next` | 3 + 3 + 2 | Bé bí lần 1, 2, 3 (§11.1.6) |
 | `safety_pii`, `safety_distress`, `safety_abuse` | 3 + 1 + 1 | An toàn (§11.7.2) |
 | `challenge_announce`, `challenge_probe`, `truth_card_lead` | 3 + 4 + 3 | `CHALLENGE` |
 | `reinforce_prompt`, `reinforce_retry`, `praise_ack` | 3 + 3 + 8 | `REINFORCE`, khen nhận |
 | `quiz_react_*`, `quiz_teach_now`, `quiz_move_on`, `repair_*` | 10 + 2 + 3 + 4 | `QUIZ` |
 | `summary_frame`, `ai_lesson_1…3` | 3 + 2 × 3 | `SUMMARY` (chọn tất định theo khoảnh khắc trong phiên, §1.5.4) |
 | `notebook_forgot`, `pause_bye`, `error_sorry` | 2 + 2 + 2 | Sổ tay, tạm dừng, lỗi mạng |
-| **Tổng** | **126 câu** | 38 nhóm; câu mở bài, câu hỏi ngây ngô và Thẻ Sự Thật nằm trong nội dung từng khái niệm, dựng thêm 30 file |
+| **Tổng** | **134 câu** | 41 nhóm; câu mở bài, câu hỏi ngây ngô và Thẻ Sự Thật nằm trong nội dung từng khái niệm, dựng thêm 30 file |
 
 `content/audit.py` (luật S1–S6) kiểm số câu tối thiểu, câu không chứa biến, không đại từ đoán giới tính, không chứa mệnh đề toán.
 

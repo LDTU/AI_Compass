@@ -112,13 +112,50 @@ def test_teaching_budget_exhausted_goes_to_hint(ss):
     assert d.fake_fact is None
 
 
-@pytest.mark.parametrize(
-    ("text", "action", "ui"),
-    [("Bơ giải hộ con đi", "REFUSE_HELP", "open_notebook"), ("con không biết", "REFUSE_HELP", "open_notebook")],
-)
-def test_ask_help_opens_notebook(ss, text, action, ui):
-    d = decide(turn(ss, text))
-    assert (d.action, d.ui_hint) == (action, ui)
+LESSONS = [
+    "khai-niem-phan-so", "so-sanh-phan-so", "phan-so-bang-nhau-rut-gon",
+    "quy-dong-mau-so", "phep-cong-phan-so", "phep-tru-phan-so",
+]  # fmt: skip
+
+
+@pytest.mark.parametrize("lesson", LESSONS)
+def test_each_ask_for_help_gets_a_stronger_nudge(concepts, lesson):
+    """§11.1.6: gợi ý trong Sổ tay → mời tô hình → hỏi phần khác. Không bậc nào giải bài hay ghi nhận KU."""
+    concept = concepts[lesson]
+    first, second = concept.kus[:2]
+
+    def ask(asked, streak, **kw):
+        d = decide(turn(concept, "con không biết", last_asked_ku=asked.id, help_streak=streak, **kw))
+        assert (d.state, d.memory, d.counters["teaching_turns"]) == (State.TEACHING, [], 1)
+        return d
+
+    d = ask(first, 0)
+    assert (cats(d)[0], d.ui_hint, d.action, d.extra["help"]) == ("stuck_hint", "open_notebook", "REFUSE_HELP", 1)
+    assert d.lines[1].text == f"Sổ tay ghi nè: “{first.hint_text}”"
+    assert "?" in d.lines[-1].text  # còn câu hỏi trên màn
+    d = ask(first, 1)
+    assert (cats(d), d.ui_hint, d.extra) == (["stuck_draw"], "suggest_widget", {"help": 2, "asked_ku": first.id})
+    d = ask(first, 2)
+    assert (d.lines[-1].text, d.action) == (second.naive_prompt, "ASK_NAIVE")
+    assert d.extra == {"help": 0, "asked_ku": second.id}
+    # Chỉ còn một phần chưa đạt: quay lại từ gợi ý
+    done = memory(concept, **{k.code: CORRECT for k in concept.kus if k != first})
+    assert cats(te._help(turn(concept, "bí rồi", mem=done, last_asked_ku=first.id, help_streak=2)))[0] == "stuck_hint"
+
+
+@pytest.mark.parametrize(("text", "category"), [("Bơ giải hộ con đi", "refuse_help"), ("con không biết", "stuck_hint")])
+@pytest.mark.parametrize("state", [State.WARMUP, State.TEACHING])
+def test_help_is_offered_from_the_first_question(ss, text, category, state):
+    d = decide(turn(ss, text, state=state))
+    assert (d.state, d.action, d.ui_hint, cats(d)[0]) == (State.TEACHING, "REFUSE_HELP", "open_notebook", category)
+    assert ss.kus[0].hint_text in d.lines[1].text and d.extra["asked_ku"] == ss.kus[0].id
+
+
+def test_second_silence_reads_the_hint(ss):
+    asked = ku(ss, "ku_ss_cung_tu_quy_tac")
+    first, second = (decide(turn(ss, kid=SILENT, last_asked_ku=asked.id, session={"silence_streak": n})) for n in (0, 1))
+    assert (cats(first), first.ui_hint) == (["nudge"], None)
+    assert (second.lines[1].text, second.ui_hint) == (f"Sổ tay ghi nè: “{asked.hint_text}”", "open_notebook")
 
 
 def test_low_confidence_audio_asks_again_and_counts_streak(ss):

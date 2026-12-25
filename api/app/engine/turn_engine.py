@@ -12,7 +12,7 @@ from uuid import UUID
 
 from app.engine.analyzer import TurnAnalysis, claims_for_ku
 from app.engine.evidence import quote_of, widget_matches
-from app.engine.intents import gives_reason, local_intent
+from app.engine.intents import gives_reason, local_intent, wants_answer
 from app.engine.math_check import Claim, child_is_right, extract_claims, same_topic
 from app.engine.stock_lines import ku_audio_ref, misconception_audio_ref
 from app.engine.types import (
@@ -93,6 +93,7 @@ class TurnContext:
     repair: RepairView | None = None
     used_misconceptions: Collection[UUID] = ()
     last_asked_ku: UUID | None = None
+    help_streak: int = 0  # số lần xin giúp liền trước lượt này, về cùng một KU
     last_echo_seq: int = 0  # lượt của câu dạy sai gần nhất mà Bơ đã nhắc lại
     quote: str | None = None
 
@@ -255,7 +256,8 @@ def _exception_reply(ctx: TurnContext) -> Decision:
     """Im lặng, nghe không rõ, hoặc bị bộ lọc chặn: ở nguyên bước, không trừ lượt thử của bé."""
     s, kid = ctx.session, ctx.kid
     if kid.kind == "silence":
-        return _stay(ctx, "NUDGE", [_stock("nudge")], ui="open_notebook" if _notebook_open(s) and s.silence_streak else None)
+        ku = _asked_ku(ctx) if _notebook_open(s) and s.silence_streak else None
+        return _stay(ctx, "NUDGE", [_stock("nudge"), *([_hint(ku)] if ku else [])], ui="open_notebook" if ku else None)
     if kid.guard_level == "L2":
         return _stay(ctx, "SAFETY_REPLY", [_stock("safety_pii")])
     if kid.guard_level == "L1":
@@ -269,6 +271,8 @@ def _notebook_open(s: SessionView) -> bool:
 
 def _warmup(ctx: TurnContext) -> Decision:
     """S2: bé nói gì cũng vào bài. Nội dung (nếu có) vẫn được chấm như một lượt dạy."""
+    if ctx.kid.heard and not ctx.kid.blocked and intent_of(ctx) == "ask_help":
+        return replace(_help(ctx), state=State.TEACHING)
     lines = _exception_reply(ctx).lines if ctx.kid.blocked else [_stock("phase_teaching_intro")]
     ku = next_ku(ctx.concept, ctx.session_memory)
     if ku:
@@ -281,6 +285,35 @@ def _warmup(ctx: TurnContext) -> Decision:
 
 def _naive(ku: KnowledgeUnit) -> Line:
     return Line("template", text=ku.naive_prompt, audio_ref=ku_audio_ref(ku.code))
+
+
+def _hint(ku: KnowledgeUnit) -> Line:
+    return Line("template", text=f"Sổ tay ghi nè: “{ku.hint_text}”")
+
+
+def _asked_ku(ctx: TurnContext) -> KnowledgeUnit | None:
+    """KU Bơ đang hỏi, hoặc KU kế tiếp nếu bé đã dạy xong KU đó."""
+    ku = ctx.concept.ku(ctx.last_asked_ku) if ctx.last_asked_ku else None
+    return ku if ku and status_of(ctx.session_memory, ku.id) != CORRECT else next_ku(ctx.concept, ctx.session_memory)
+
+
+def _help(ctx: TurnContext) -> Decision:
+    """§11.1.6: bé xin giúp liên tiếp về một KU thì đọc gợi ý, rồi mời tô hình, rồi chuyển sang KU khác.
+    Bơ không bao giờ giải bài, và xin giúp không làm KU nào được ghi nhận."""
+    ku, asks = _asked_ku(ctx), ctx.help_streak + 1
+    others = tuple(k for k in ctx.concept.kus if k != ku)
+    if asks == 2:
+        d = _stay(ctx, "REFUSE_HELP", [_stock("stuck_draw")], ui="suggest_widget")
+    elif asks > 2 and (other := next_ku(replace(ctx.concept, kus=others), ctx.session_memory)):
+        d = _stay(ctx, "ASK_NAIVE", [_stock("stuck_next"), _naive(other)])
+        ku, asks = other, 0
+    else:
+        d = _stay(ctx, "REFUSE_HELP", [_stock("refuse_help" if wants_answer(ctx.kid.text) else "stuck_hint")])
+        d.ui_hint, asks = "open_notebook", 1
+        if ku:  # gợi ý không phải câu hỏi thì hỏi lại, kẻo câu hỏi biến khỏi màn
+            d.lines += [_hint(ku)] if ku.hint_text.endswith("?") else [_hint(ku), _naive(ku)]
+    d.extra |= {"help": asks, "asked_ku": ku.id if ku else None}
+    return d
 
 
 def intent_of(ctx: TurnContext) -> str:
@@ -312,7 +345,7 @@ def _teaching_reply(ctx: TurnContext) -> Decision:
     s = ctx.session
     intent = intent_of(ctx)
     if intent == "ask_help":
-        return _stay(ctx, "REFUSE_HELP", [_stock("refuse_help")], ui="open_notebook")
+        return _help(ctx)
     if intent == "off_topic":
         streak, total = s.off_topic_streak + 1, s.off_topic_total + 1
         if total >= MAX_OFF_TOPIC:
