@@ -1,9 +1,10 @@
 """Dựng audio tĩnh cho câu soạn sẵn, bài toán neo, câu hỏi của Bơ, câu Bơ nói sai và Thẻ Sự Thật.
 
     uv run python ../scripts/build_stock_tts.py --dry-run     # đếm câu, ký tự
-    uv run python ../scripts/build_stock_tts.py               # gọi VOICE_PROVIDER, bỏ qua file chưa đổi
+    uv run python ../scripts/build_stock_tts.py --provider local     # bỏ qua file chưa đổi, xóa file không còn dùng
 
-Đường dẫn phải khớp app/engine/stock_lines.py. `manifest.json` ghi hash của lời thoại để chỉ dựng lại câu đã sửa.
+Đường dẫn phải khớp app/engine/stock_lines.py. `manifest.json` ghi hash của giọng và lời thoại để chỉ dựng lại câu đã
+sửa. Sửa content/ hay app/voice/ mà quên chạy lại thì tests/test_stock_audio.py báo.
 """
 
 from __future__ import annotations
@@ -16,12 +17,13 @@ import asyncio
 import hashlib
 import json
 import os
+from pathlib import Path
 
 from content.schema import load_bundle, load_stock
 
 from app.engine.stock_lines import card_audio_ref, ku_audio_ref, misconception_audio_ref
-from app.voice import make_voice
-from fetch_stt_model import DEFAULT_DIR
+from app.voice import VoiceError, make_voice
+from fetch_voice_models import DEFAULT_DIR
 
 PUBLIC = ROOT / "web" / "public"
 BO, NARRATOR = "bo_v1", "narrator_v1"
@@ -43,6 +45,14 @@ def lines() -> list[tuple[str, str, str]]:
     return out
 
 
+def digest(voice_key: str, text: str) -> str:
+    return hashlib.sha256(f"{voice_key}|{text}".encode()).hexdigest()
+
+
+def save(path: Path, manifest: dict[str, str]) -> None:
+    path.write_text(json.dumps(dict(sorted(manifest.items())), indent=1) + "\n")
+
+
 async def main(args: argparse.Namespace) -> None:
     wanted = lines()
     print(f"{len(wanted)} câu, {sum(len(t) for _, _, t in wanted):,} ký tự")
@@ -51,22 +61,31 @@ async def main(args: argparse.Namespace) -> None:
     voice = make_voice(args.provider, DEFAULT_DIR)
     manifest_path = PUBLIC / "audio" / "manifest.json"
     manifest = json.loads(manifest_path.read_text()) if manifest_path.exists() else {}
-    built = 0
+    for ref in manifest.keys() - {ref for ref, _, _ in wanted}:
+        (PUBLIC / ref.lstrip("/")).unlink(missing_ok=True)
+        del manifest[ref]
+    built, failed = 0, []
     for ref, voice_id, text in wanted:
-        digest = hashlib.sha256(f"{voice.name}|{voice_id}|{text}".encode()).hexdigest()
+        key = digest(voice.voice_key(voice_id), text)
         path = PUBLIC / ref.lstrip("/")
-        if manifest.get(ref) == digest and path.exists():
+        if manifest.get(ref) == key and path.exists():
             continue
-        audio = b"".join([chunk async for chunk in voice.synthesize_stream(text, voice_id)])
+        try:
+            audio = b"".join([chunk async for chunk in voice.synthesize_stream(text, voice_id)])
+        except VoiceError as exc:
+            failed.append(f"{ref} ({exc}): {text}")
+            continue
         if not audio:
             raise SystemExit(f"Nhà cung cấp {voice.name!r} không trả âm thanh (giọng giả lập thì không dựng được)")
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(audio)
-        manifest[ref] = digest
+        manifest[ref] = key
         built += 1
-        # Ghi sau mỗi file: đứt giữa chừng thì lần sau không phải trả tiền dựng lại từ đầu
-        manifest_path.write_text(json.dumps(dict(sorted(manifest.items())), indent=1) + "\n")
+        save(manifest_path, manifest)  # sau mỗi file: đứt giữa chừng thì lần sau không phải dựng lại từ đầu
+    save(manifest_path, manifest)
     print(f"Đã dựng {built} file")
+    if failed:
+        raise SystemExit("Chưa đọc được, viết lại câu trong content/ hoặc thêm vào spoken.py:\n" + "\n".join(failed))
 
 
 if __name__ == "__main__":

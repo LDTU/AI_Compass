@@ -1,8 +1,8 @@
-"""Nghe tiếng Việt ngay trên máy chủ này: tiếng của bé không gửi cho bên thứ ba nào.
+"""Nghe và nói tiếng Việt ngay trên máy chủ này: tiếng của bé không gửi cho bên thứ ba nào.
 
-Model chưa học giọng trẻ em và hay viết sai dấu ở cụm phân số, nên có hai lớp giúp: nhấn các cụm "ba phần tư",
+Model nghe chưa học riêng giọng trẻ em và hay viết sai dấu ở cụm phân số, nên có hai lớp giúp: nhấn các cụm "ba phần tư",
 "tử số"… lúc giải mã, rồi sửa thanh ở những từ chắc chắn là số ("một phần bà" thành "một phần ba").
-Bơ chưa có tiếng nói ở nhà cung cấp này, client chỉ hiện phụ đề.
+Phần nói nằm ở speaker.py.
 """
 
 from __future__ import annotations
@@ -21,6 +21,7 @@ import numpy as np
 import sherpa_onnx
 
 from app.voice.base import SttResult, VoiceError
+from app.voice.speaker import Speaker, voice_key
 
 RATE = 16_000
 MAX_SECONDS = 16  # client dừng ở 15 giây; file khai ngắn mà dài thật thì chỉ đọc tới đây
@@ -43,6 +44,7 @@ HOTWORDS = "/".join(
 ).upper()
 # 1,5 bỏ sót nhiều cụm; từ 4 trở lên bắt đầu bịa thêm mẫu số vào câu như "chia thành hai phần bằng nhau"
 HOTWORD_SCORE = 2.0
+_HUM = {"ừ", "ừm", "ờ", "ơ", "à"}
 
 
 def _toneless(word: str) -> str:
@@ -51,7 +53,7 @@ def _toneless(word: str) -> str:
     return unicodedata.normalize("NFC", "".join(c for c in unicodedata.normalize("NFD", word) if c not in marks))
 
 
-_NUMBER = {_toneless(w): w for w in [*_ONES, "tư", "mười", "lăm"]}
+_NUMBER = {_toneless(w): w for w in [*_ONES, "tư", "mười", "lăm"]} | {"ha": "hai"}  # "hạ phần sáu": rơi mất âm cuối
 _TERM = {_toneless(w): w for w in ("tử", "mẫu")}
 _PART = {"phần", "phân", "phận", "phẫn", "phấn"}
 _SIGN = {"công": "cộng", "cổng": "cộng", "cống": "cộng", "cung": "cộng"} | {
@@ -70,6 +72,8 @@ def settle_tones(text: str) -> str:
     numbers = [_NUMBER.get(_toneless(w)) for w in words]
     for i in range(1, len(words) - 1):
         top, bottom = numbers[i - 1], numbers[i + 1]
+        if words[i : i + 2] == ["phân", "bài"]:  # "làm hai phần bài" thì vẫn là bài tập
+            bottom = "bảy"
         if words[i] not in _PART or top is None or bottom is None:
             continue
         # Phải có ít nhất một bên nghe đúng là số, để "bà phần" hay "sau phần" không thành phân số
@@ -108,9 +112,10 @@ def decode(audio: bytes, mime: str) -> np.ndarray:
 class LocalVoice:
     name = "local"
 
-    def __init__(self, model_dir: Path) -> None:
-        if not (model_dir / "bpe.vocab").exists():
-            raise RuntimeError(f"Chưa có model nghe ở {model_dir}. Chạy: python3 scripts/fetch_stt_model.py")
+    def __init__(self, models: Path) -> None:
+        if not all((models / part / "source.txt").exists() for part in ("stt", "tts")):
+            raise RuntimeError(f"Chưa có model nghe, nói ở {models}. Chạy: python3 scripts/fetch_voice_models.py")
+        model_dir = models / "stt"
         self._recognizer = sherpa_onnx.OfflineRecognizer.from_transducer(
             encoder=str(model_dir / "encoder.int8.onnx"),
             decoder=str(model_dir / "decoder.onnx"),
@@ -123,6 +128,7 @@ class LocalVoice:
             bpe_vocab=str(model_dir / "bpe.vocab"),
             hotwords_score=HOTWORD_SCORE,
         )
+        self._speaker = Speaker(models / "tts")
         self._slots = asyncio.Semaphore(max(1, (os.cpu_count() or 1) // _THREADS))
 
     async def transcribe(self, audio: bytes, mime: str, duration_ms: int, lang: str = "vi-VN") -> SttResult:
@@ -140,8 +146,18 @@ class LocalVoice:
         scores = plain.result.ys_log_probs
         confidence = math.exp(sum(scores) / len(scores)) if scores else 0.0
         text = settle_tones(re.sub(r"[^\w\s]", " ", boosted.result.text).lower())
-        return SttResult(text[:1].upper() + text[1:], confidence if text else 0.0, len(samples) * 1000 // RATE)
+        if _HUM.issuperset(text.split()):  # model hay nghe tiếng quạt, tiếng gõ thành "ừ" rất tự tin: thà hỏi lại
+            confidence = 0.0
+        return SttResult(text[:1].upper() + text[1:], confidence, len(samples) * 1000 // RATE)
 
     async def synthesize_stream(self, sentence: str, voice_id: str) -> AsyncIterator[bytes]:
-        for chunk in ():
+        chunks = self._speaker.say(sentence, voice_id)
+        while True:
+            async with self._slots:
+                chunk = await asyncio.to_thread(next, chunks, None)
+            if chunk is None:
+                return
             yield chunk
+
+    def voice_key(self, voice_id: str) -> str:
+        return voice_key(voice_id)

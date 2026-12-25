@@ -21,7 +21,7 @@ from pathlib import Path
 
 from app.engine.math_check import normalize
 from app.voice import VoiceError, make_voice
-from fetch_stt_model import DEFAULT_DIR
+from fetch_voice_models import DEFAULT_DIR
 
 MIN_ACCURACY = 0.85
 MIN_SAMPLES = 30

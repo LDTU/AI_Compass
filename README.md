@@ -62,7 +62,7 @@ docker compose up -d db migrate
 ```
 
 ```bash
-python3 scripts/fetch_stt_model.py   # model nghe tiếng Việt, 26 MB, một lần. Không cần giọng nói thì đặt VOICE_PROVIDER=mock
+python3 scripts/fetch_voice_models.py   # model nghe và nói tiếng Việt, 125 MB, một lần. Không cần thì đặt VOICE_PROVIDER=mock
 ```
 
 ```bash
@@ -116,8 +116,12 @@ uv run --env-file ../.env python ../scripts/purge_old_text.py --apply
 - [ ] `evals.run --live --runs 3` đạt precision ≥ 90%, độ phủ ≥ 70% với model sẽ dùng. Hiện `agnes-3.0-flash` đạt 100% và 96% trên golden_50, nhưng chỉ 78–83% trên bộ câu lạ `analyzer_holdout.yaml` ([số đo](docs/reviews/v2.3-changes.md#10-analyzer-qua-cổng-23122026)). Cần đo lại bằng lời trẻ thật.
 - [ ] Chỉ định người phụ trách an toàn trẻ em và điền vào [safeguarding-runbook](docs/safeguarding-runbook.md).
 - [ ] Hoàn tất [DPIA](docs/privacy-dpia.md), rà bản gốc các văn bản pháp luật ở plan §15.1 cùng cố vấn.
-- [ ] Đo phần nghe trên 30–50 câu của trẻ thật: `uv run python ../scripts/voice_spike_eval.py --provider local --samples <thư mục>` (ngưỡng 85% cụm phân số). Rà giấy phép model ở trang gốc `hynt/Zipformer-30M-RNNT-6000h`.
-- [ ] Chọn giọng nói cho Bơ, viết phần `synthesize_stream` trong `api/app/voice`, dựng audio bằng `scripts/build_stock_tts.py`.
+- [ ] Đo phần nghe trên 30–50 câu của trẻ thật: `uv run python ../scripts/voice_spike_eval.py --provider local --samples <thư mục>` (ngưỡng 85% cụm phân số).
+- [ ] Nghe thử giọng Bơ và Thẻ Sự Thật cùng vài bé rồi chốt. Đổi cao độ, tốc độ trong `api/app/voice/speaker.py` thì tăng `VERSION` và chạy lại `uv run python ../scripts/build_stock_tts.py --provider local`.
 - [ ] `APP_ENV=prod`, `ALLOW_DRAFT_CONTENT=false`. Ở chế độ này server từ chối khởi động nếu còn bật nội dung nháp hoặc LLM giả lập, và `seed_content.py` không nhận bản nháp.
 - [ ] Đặt proxy TLS trước cổng 3000 và để nó gửi `X-Forwarded-For`; không mở thẳng cổng 3000 hay 8000 ra Internet.
 - [ ] Hẹn giờ sao lưu cơ sở dữ liệu và **thử khôi phục một lần** ([cách làm](docs/incident-runbook.md#sao-lưu-và-khôi-phục)).
+
+## Ghi công
+
+Bơ nghe bằng model Zipformer [`zzasdf/viet_iter3_pseudo_label`](https://huggingface.co/zzasdf/viet_iter3_pseudo_label) (Apache-2.0), chạy bằng [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache-2.0). Bơ nói bằng giọng [Piper](https://huggingface.co/rhasspy/piper-voices/tree/main/vi/vi_VN/vais1000/medium) `vi_VN-vais1000-medium`, học từ bộ tiếng nói VAIS-1000 (CC BY 4.0) trên nền Hi-Fi TTS (CC BY 4.0), đã đổi cao độ và tốc độ.

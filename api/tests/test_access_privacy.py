@@ -186,6 +186,30 @@ async def test_llm_outage_does_not_stop_the_session(api, monkeypatch):
     assert t.done["phase_step"] == "HINT_REVIEW"
 
 
+@pytest.mark.parametrize(("pause", "heard"), [(0, 2), (0.3, 1)])
+async def test_slow_voice_does_not_cut_the_speaker_short(api, monkeypatch, pause, heard):
+    """Hạn của LLM chỉ tính lúc chờ LLM: dựng tiếng chậm không làm Bơ mất câu thứ hai."""
+
+    async def two_sentences(**kw):
+        yield "Cảm ơn bạn nhỏ nha! "
+        await asyncio.sleep(pause)
+        yield "Bơ ghi vào vở rồi."
+
+    async def slow_voice(text, voice_id):
+        await asyncio.sleep(0.25)
+        yield b"mp3"
+
+    monkeypatch.setattr("app.services.turns.SPEAKER_TIMEOUT_S", 0.2)
+    monkeypatch.setattr(api.app.llm, "stream_text", two_sentences)
+    monkeypatch.setattr(api.app.voice, "synthesize_stream", slow_voice)
+    kid = await api.kid()
+    await kid.start()
+    said = ["chào Bơ", *["cùng mẫu số thì tử số lớn hơn là phân số lớn hơn, ví dụ 3/7 bé hơn 5/7"] * 2]
+    turns = [await kid.turn(text) for text in said]
+    spoken = next(t for t in turns if any(s["source"] == "llm" for s in t.all("sentence")))
+    assert [a["idx"] for a in spoken.all("audio") if "b64" in a] == list(range(heard))
+
+
 async def test_cost_cap_switches_to_stock(api, monkeypatch):
     kid = await api.kid()
     await kid.start()

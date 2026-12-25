@@ -1,5 +1,5 @@
 """API thật + PostgreSQL thật + LLM giả lập, cho Playwright (web/e2e). Tự xóa DB khi dừng.
-Có model nghe (scripts/fetch_stt_model.py) thì nghe thật, chưa có thì giọng nói cũng giả lập.
+Có model giọng nói (scripts/fetch_voice_models.py) thì nghe và nói thật, chưa có thì giả lập.
 
 uv run python -m tests.e2e_server [port]
 """
@@ -22,7 +22,7 @@ async def main(port: int) -> None:
     try:
         env = {k.lower(): v for k, v in database.env.items() if k != "DATABASE_OWNER_URL"}
         settings = Settings(_env_file=None, **env)
-        if settings.stt_model_dir.exists():
+        if (settings.voice_models / "tts").exists():
             settings.voice_provider = "local"
         app = create_app(settings)
         RateLimiter.hit = lambda *a, **k: None  # mọi test chạy từ cùng một IP

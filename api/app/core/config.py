@@ -38,7 +38,7 @@ class Settings(BaseSettings):
     analyzer_background_timeout_s: float = 3.6
 
     voice_provider: Literal["mock", "local", "zen", "commercial"] = "mock"
-    stt_model_dir: Path = REPO_ROOT / "api" / ".models" / "stt"  # cho VOICE_PROVIDER=local
+    voice_models: Path = REPO_ROOT / "api" / ".models"  # cho VOICE_PROVIDER=local
     voice_id: str = "bo_v1"
     stt_vnd_per_minute: float = 0
     tts_vnd_per_1k_chars: float = 0

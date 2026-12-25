@@ -33,7 +33,7 @@ test("giữ nút để nói: gửi một đoạn ghi âm, chạm quá nhanh thì
 });
 
 test("nói thật: Bơ nghe ra đúng phân số", async ({ page, context }) => {
-  test.skip(!existsSync(path.join(API, ".models/stt")), "chưa tải model: scripts/fetch_stt_model.py");
+  test.skip(!existsSync(path.join(API, ".models/stt")), "chưa tải model: scripts/fetch_voice_models.py");
   await context.grantPermissions(["microphone"]);
   await open(page);
   await button(page, /Giữ/).hover();

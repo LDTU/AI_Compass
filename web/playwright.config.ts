@@ -1,6 +1,6 @@
 import { defineConfig } from "@playwright/test";
 
-// API thật + PostgreSQL thật, LLM giả lập; nghe thật khi đã chạy scripts/fetch_stt_model.py. Cần TEST_DATABASE_ADMIN_URL và `npm run build` với
+// API thật + PostgreSQL thật, LLM giả lập; nghe thật khi đã chạy scripts/fetch_voice_models.py. Cần TEST_DATABASE_ADMIN_URL và `npm run build` với
 // NEXT_PUBLIC_API_URL=http://localhost:8765/v1 NEXT_PUBLIC_DEMO_MODE=true
 export default defineConfig({
   testDir: "e2e",

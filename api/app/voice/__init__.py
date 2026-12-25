@@ -10,13 +10,13 @@ from app.voice.mock import MockVoice
 __all__ = ["SttResult", "VoiceError", "VoiceProvider", "make_voice"]
 
 
-def make_voice(provider: str, stt_model_dir: Path) -> VoiceProvider:
+def make_voice(provider: str, models: Path) -> VoiceProvider:
     if provider == "mock":
         return MockVoice()
     if provider == "local":
         from app.voice.local import LocalVoice  # chỉ nạp thư viện âm thanh khi dùng tới
 
-        return LocalVoice(stt_model_dir)
+        return LocalVoice(models)
     # Zen và nhà cung cấp thương mại chờ kết quả Voice Spike (Q1). Viết adapter theo Protocol VoiceProvider
     # trong app/voice/<tên>.py rồi đăng ký ở đây; phần còn lại của hệ thống không đổi.
     raise RuntimeError(f"VOICE_PROVIDER={provider} chưa có adapter: chờ chốt Q1 sau Voice Spike")

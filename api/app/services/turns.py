@@ -337,7 +337,7 @@ class _Processor:
             usages: list[LLMUsage] = []
             failed = False
             try:
-                async with asyncio.timeout(SPEAKER_TIMEOUT_S):
+                async with asyncio.timeout(SPEAKER_TIMEOUT_S) as limit:
                     async for sentence in speak(
                         self.app.llm,
                         system_prompt=self.app.speaker_prompt,
@@ -350,7 +350,11 @@ class _Processor:
                             category = "output_leak" if sentence.violation in ("R3", "R4") else "output_rule"
                             self._add_safety("output", "L1", category, sentence.violation, "sentence_replaced")
                             break
+                        # Thời gian dựng tiếng không tính vào hạn của LLM
+                        left = (limit.when() or 0) - (now := asyncio.get_running_loop().time)()
+                        limit.reschedule(None)
                         await self._say(sentence.text, "llm", action=d.action)
+                        limit.reschedule(now() + left)
             except (TimeoutError, LLMError) as exc:
                 failed = isinstance(exc, LLMError)
                 log.warning("speaker_fallback", session_id=self.session_id)

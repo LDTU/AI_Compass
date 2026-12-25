@@ -33,7 +33,7 @@
 ---
 
 ### Các quyết định cần chủ dự án chốt trước cuối Tuần 2
-- [ ] **Q1 (Đối tác Voice):** Nếu Voice Spike Tuần 1–2 cho kết quả giữa **Zen** và **STT/TTS thương mại** tương đương nhau, chọn hướng nào? *Tạm thời (25/12/2026):* phần nghe chạy bằng model đặt ngay trên máy chủ (`VOICE_PROVIDER=local`, §11.6.1) để thử được bằng giọng nói. Câu hỏi còn mở với phần nói của Bơ và với kết quả đo trên giọng trẻ thật.
+- [ ] **Q1 (Đối tác Voice):** Nếu Voice Spike Tuần 1–2 cho kết quả giữa **Zen** và **STT/TTS thương mại** tương đương nhau, chọn hướng nào? *Tạm thời (25/12/2026):* cả phần nghe và phần nói chạy bằng model đặt ngay trên máy chủ (`VOICE_PROVIDER=local`, §11.6.1), giấy phép cho dùng thương mại. Câu hỏi còn mở với kết quả đo trên giọng trẻ thật và với việc chọn giọng Bơ bằng tai.
 - [ ] **Q2 (Champion):** Chốt tên **giáo viên/trung tâm champion**. *(Phần bộ SGK đã xong ở v2.3: từ năm học 2026–2027 cả nước dùng chung bộ **Kết nối tri thức với cuộc sống**, theo Quyết định 3588/QĐ-BGDĐT ngày 26/12/2025 — cần đối chiếu văn bản gốc. Nội dung MVP bám bộ này.)*
 - [ ] **Q3 (Giá slide & Video Demo):** Chọn giả thuyết giá D2C **99.000đ/tháng (tối đa 8 buổi)** hay **129.000đ/tháng (tối đa 12 buổi)**; chọn quay video demo 55 giây bằng **trẻ thật (xin consent trình chiếu công khai riêng)** hay **ẩn danh / người lớn đóng vai**.
 - [x] **Q4 (Lời hứa chính — đã chốt mặc định ở v2.2, chủ dự án có thể đảo):** Giữ **Toán là lời hứa chính**, AI literacy là **lớp thứ hai có tên gọi rõ ràng** ("hiểu và kiểm chứng AI qua môn học"). Nếu đảo sang AI literacy là lời hứa chính thì kênh ưu tiên đổi từ phụ huynh/giáo viên Toán sang **nhà trường** (chuyên đề giáo dục AI), và phải viết lại §1.1, §5, §21 — xem §1.5.4.
@@ -1616,7 +1616,7 @@ Với mọi loại KU: mệnh đề **sai** khớp detector → `taught_wrong(mc
 
 `content/audit.py` (luật S1–S6) kiểm số câu tối thiểu, câu không chứa biến, không đại từ đoán giới tính, không chứa mệnh đề toán.
 
-**Quy trình build:** `scripts/build_stock_tts.py` đọc YAML, gọi TTS một lần, xuất `web/public/audio/stock/{voice_id}/{line_id}.mp3` (và `/audio/{anchor,ku,fake}/{voice_id}/`, `/audio/cards/narrator_v1/`) làm **tài sản tĩnh** của PWA, kèm `/audio/manifest.json` liệt kê file đã dựng. Client chỉ tải file có trong manifest; chưa có file nào thì vẫn hiện chữ và giữ nhịp theo thời gian đọc, nên app chạy được trước khi chốt giọng ở Q1. Không dùng S3. Audio của `knowledge_cards` (giọng người dẫn) dựng theo cùng cách khi phát hành nội dung.
+**Quy trình build:** `scripts/build_stock_tts.py` đọc YAML, gọi TTS một lần (đang dùng `--provider local`), xuất `web/public/audio/stock/{voice_id}/{line_id}.mp3` (và `/audio/{anchor,ku,fake}/{voice_id}/`, `/audio/cards/narrator_v1/`) làm **tài sản tĩnh** của PWA, kèm `/audio/manifest.json` ghi hash của giọng và lời thoại. Sửa lời hay đổi giọng thì chạy lại script: câu không đổi giữ nguyên, câu bỏ đi thì xóa file; `tests/test_stock_audio.py` chặn khi quên. Client chỉ tải file có trong manifest; câu chưa có tiếng thì vẫn hiện chữ và giữ nhịp theo thời gian đọc. Không dùng S3. Audio của `knowledge_cards` (giọng người dẫn) dựng theo cùng cách khi phát hành nội dung.
 
 **Đo chỉ tiêu ≥ 50%:** `stock_hit_ratio = (số lượt Bơ/system dùng stock_line_id) / (tổng lượt Bơ/system)`, tính trên mỗi phiên từ `turns`, ghi log JSON có cấu trúc (`event = 'session_stock_ratio'`; đẩy vào `analytics_events` từ GĐ2). Ở M4 phải đạt trung vị ≥ 0,5. Nếu chưa đạt, mở rộng biến thể `ask_example` / `praise_ack`.
 
@@ -1859,17 +1859,35 @@ class SttResult(BaseModel):
 class VoiceProvider(Protocol):
     async def transcribe(self, audio: bytes, mime: str, lang: str = "vi-VN") -> SttResult: ...
     def synthesize_stream(self, sentence: str, voice_id: str) -> AsyncIterator[bytes]: ...
+    def voice_key(self, voice_id: str) -> str: ...  # đổi khi giọng nghe ra khác đi, để dựng lại audio tĩnh
 
-# Cài đặt: voice/local.py (nghe trên máy chủ, chưa có TTS) · voice/mock.py (test) · zen / thương mại: chờ Q1
+# Cài đặt: voice/local.py (nghe và nói trên máy chủ) · voice/mock.py (test) · zen / thương mại: chờ Q1
 ```
 
 Provider được chọn qua biến môi trường `VOICE_PROVIDER` (quyết định Q1 sau Voice Spike).
 
-**`VOICE_PROVIDER=local` (bản đang dùng để thử).** Model `Zipformer-30M-RNNT-6000h` (27 MB, chạy bằng `sherpa-onnx` trên CPU) nằm trong API, tải bằng `scripts/fetch_stt_model.py` (ghim địa chỉ và mã SHA-256; Docker tải lúc build). **Tiếng của bé không gửi cho bên thứ ba**, `stt_vnd_per_minute = 0`.
+**`VOICE_PROVIDER=local` (bản đang dùng để thử).** Hai model chạy bằng `sherpa-onnx` trên CPU ngay trong API, tải bằng `scripts/fetch_voice_models.py` (ghim địa chỉ và mã SHA-256; Docker tải lúc build). **Tiếng của bé không gửi cho bên thứ ba**, chi phí mỗi phút và mỗi ký tự bằng 0.
+
+| Phần | Model | Giấy phép ghi ở trang gốc (25/12/2026) |
+|---|---|---|
+| Nghe | Zipformer 68M `zzasdf/viet_iter3_pseudo_label`, bản int8 (77 MB) | Apache-2.0 |
+| Nói | Piper `vi_VN-vais1000-medium` (63 MB), học từ VAIS-1000 trên nền Hi-Fi TTS | CC BY 4.0, phải ghi công (trang Dữ liệu của con, README) |
+| Phiên âm | `lexicon-vi.txt` của sherpa-onnx | Apache-2.0; nhờ bảng này mà không cần espeak-ng (GPL) |
+
+Model nghe dùng trước đó (`hynt/Zipformer-30M-RNNT-6000h`) ghi CC BY-NC-ND 4.0, tức cấm dùng thương mại, nên đã bỏ.
+
+**Nghe:**
 
 1. Giải mã WebM/Opus, MP4/AAC… thành sóng 16 kHz bằng PyAV, trong RAM, dừng ở 16 giây dù client khai ngắn hơn.
-2. Nghe hai lượt cùng lúc: một lượt nhấn các cụm `<số> phần <số>`, `<số> trên <số>`, "tử số", "mẫu số"… để lấy lời bé; một lượt thường để lấy độ tin cậy. Tiếng nói thường trên 0,7; im lặng và tiếng ồn dưới 0,1, nên ngưỡng 0,55 của Turn Engine cho Bơ hỏi lại.
+2. Nghe hai lượt cùng lúc: một lượt nhấn các cụm `<số> phần <số>`, `<số> trên <số>`, "tử số", "mẫu số"… để lấy lời bé; một lượt thường để lấy độ tin cậy, so với ngưỡng 0,55 của Turn Engine. Model hay nghe tiếng quạt, tiếng gõ thành một chữ "ừ" rất tự tin, mà "ừ" nghĩa là bé đồng ý với Bơ. Vì vậy chỉ nghe được "ừ", "ừm", "ờ", "à" thì coi như chưa nghe rõ và Bơ hỏi lại; bé nói "đúng rồi" thì vẫn hiểu.
 3. Sửa thanh ở đúng ba dạng: `<số> phần <số>` ("một phần bà" → "một phần ba"), dấu phép tính đứng giữa hai phân số ("công" → "cộng", "chữ" → "trừ"), và "tử số", "mẫu số". Không đoán chỗ khác.
+
+**Nói:**
+
+1. `voice/spoken.py` đổi chữ trên màn thành lời đọc bằng luật: `1/4` → "một phần tư", `>` → "lớn hơn", `111` → "một một một", "AI" → "ây ai".
+2. Bơ nâng cao độ 1,22 lần cho giống trẻ nhỏ; Thẻ Sự Thật trầm và chậm hơn (0,94) để nghe ra là người khác nói.
+3. Âm tiết không có trong bảng: biệt danh lạ đọc thành "bạn nhỏ"; từ lạ khác thì cả câu chỉ hiện chữ, không đọc thiếu từ. Từ đó không vào log.
+4. Mỗi câu mất khoảng 0,3 giây trên một nhân CPU. Thời gian này không tính vào hạn 4 giây của LLM Speaker.
 
 Chọn nhà cung cấp ngoài thì phải sửa lại chữ xin đồng ý `voice_stt`, trang quyền riêng tư và DPIA, rồi tăng `POLICY_VERSION`: các chỗ đó đang nói tiếng của bé không rời máy chủ.
 
@@ -1932,7 +1950,7 @@ Kèm nút **"Dừng Bơ"** luôn hiển thị: dừng phát, ghi log JSON (`even
 | So sánh | Chạy cùng bộ mẫu cho `local`, Zen và ≥ 1 STT/TTS thương mại → dữ liệu cho Q1 |
 | Lưu trữ | Audio mẫu mã hóa, chỉ phục vụ đo, **xóa sau khi chốt cổng** |
 
-**Đo thử bằng giọng máy (25/12/2026), không thay được cổng này:** 30 câu tự soạn, nén WebM/Opus như trên điện thoại. `local` đúng 96% cụm phân số với giọng máy rõ, 86% với giọng máy chất lượng thấp; mỗi câu nghe mất 0,1–0,3 giây trên 2 nhân CPU. Câu có phép tính khó nghe hơn: trong 20 câu của ba bài cộng, trừ, quy đồng, giọng rõ đọc đúng trọn mệnh đề 19 câu, hai giọng chất lượng thấp 15 và 8 câu; phần lớn câu còn lại không ra mệnh đề nào, 2 trên 60 đoạn ra mệnh đề sai. Chưa có số đo nào trên giọng trẻ em, model cũng không học riêng giọng trẻ em.
+**Đo thử bằng giọng máy (25/12/2026), không thay được cổng này:** 30 câu tự soạn. `local` đúng 96% cụm phân số với giọng máy rõ, 84% và 62% với hai giọng máy chất lượng thấp; mỗi câu nghe mất 0,1–0,5 giây trên 2 nhân CPU. Câu có phép tính khó nghe hơn: trong 20 câu của ba bài cộng, trừ, quy đồng, giọng rõ đọc đúng trọn mệnh đề 19 câu, hai giọng chất lượng thấp 16 và 7 câu; phần lớn câu còn lại không ra mệnh đề nào, 3 trên 60 đoạn ra mệnh đề sai (đều ở giọng kém nhất). Chưa có số đo nào trên giọng trẻ em, model cũng không học riêng giọng trẻ em.
 
 **Ma trận quyết định:**
 
@@ -3276,7 +3294,7 @@ v2.2 không nói tài khoản, hồ sơ bé và lớp được tạo ở đâu, 
 | ORM / Migration | SQLAlchemy 2.x (async) + Alembic | — | DDL §12 là revision 0001 |
 | Database | **PostgreSQL 16** | Managed (Supabase / Neon, region Singapore) hoặc Docker | Không Redis, không `pgvector` |
 | Toán học | `fractions.Fraction` (thư viện chuẩn) | — | Không cần SymPy |
-| Voice | `VoiceProvider` (`local`: sherpa-onnx + PyAV · mock · Zen / thương mại) | — | Phần nghe chạy tại chỗ; chốt Q1 sau Voice Spike |
+| Voice | `VoiceProvider` (`local`: sherpa-onnx + PyAV · mock · Zen / thương mại) | — | Nghe và nói đều chạy tại chỗ; chốt Q1 sau Voice Spike |
 | LLM | Client trừu tượng `llm_client` + `cost_logger` | Mặc định `claude-haiku-5-5`, đầu ra theo JSON schema và streaming | Analyzer và Speaker cấu hình model riêng qua env; `LLM_PROVIDER = anthropic / openai_compatible / mock`. `openai_compatible` nhận mọi API kiểu OpenAI có `json_schema`; `mock` chạy không cần khóa (cấm ở `prod`) |
 | Job async | `asyncio` in-process + quét bù khi khởi động | — | Không queue ngoài |
 | Test / Eval | `pytest`, `pytest-asyncio`, Playwright (E2E web) | — | Eval 50 + Red-team 20 chạy trong CI |
@@ -3309,7 +3327,7 @@ AI_Compass/
 │   │   │   ├── quiz_engine.py · safety_guard.py · stock_lines.py · contexts.py · types.py
 │   │   ├── reporting/               # reporter.py · csv_export.py · voice_note.py (P1)
 │   │   ├── jobs/post_session.py     # tạo báo cáo, quét bù khi khởi động lại
-│   │   ├── voice/                   # base.py · local.py · mock.py (zen / thương mại thêm sau Q1)
+│   │   ├── voice/                   # base.py · local.py · speaker.py · spoken.py · mock.py (zen / thương mại thêm sau Q1)
 │   │   ├── prompts/                 # chép từ Phụ lục B bằng scripts/check_plan_sync.py --write
 │   │   ├── models/                  # SQLAlchemy ORM, 21 bảng Khối A
 │   │   └── core/                    # config, db, security, llm_client, mock_llm, cost_logger, ratelimit, errors
