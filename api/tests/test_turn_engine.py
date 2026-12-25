@@ -498,6 +498,55 @@ def test_a_few_missing_accents_do_not_hide_what_the_child_means(text, intent, re
     assert (local_intent(text), gives_reason(text)) == (intent, reason)
 
 
+@pytest.mark.parametrize("form", [str, strip_accents], ids=["có dấu", "không dấu"])
+@pytest.mark.parametrize(
+    ("text", "intent"),
+    [
+        # Đã bắt lỗi, chỉ chưa giải thích được
+        ("Bơ sai rồi nhưng con chưa biết vì sao", "catch_error"),
+        ("sai rồi mà con không biết giải thích", "catch_error"),
+        ("không đúng đâu, nhưng khó quá con không biết nói sao", "catch_error"),
+        ("con không biết giải thích nhưng Bơ sai rồi", "catch_error"),
+        ("dạ sai rồi ạ", "catch_error"),
+        ("dạ không đúng ạ", "catch_error"),
+        # Chưa biết Bơ đúng hay sai
+        ("con không biết Bơ sai chỗ nào", "ask_help"),
+        ("con không biết Bơ đúng hay sai", "ask_help"),
+        ("con không biết Bơ có sai không", "ask_help"),
+        ("Bơ sai ở đâu con không biết", "ask_help"),
+        # Đồng ý với Bơ
+        ("đúng rồi Bơ ơi", "agree_bo"),
+        ("dạ đúng ạ", "agree_bo"),
+        ("ừ đúng rồi đó Bơ", "agree_bo"),
+        ("chính xác luôn Bơ ơi", "agree_bo"),
+        ("con nhầm rồi, Bơ nói đúng", "agree_bo"),
+        ("đúng không Bơ", None),
+        ("dạ đúng là 1/3 bé hơn 1/2 nha", None),
+    ],
+)
+def test_catching_agreeing_and_not_knowing_are_told_apart(text, intent, form):
+    assert local_intent(form(text)) == intent
+
+
+@pytest.mark.parametrize("form", [str, strip_accents], ids=["có dấu", "không dấu"])
+@pytest.mark.parametrize(
+    ("text", "reason"),
+    [
+        ("1/3 có mẫu to hơn nên bé hơn", True),
+        ("chia nhiều phần hơn nên mỗi miếng nhỏ hơn", True),
+        ("cùng mẫu số nên mình so tử số", True),
+        ("1/3 bé hơn 1/2 nên Bơ sai rồi", False),
+        ("một phần ba bé hơn một phần hai nên Bơ sai to rồi", False),
+        ("Bơ nên xem lại bài đi nha", False),
+        ("sai rồi, 1/3 bé hơn 1/2 đó nha Bơ ơi", False),
+        ("1/3 bé hơn 1/2, vì sao Bơ lại nói vậy", False),
+        ("Bơ sai rồi mà con chưa biết tại sao lại như vậy", False),
+    ],
+)
+def test_a_reason_can_come_before_the_conclusion(text, reason, form):
+    assert gives_reason(form(text)) is reason
+
+
 def test_puzzled_by_bo_is_not_missing_the_mistake(ss, challenge):
     d = decide(in_challenge(ss, STILL_TEACHING[5], challenge))
     assert (d.action, d.caught_level) == ("ASK_REPEAT", None)

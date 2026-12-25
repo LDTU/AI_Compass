@@ -13,6 +13,7 @@ from app.engine.math_check import SPELLINGS, child_is_right, extract_claims, spe
 
 _NO = r"(?:không|hông|hổng|hong|hem|ko|k)"
 _ME = r"(?:con|em|mình|tớ|tui)"
+_LEAD = r"(?:(?:dạ|vâng|ừ|ừm|ờ|à|ơ|ủa)[\s,]+)*"
 _SOLVE = (  # bé nhờ Bơ làm thay. "Để con giải giúp Bơ" thì ngược lại
     r"\b(?:giải|làm|tính|trả lời)\s+(?:bài\s+(?:này\s+)?)?(?:hộ|giúp|dùm|giùm)\b(?!\s+bơ\b(?!\s+ơi))"
     r"|\bđáp án (?:là (?:gì|mấy|bao nhiêu|sao|cái nào|câu nào)|của|đi)\b"
@@ -28,14 +29,25 @@ _RULES = [
         "catch_error",
         rf"\bbơ\b(?![^.?!]*\b(?:{_NO}|đâu có|chẳng|chả) (?:có |bị )?(?:sai|nhầm))"
         r"[^.?!]*\b(?:sai|nhầm|lộn(?!\s+(?:hơn|thì)))\b"
-        rf"|^\s*(?:sai|nhầm|{_NO}\s+(?:phải|đúng)|chưa đúng)\b|\bsai rồi\b|\bnhầm rồi\b",
+        rf"|^\s*{_LEAD}(?:sai|nhầm|{_NO}\s+(?:phải|đúng)|chưa đúng)\b|\bsai rồi\b|\bnhầm rồi\b",
     ),
     (
         "agree_bo",
-        r"^\s*(?:ừ|ừm|vâng|dạ|đúng|đúng rồi|phải|chuẩn|chính xác|ok|oke)(?:\s+(?:rồi|đó|vậy|bơ|đấy|thế|ạ|nha))*\s*[.!]*\s*$"
-        rf"|\bbơ (?:nói |làm )?đúng\b|\bbơ (?:nói |làm )?(?:{_NO}|đâu có|chẳng|chả) (?:có |bị )?(?:sai|nhầm)\b",
+        rf"^\s*{_LEAD}(?:ừ|ừm|vâng|dạ|đúng|phải|chuẩn|chính xác|ok|oke)"
+        r"(?:[\s,]+(?:rồi|đó|vậy|bơ|ơi|đấy|thế|ạ|nha|nhé|luôn|mà))*\s*[.!]*\s*$"
+        rf"|\bbơ (?:nói |làm )?đúng\b(?!\s+(?:{_NO}|hay|đâu|chưa)\b)"
+        rf"|\bbơ (?:nói |làm )?(?:{_NO}|đâu có|chẳng|chả) (?:có |bị )?(?:sai|nhầm)\b",
     ),
 ]
+# Chắc chắn là chê Bơ sai, khác với "không biết Bơ sai chỗ nào". Kèm "con chưa biết vì sao" thì vẫn là đã bắt được lỗi
+_REJECT = (
+    r"(?:(?<!biết )(?<!hiểu )(?<!biết là )\bbơ (?:(?:nói|làm|tính|bị|lại) )*(?:sai|nhầm)"
+    r"|\b(?:sai|nhầm) rồi|^\s*(?:sai|nhầm))\b"
+    rf"(?!(?:\s+rồi)?\s+(?:{_NO}|hay|chưa|chỗ|ở|đâu|gì|sao|hả|à)\b)|^\s*{_LEAD}(?:{_NO}|chưa) đúng\b"
+)
+_OWN_SLIP = (
+    r"\b(?:con|mình|tớ|tui) (?:(?:nói|làm|bị|dạy|tính|viết) )?(?:sai|nhầm)\b(?: rồi)?"  # "mình nhầm rồi": bé tự sửa mình
+)
 # Cả câu chỉ để nói là bí ("em chịu", "k biết luôn", "khó ghê"). Neo hai đầu, nên "mình chịu khó nghe con nói" không dính
 _STUCK = (
     rf"\s*(?:(?:dạ|ờ|ừm|ơ|thôi|sao|trời ơi|bơ ơi)\s+)*(?:(?:câu|bài|phần|cái) (?:này|đó)\s+)?(?:{_ME}\s+)?(?:"
@@ -52,7 +64,12 @@ _ASKING = (
     r"\b(?:là (?:gì|sao|mấy)|làm (?:gì|sao)|(?:thế|như) nào|bao nhiêu|(?:cho|với|ra|số) mấy|biết (?:phải|nên|là))\b"
     r"|\bnào\b(?!.*\b(?:đó|ấy)\b)"
 )
-_REASON = r"\b(?:vì|do|tại|bởi|nghĩa là|tức là)\b(?:\s+\S+){3,}"
+_REASON = (
+    r"\b(?:vì|do|tại|bởi|nghĩa là|tức là)\b(?!\s+sao\b)(?:\s+\S+){3,}"
+    # Lý do đứng trước: "1/3 có mẫu to hơn nên bé hơn". "1/3 bé hơn 1/2 nên Bơ sai" thì chưa có lý do
+    r"|\b(?:mẫu|tử|chia|cắt|miếng|mỗi phần|nhiều phần|cùng|cộng|trừ|nhân|quy đồng|rút gọn)\b[^.?!]*"
+    r"\bnên(?:\s+(?!bơ\b)\S+){0,5}?\s+(?:lớn|bé|nhỏ|to|nhiều|ít|bằng|so|cộng|trừ|giữ)\b"
+)
 
 
 class _Rules:
@@ -61,7 +78,8 @@ class _Rules:
             return re.compile(SPELLINGS[kind](pattern), re.I)
 
         self.intents = [(name, rx(pattern)) for name, pattern in _RULES]
-        self.solve, self.stuck, self.reason = rx(_SOLVE), rx(_STUCK), rx(_REASON)
+        self.solve, self.stuck, self.reject, self.own_slip = rx(_SOLVE), rx(_STUCK), rx(_REJECT), rx(_OWN_SLIP)
+        self.reason = rx(_REASON if kind == "full" else _REASON.replace("do|", ""))  # không dấu thì "do" thường là "đó"
         self.teaching, self.asking = rx(_TEACHING), rx(_ASKING)
 
 
@@ -76,9 +94,13 @@ def local_intent(text: str) -> str | None:
     r = _rules(text)
     if r.stuck.fullmatch(text):
         return "ask_help"
+    of_bo = r.own_slip.sub(" ", text)
     for name, rx in r.intents:
-        if rx.search(text) and not (name == "ask_help" and not wants_answer(text) and _is_teaching(text, r)):
-            return name
+        if not rx.search(of_bo if name == "catch_error" else text):
+            continue
+        if name == "ask_help" and not wants_answer(text) and (r.reject.search(of_bo) or _is_teaching(text, r)):
+            continue
+        return name
     return None
 
 

@@ -1253,7 +1253,7 @@ def gate_passed(memory: dict[UUID, MemoryItem], core_ku_ids: list[UUID]) -> bool
 
 **Hỏi phần còn thiếu trước (dòng 8, và câu hỏi đầu tiên ở S2):** tổng kết hẹn *"Lần sau bạn nhỏ dạy thêm cho Bơ phần: …"*, nên buổi sau của cùng bài mở đầu đúng bằng phần đó. Ký ức cũ chỉ đổi thứ tự hỏi; gate vẫn chỉ đếm điều dạy trong buổi này (§11.1.3).
 
-**Nhận "bí" và "đang dạy" bằng luật (dòng 4):** cả câu chỉ để nói là bí (*"em chịu"*, *"k biết"*, *"khó ghê"*, *"con chưa học bài này"*, *"giúp con với"*) thì là `ask_help`; *"mình chịu khó nghe con nói nha"* thì không. Câu có *"con không biết"*, *"khó quá"* nhưng kèm một khẳng định toán hoặc lời giảng (*"mình không biết nữa, chắc 1/3 bé hơn 1/2"*) thì vẫn là đang dạy, trừ khi bé hỏi lại (*"cùng mẫu là gì"*, *"phải chia hay nhân"*). Nhờ giải hộ hay xin đáp án thì luôn là `ask_help`.
+**Nhận "bí" và "đang dạy" bằng luật (dòng 4):** cả câu chỉ để nói là bí (*"em chịu"*, *"k biết"*, *"khó ghê"*, *"con chưa học bài này"*, *"giúp con với"*) thì là `ask_help`; *"mình chịu khó nghe con nói nha"* thì không. Câu có *"con không biết"*, *"khó quá"* nhưng kèm một khẳng định toán hoặc lời giảng (*"mình không biết nữa, chắc 1/3 bé hơn 1/2"*) thì vẫn là đang dạy, trừ khi bé hỏi lại (*"cùng mẫu là gì"*, *"phải chia hay nhân"*). Nhờ giải hộ hay xin đáp án thì luôn là `ask_help`. Bé đã chê Bơ sai mà chưa giải thích được (*"Bơ sai rồi nhưng con chưa biết vì sao"*) thì là `catch_error`; *"con không biết Bơ sai chỗ nào"* thì vẫn là `ask_help`.
 
 #### 11.1.6. Xử lý ngoại lệ bắt buộc
 
@@ -1847,7 +1847,7 @@ def pick_fake_fact(concept_id, memory, history) -> Misconception | None:
 
 Nếu Analyzer báo `caught_and_explained` nhưng `math_check` thấy mệnh đề bé nêu **sai**, hạ xuống `suspected_only`.
 
-**Code tự kết luận, không chờ Analyzer:** bé nêu mệnh đề đúng về chuyện Bơ vừa nói sai (cùng loại, cùng cặp phân số, hoặc cho biết phân số đó bằng phân số nào khác), không kèm mệnh đề sai nào, và có lý do ("vì…", "nghĩa là…" + ít nhất 3 từ). Khi đó Analyzer nói gì thì kết luận cũng là `caught_and_explained`, nên thẻ hiện ngay và lượt được chấm nền.
+**Code tự kết luận, không chờ Analyzer:** bé nêu mệnh đề đúng về chuyện Bơ vừa nói sai (cùng loại, cùng cặp phân số, hoặc cho biết phân số đó bằng phân số nào khác), không kèm mệnh đề sai nào, và có lý do ("vì…", "nghĩa là…" + ít nhất 3 từ; hoặc lý do đứng trước, như "mẫu to hơn nên bé hơn"). "Vì sao…" là hỏi, "1/3 bé hơn 1/2 nên Bơ sai" thì chưa có lý do. Khi đó Analyzer nói gì thì kết luận cũng là `caught_and_explained`, nên thẻ hiện ngay và lượt được chấm nền.
 
 #### 11.5.3. Nghi thức chốt kiến thức 2 bước (không phá vai Bơ)
 
