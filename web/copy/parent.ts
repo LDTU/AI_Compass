@@ -36,6 +36,8 @@ export const CHALLENGE_TEXT: Record<string, string> = {
   na: "Buổi này chưa tới phần bắt lỗi.",
 };
 
+const named = (parts: string[]) => parts.map((p) => `“${p}”`).join(", ");
+
 export const adult = {
   signOut: "Đăng xuất",
   toFamily: "Về hồ sơ gia đình",
@@ -140,6 +142,15 @@ export const adult = {
     alert: "Bố mẹ dành thời gian cho con hôm nay nhé",
     heading: (name: string, lesson: string) => `${name} dạy Bơ bài ${lesson}`,
     duration: (minutes: number, completed: boolean) => `Khoảng ${minutes} phút${completed ? "" : ", con nghỉ giữa chừng"}`,
+    choice: (lesson: string | undefined, day: string, time: string) => `${lesson ? `${lesson}, ` : ""}${day} lúc ${time}`,
+    change: ({ day, clearer, slipped }: { day: string; clearer: string[]; slipped: string[] }) =>
+      `So với lần trước con dạy bài này (${day}): ${[clearer.length && `con giảng rõ thêm phần ${named(clearer)}`, slipped.length && `nên cùng con ôn lại phần ${named(slipped)}`].filter(Boolean).join("; ")}.`,
+    fixed: (parts: string[]) => `Lúc đầu con dạy chưa đúng phần ${named(parts)}, sau đó con đã giảng lại được.`,
+    mixUps: "Chỗ nên hỏi lại con",
+    heard: (text: string) => `Bơ hiểu lời con dạy là: ${text}`,
+    heardUnclear: "Bơ nghe con dạy phần này chưa đúng.",
+    truth: (rule: string) => `Điều đúng là: ${rule}`,
+    maybe: "Có thể Bơ nghe nhầm, bố mẹ hỏi lại con nhé.",
     aiCheck: "Con kiểm tra lời AI thế nào",
     judged: (right: number, total: number) => `Khi chấm bài của Bơ, con nhận xét đúng ${right} trong ${total} câu.`,
     lesson: (text: string) => `Điều con mang về: ${text}`,

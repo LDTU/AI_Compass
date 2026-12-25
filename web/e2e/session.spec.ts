@@ -107,6 +107,39 @@ test("bé kể chuyện không an toàn: dừng bài, hiện 111, báo cáo khô
     .toEqual([null]);
 });
 
+test("con dạy sai rồi nghỉ: báo cáo nêu điều đang nhầm, buổi sau nói khác gì lần trước", async ({ page, context }) => {
+  const { kid, login, parent, studentId } = await family();
+  const leave = async () => {
+    const { session_id } = await call<{ session_id: string }>("POST", "/sessions", { concept_code: "so-sanh-phan-so" }, kid.access_token);
+    await call("POST", `/sessions/${session_id}/end`, { reason: "abandoned" }, kid.access_token);
+  };
+  await startLesson(page, kid);
+  await say(page, "chào Bơ");
+  await say(page, "1/3 lớn hơn 1/2 đó Bơ");
+  await leave();
+  await startLesson(page, kid);
+  await toChallenge(page);
+  await leave();
+  await expect.poll(async () => (await call<{ reports: unknown[] }>("GET", `/students/${studentId}/reports`, undefined, parent)).reports.length).toBe(2);
+
+  const adult = await context.newPage();
+  await adult.setViewportSize({ width: 360, height: 740 });
+  await signIn(adult, login);
+  await adult.getByRole("link", { name: "Báo cáo" }).click();
+  await expect(adult.getByText(/^So với lần trước con dạy bài này \(\d+\/\d+\): con giảng rõ thêm phần .*“So sánh hai phân số cùng tử số”/)).toBeVisible();
+  await expect(adult.getByText("Bơ hiểu lời con dạy là")).toHaveCount(0);
+  const which = adult.getByLabel("Buổi học");
+  await expect(which.locator("option").first()).toHaveText(/^So sánh phân số, \d+\/\d+ lúc \d+:\d+$/);
+  await which.selectOption({ index: 1 });
+  await expect(adult.getByText("Bơ hiểu lời con dạy là: Khi tử số giống nhau")).toBeVisible();
+  await expect(adult.getByText("Điều đúng là: Hai phân số có cùng tử số")).toBeVisible();
+  await expect(adult.getByText("So với lần trước")).toHaveCount(0);
+  await expect(adult.getByText("đó Bơ")).toHaveCount(0); // không in nguyên văn câu con dạy sai
+  expect(await adult.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  const { violations } = await new AxeBuilder({ page: adult }).analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
+});
+
 test("phiên trình diễn vào thẳng phần Bắt lỗi", async ({ page }) => {
   await enter(page, (await family()).kid);
   await button(page, /Phiên trình diễn/).click();

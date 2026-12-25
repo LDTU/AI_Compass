@@ -9,6 +9,10 @@ export default { title: "Phụ huynh" } satisfies Meta;
 type Story = StoryObj;
 
 export const BaoCao: Story = { name: "Báo cáo", render: () => <div className="max-w-2xl"><ReportView content={sampleReport} disclaimer={sampleDisclaimer} /></div> };
+export const BaoCaoBuoiSau: Story = {
+  name: "Báo cáo buổi sau của cùng bài",
+  render: () => <div className="max-w-2xl"><ReportView content={sampleReport} disclaimer={sampleDisclaimer} change={{ since: "2026-12-22T12:30:00Z", clearer: ["So sánh hai phân số cùng tử số"], slipped: ["Nêu được ví dụ so sánh đúng"] }} /></div>,
+};
 export const BaoCaoCanhBao: Story = {
   name: "Báo cáo có lời nhắn an toàn",
   render: () => <div className="max-w-2xl"><ReportView disclaimer={sampleDisclaimer} content={{ ...sampleReport, completed: false, safety_notice: { text: "Trong buổi học, con có nói một điều khiến Bơ dừng bài để con nghỉ. Bố mẹ dành thời gian trò chuyện nhẹ nhàng với con nhé.", helpline: "Tổng đài quốc gia bảo vệ trẻ em 111 (miễn phí, 24/7)" } }} /></div>,

@@ -2022,7 +2022,7 @@ Do **Post-session Async Job** sinh ra sau `POST /end`. Job chạy in-process (`a
 
 ```json
 {
-  "template_version": "report-v2",
+  "template_version": "report-v3",
   "nickname": "Mèo Mun",
   "concept": { "code": "so-sanh-phan-so", "name": "So sánh phân số", "content_version": "1.0.0" },
   "duration_minutes": 6,
@@ -2032,6 +2032,10 @@ Do **Post-session Async Job** sinh ra sau `POST /end`. Job chạy in-process (`a
                        "units": [ { "title": "So sánh hai phân số cùng mẫu số", "display": "bo_da_hieu" } ] },
   "strengths": ["Con đã giảng cho Bơ hiểu: so sánh hai phân số cùng mẫu số"],
   "needs_practice": ["Nên cùng con ôn thêm: so sánh hai phân số cùng tử số"],
+  "mix_ups": [ { "title": "So sánh hai phân số cùng tử số",
+                 "heard": "Khi tử số giống nhau, mẫu số lớn hơn thì phân số lớn hơn.",
+                 "truth": "Hai phân số có cùng tử số: phân số có mẫu số lớn hơn thì bé hơn." } ],
+  "fixed_in_session": [],
   "ai_check_counts": { "caught_and_explained": 1, "suspected_only": 0, "missed": 0, "skipped_low_evidence": 0 },
   "ai_check_skill": { "challenge": "caught_and_explained", "reinforce": "spoken",
                       "quiz_verification": { "accurate": 2, "total": 3 } },
@@ -2047,9 +2051,22 @@ Do **Post-session Async Job** sinh ra sau `POST /end`. Job chạy in-process (`a
 
 **`suggested_next`** là `parent_prompt` của KU cần ôn: ưu tiên KU bé dạy sai, rồi tới KU còn mờ hoặc chưa dạy. Câu này viết cho bố mẹ, bằng tình huống trong nhà mà người lớn tự biết câu trả lời, nên không dùng lại `hint_text` (gợi ý Bơ nói với bé). Không còn KU nào cần ôn thì mời sang khái niệm tiếp theo.
 
+**`mix_ups`: điều con còn dạy chưa đúng khi hết buổi.** Mỗi KU có ghi nhận của buổi này ở `taught_wrong` là một mục, kể cả KU của bài ôn. Mọi chữ đều là câu soạn sẵn:
+- `heard` là `statement` của lỗi loại `misunderstanding`. Nếu ghi nhận trỏ tới `fake_fact` (lời của Bơ) thì lấy `misunderstanding` cùng KU và cùng `detector_kind`; không có, hoặc lỗi không khớp mã nào, thì `null`.
+- `truth` là `rule_text` của thẻ có `ku_id` đúng bằng KU đó; bài chưa có thẻ riêng cho KU thì `null`, không lấy thẻ của phần khác.
+- Màn báo cáo viết *"Bơ hiểu lời con dạy là: …"*, không đặt trong ngoặc kép vì đó không phải nguyên văn lời con, và luôn kèm *"Có thể Bơ nghe nhầm, bố mẹ hỏi lại con nhé."* Không viết "con sai", không in câu con dạy sai.
+
+**`fixed_in_session`: phần con đã giảng lại được.** Tên các KU sai lúc mở quiz (`memory_snapshot_json`) của câu có `reason_code` bắt đầu bằng `TAUGHT_WRONG` và `repair_status = 'explained'`, với điều kiện giờ đã `taught_correct`. Tô hình đúng mà chưa nói lại quy tắc thì KU vẫn còn sai, nên nằm ở `mix_ups` chứ không ở đây.
+
+**`evidence_notes`** trích lời con cho các KU con dạy đúng trong buổi, bỏ câu trùng, tối đa 3 câu.
+
+**So với lần trước.** Màn báo cáo so `practice_signal.units` với báo cáo gần nhất trước đó của cùng bài, và chỉ nêu tên phần: phần mới thành `bo_da_hieu` thì *"con giảng rõ thêm phần …"*, phần không còn `bo_da_hieu` thì *"nên cùng con ôn lại phần …"*. Buổi đầu hoặc không đổi gì thì không hiện. Không vẽ biểu đồ hay phần trăm: đây là trí nhớ cộng dồn của Bơ, và con bấm "Bảo Bơ quên" cũng làm lùi.
+
+Báo cáo viết trước `report-v3` không có `mix_ups` và `fixed_in_session`; màn báo cáo bỏ qua hai mục này.
+
 **Luật chọn `ai_lesson` (tất định, v2.2):** ưu tiên AI-2 nếu có `quiz_attempts.reason_code = 'TAUGHT_WRONG'` và bé đã sửa được (`repair_status = 'explained'`); nếu không, AI-1 nếu `challenges.mode = 'fake_fact'`; nếu không, AI-3 nếu có ít nhất 1 `kid_verification_accurate = true`; nếu không có khoảnh khắc nào, bỏ trống (không chèn câu chung chung).
 
-**Quy tắc ngôn ngữ (lint tự động trên template):** cấm các cụm *"điểm kém"*, *"thành thạo 100%"*, *"yếu"*, *"chẩn đoán"*. Bắt buộc có `uncertainty_note`.
+**Quy tắc ngôn ngữ (lint tự động trên template):** cấm các cụm *"điểm kém"*, *"thành thạo 100%"*, *"yếu"*, *"chẩn đoán"*. Bắt buộc có `uncertainty_note`. Lint chạy cả trên nội dung bài mà báo cáo in nguyên văn: `title`, `parent_prompt`, `statement`, `rule_text`.
 
 **`safety_notice`** chỉ có khi có `distress_signal` (lời nhắn nhẹ + số 111). `abuse_signal` **không bao giờ** xuất hiện trong báo cáo hay CSV (§11.7.2).
 
@@ -3190,11 +3207,14 @@ Giá trị `next`: `repair_prompt` (bé giảng lại qua `POST /turn`, khi đó
   "session_id": "5f0e…",
   "status": "ready",
   "created_at": "2027-02-10T12:08:40Z",
+  "studied_at": "2027-02-10T12:07:55Z",
   "content": { "…": "đúng cấu trúc content_json ở §11.8.1" },
   "voice_note_available": true,
   "disclaimer": "Tín hiệu luyện tập theo khái niệm từ phiên học ngắn, không phải điểm số hay đánh giá thành thạo."
 }
 ```
+
+`studied_at` là lúc con học: `sessions.last_turn_at`, chưa có lượt nào thì `started_at`. Buổi nghỉ giữa chừng tới hôm sau mới có báo cáo nên `created_at` không phải ngày học; không dùng riêng `started_at` vì mốc này bị dời khi bé nghỉ (S16b, §11.1.1). "Mới nhất" ở đây và thứ tự của `GET /students/{id}/reports` đều theo `studied_at`.
 
 `202` (kèm `Retry-After: 5`) nếu job chưa xong. `voice_note_available = false` khi cờ tính năng P1 đang tắt.
 
@@ -3256,7 +3276,7 @@ v2.2 không nói tài khoản, hồ sơ bé và lớp được tạo ở đâu, 
 | `GET /classes/lookup?invite_code=` | — | `{class_name, grade, recipient_name}` để màn đồng ý hiện đúng tên người nhận |
 | `POST /classes/join` | `{student_id, invite_code}` | Vào lớp chưa phải là đồng ý chia sẻ dữ liệu |
 | `GET /sessions/{id}` | — | Toàn bộ trạng thái để dựng lại màn học khi tải lại trang |
-| `GET /students/{id}/reports` | — | Danh sách buổi học, mới nhất trước |
+| `GET /students/{id}/reports` | — | Danh sách buổi học theo `studied_at`, mới nhất trước |
 | `GET /healthz` | — | Kiểm tra sống, không cần đăng nhập |
 
 **Chống chạy đôi một lượt:** `sessions.turn_lock_until` khóa 30 giây trong DB, nên hai tab hay hai tiến trình không xử lý cùng lúc (`409 TURN_IN_PROGRESS`). Gửi lại cùng `client_turn_id` thì server phát lại nguyên kết quả đã lưu ở `turns.reply_json`.
@@ -4309,6 +4329,18 @@ Tín hiệu luyện tập theo khái niệm
 - {ku_title_1}: {Chưa học|Đang mờ|Bơ đã hiểu}
 - {ku_title_2}: {Chưa học|Đang mờ|Bơ đã hiểu}
 - {ku_title_3}: {Chưa học|Đang mờ|Bơ đã hiểu}
+
+[khi cùng bài đã có báo cáo trước và có phần thay đổi]
+So với lần trước con dạy bài này ({studied_date}): con giảng rõ thêm phần “{ku_title}”; nên cùng con ôn lại phần “{ku_title}”.
+
+[khi có fixed_in_session]
+Lúc đầu con dạy chưa đúng phần “{ku_title}”, sau đó con đã giảng lại được.
+
+[khi có mix_ups]
+Chỗ nên hỏi lại con: {ku_title}
+{Bơ hiểu lời con dạy là: {heard}|Bơ nghe con dạy phần này chưa đúng.}
+Điều đúng là: {truth}
+Có thể Bơ nghe nhầm, bố mẹ hỏi lại con nhé.
 
 Hôm nay Bơ được nghe:
 {evidence_summary_from_masked_quotes}

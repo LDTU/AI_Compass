@@ -3,7 +3,9 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi as mock } from "vitest";
 import { FractionBar } from "@/components/learn/FractionBar";
 import { QuizSheet } from "@/components/learn/QuizPanel";
+import { ReportView } from "@/components/parent/ReportView";
 import { Button, fractionsIn, MathText } from "@/components/ui/ui";
+import { sampleReport } from "@/copy/sample-report";
 import type { QuizItemData } from "@/lib/schemas";
 
 afterEach(cleanup);
@@ -48,6 +50,24 @@ it("nút đang gửi: bấm thêm hay nhấn Enter đều không gửi lần hai
   await user.type(screen.getByLabelText("tên"), "a{Enter}");
   expect(press).not.toHaveBeenCalled();
   expect(submit).not.toHaveBeenCalled();
+});
+
+describe("báo cáo", () => {
+  const read = (change: Partial<typeof sampleReport>) => render(<ReportView content={{ ...sampleReport, ...change }} disclaimer="" />).container.textContent!;
+  const mix = { title: "Nêu được ví dụ so sánh đúng", heard: null, truth: null };
+
+  it("nêu điều Bơ nghe con dạy, điều đúng, và phần con đã sửa", () => {
+    const said = read({});
+    for (const text of [sampleReport.mix_ups![0]!.heard!, sampleReport.mix_ups![0]!.truth!, "Có thể Bơ nghe nhầm", "“So sánh hai phân số cùng tử số”, sau đó con đã giảng lại được"]) expect(said).toContain(text);
+  });
+  it("không biết con nhầm kiểu gì thì nói chung, không bịa", () => {
+    const said = read({ mix_ups: [mix] });
+    expect(said).toContain("Bơ nghe con dạy phần này chưa đúng.");
+    expect(said).not.toContain("Điều đúng là");
+  });
+  it("báo cáo cũ chưa có các mục này vẫn đọc được", () => {
+    expect(read({ mix_ups: undefined, fixed_in_session: undefined })).not.toMatch(/hỏi lại con|Lúc đầu/);
+  });
 });
 
 describe("QuizSheet", () => {

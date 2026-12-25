@@ -1,16 +1,18 @@
 "use client";
 
 import { adult, CHALLENGE_TEXT, LEVEL_TEXT } from "@/copy/parent";
+import type { Change } from "@/lib/report";
 import type { Report } from "@/lib/schemas";
 import { NoteBadge } from "../learn/Notebook";
 import { MathText, Notice } from "../ui/ui";
-import { Card } from "./ui";
+import { Card, shortDay } from "./ui";
 
 const t = adult.report;
 
 /** Đọc trong một phút: kết luận trước, chi tiết sau. */
-export function ReportView({ content: c, disclaimer }: { content: NonNullable<Report["content"]>; disclaimer: string }) {
+export function ReportView({ content: c, disclaimer, change }: { content: NonNullable<Report["content"]>; disclaimer: string; change?: Change | null }) {
   const { accurate, total } = c.ai_check_skill.quiz_verification;
+  const [fixed, mixUps] = [c.fixed_in_session ?? [], c.mix_ups ?? []];
   return (
     <article className="flex flex-col gap-5">
       {c.safety_notice && (
@@ -34,6 +36,21 @@ export function ReportView({ content: c, disclaimer }: { content: NonNullable<Re
             </li>
           ))}
         </ul>
+        {change && <p>{t.change({ ...change, day: shortDay(change.since) })}</p>}
+        {fixed.length > 0 && <p>{t.fixed(fixed)}</p>}
+        {mixUps.length > 0 && (
+          <div className="flex flex-col gap-2">
+            <h3 className="text-lg">{t.mixUps}</h3>
+            {mixUps.map((m) => (
+              <div key={m.title} className="border-l-4 border-truth-600 pl-3">
+                <p className="font-bold">{m.title}</p>
+                <p><MathText>{m.heard ? t.heard(m.heard) : t.heardUnclear}</MathText></p>
+                {m.truth && <p><MathText>{t.truth(m.truth)}</MathText></p>}
+              </div>
+            ))}
+            <p className="text-ink-soft">{t.maybe}</p>
+          </div>
+        )}
         <p className="font-semibold"><MathText>{c.suggested_next}</MathText></p>
       </Card>
       <Card className="flex flex-col gap-2">
