@@ -10,8 +10,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from uuid import UUID
 
-from app.engine.analyzer import TurnAnalysis, claims_for_ku
-from app.engine.evidence import quote_of, widget_matches
+from app.engine.analyzer import TurnAnalysis
+from app.engine.evidence import quote_of, shows_example, widget_matches
 from app.engine.intents import gives_reason, local_intent, wants_answer
 from app.engine.math_check import Claim, child_is_right, extract_claims, same_topic
 from app.engine.stock_lines import ku_audio_ref, misconception_audio_ref
@@ -477,9 +477,7 @@ def restated_well(ctx: TurnContext, ku: KnowledgeUnit | None) -> bool:
     """Bé nói lại đạt: Analyzer thấy đúng KU, hoặc math_check xác nhận ví dụ đúng thuộc KU đó."""
     if ku is None or any(child_is_right(c) is False for c in ctx.kid.claims):
         return False
-    if any(child_is_right(c) for c in claims_for_ku(ku, ctx.kid.claims)):
-        return True
-    return bool(ctx.analysis and ctx.analysis.verdict_for(ku.id) == CORRECT)
+    return shows_example(ku, ctx.kid.claims) or bool(ctx.analysis and ctx.analysis.verdict_for(ku.id) == CORRECT)
 
 
 def _reinforce(ctx: TurnContext) -> Decision:

@@ -176,6 +176,34 @@ async def test_code_beats_llm(ss):
     assert r.verdict_for(ku2.id) == CORRECT
 
 
+@pytest.mark.parametrize(
+    ("lesson", "alias", "code", "say", "verdict"),
+    [
+        ("phan-so-bang-nhau-rut-gon", "K2", "ku_bang_nhau_chia", "chia tử số thôi, 6/8 = 3/8", WRONG),
+        ("phan-so-bang-nhau-rut-gon", "K1", "ku_bang_nhau_nhan", "1/4 bằng 2/4", WRONG),
+        ("quy-dong-mau-so", "K3", "ku_qd_thuc_hien", "2/3 bằng 2/9", WRONG),
+        # So sánh hai phân số cùng tử số mà bảo bằng nhau vẫn là chuyện của phần "cùng tử số"
+        ("so-sanh-phan-so", "K2", "ku_ss_cung_tu_quy_tac", "cùng tử số thì 1/3 bằng 1/2", WRONG),
+        ("so-sanh-phan-so", "K2", "ku_ss_cung_tu_quy_tac", "1/2 bằng 2/4", CORRECT),
+    ],
+)
+async def test_code_checks_claims_that_two_fractions_are_equal(concepts, lesson, alias, code, say, verdict):
+    concept = concepts[lesson]
+    (r,) = await run(concept, [out(1, [(alias, CORRECT, None)])], say)
+    assert r.verdict_for(ku(concept, code).id) == verdict
+
+
+@pytest.mark.parametrize(
+    ("say", "taught"),
+    [("1/2 quy đồng thành 3/6", True), ("1/2 = 3/6", True), ("1/2 không bằng 1/6", False), ("1/2 không bằng 2/3", False)],
+)
+def test_two_unequal_fractions_are_not_an_example_of_equal_ones(concepts, say, taught):
+    """ "1/2 không bằng 1/6" là đúng, nhưng bé chưa quy đồng được phân số nào."""
+    concept = concepts["quy-dong-mau-so"]
+    done = {u.ku_id: u.status for u in math_updates(concept, extract_claims(say), say, 1)}
+    assert done == ({ku(concept, "ku_qd_thuc_hien").id: CORRECT} if taught else {})
+
+
 async def test_caught_only_in_challenge(ss):
     reply = [out(1, caught="caught_and_explained")]
     assert (await run(ss, reply, "abc"))[0].caught == "na"

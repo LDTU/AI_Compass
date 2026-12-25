@@ -146,11 +146,20 @@ def claim_kind(claim: Claim) -> str:
         return f"{claim.kind}_same_den" if claim.left.den == claim.right.den else f"{claim.kind}_other"
     if claim.kind != "compare" or claim.right is None:
         return claim.kind
+    return "equal" if _OPS.get(claim.op or "") == "=" else _compared(claim) or "compare_other"
+
+
+def _compared(claim: Claim) -> str | None:
+    if claim.kind != "compare" or claim.right is None:
+        return None
     if claim.left.den == claim.right.den:
         return "compare_same_den"
-    if claim.left.num == claim.right.num:
-        return "compare_same_num"
-    return "equal" if _OPS.get(claim.op or "") == "=" else "compare_other"
+    return "compare_same_num" if claim.left.num == claim.right.num else None
+
+
+def claim_kinds(claim: Claim) -> set[str]:
+    """Mọi loại mà mệnh đề thuộc về: "1/3 = 1/2" vừa là bằng nhau, vừa là chuyện hai phân số cùng tử số."""
+    return {claim_kind(claim), _compared(claim) or claim_kind(claim)}
 
 
 CLAIM_KINDS = frozenset(
@@ -717,7 +726,7 @@ def same_topic(claims: Iterable[Claim], reference: Iterable[Claim]) -> list[Clai
     phân số ("3/6 bằng 1/2" đáp lại "3/6 lớn hơn 1/2"); hoặc cho biết một phân số đó bằng phân số nào khác
     ("2/3 bằng 6/9" đáp lại "2/3 bằng 2/9")."""
     reference = list(reference)
-    kinds = {claim_kind(c) for c in reference}
+    kinds = {claim_kind(c) for c in reference} - {"equal"}  # "1/2 bằng 2/4" không nói gì về câu "2/3 bằng 2/9"
 
     def pair(claim: Claim) -> set[str]:
         return {str(claim.left), str(claim.right)} if claim.kind == "compare" else set()

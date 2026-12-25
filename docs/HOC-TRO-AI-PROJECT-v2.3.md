@@ -1545,11 +1545,13 @@ Mỗi câu về thái độ trong bảng chạy ở bốn dạng: gõ có dấu 
 | `claim_kind` | Ví dụ |
 |---|---|
 | `compare_same_den` / `compare_same_num` / `compare_other` | 3/8 > 2/8 · 1/3 < 1/2 · 2/3 > 1/4 |
-| `equal` | 1/2 = 2/4 |
+| `equal` | 1/2 = 2/4 · 6/8 = 3/8 |
 | `add_same_den` / `add_other` | 1/5 + 2/5 = 3/5 · 1/4 + 1/8 = 3/8 |
 | `sub_same_den` / `sub_other` | 5/8 − 2/8 = 3/8 · 5/6 − 1/2 = 2/6 |
 | `reduce` / `irreducible` | 4/6 rút gọn thành 2/3 · 2/3 là tối giản |
 | `shade` | "chia 4 phần, tô 3 phần"; Widget vừa gửi kèm câu nói có một phân số |
+
+Mệnh đề có dấu "=" luôn là `equal`, kể cả khi hai phân số cùng mẫu số hay cùng tử số: *"6/8 = 3/8"* là chuyện hai phân số bằng nhau. KU so sánh vẫn nhận nó nếu khớp `compare_same_den` / `compare_same_num`, nên *"1/3 bằng 1/2"* vẫn thuộc phần cùng tử số. *"1/2 không bằng 1/6"* là đúng, nhưng không phải ví dụ hai phân số bằng nhau nên không chứng minh KU có `equal`.
 
 | `evidence_type` | Khi nào ghi `taught_correct` | Vì sao |
 |---|---|---|

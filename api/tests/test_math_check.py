@@ -172,6 +172,7 @@ def test_detector_ignores_true_claims():
 @pytest.mark.parametrize(
     ("text", "kind"),
     [("1/3 < 1/2", "compare_same_num"), ("3/8 > 2/8", "compare_same_den"), ("1/2 = 2/4", "equal"),
+     ("6/8 = 3/8", "equal"), ("1/4 bằng 2/4", "equal"), ("2/3 = 2/9", "equal"),
      ("2/3 > 1/4", "compare_other"), ("4/6 rút gọn được 2/3", "reduce"), ("2/3 là tối giản", "irreducible")],
 )  # fmt: skip
 def test_claim_kind(text, kind):
@@ -455,6 +456,8 @@ def test_a_misheard_sign_does_not_make_the_child_wrong(text, expected):
         ("1/4 + 1/8 = 2/8", "1/5 + 2/5 = 3/5", False),
         ("1/3 lớn hơn 1/2", "1/2 bằng 2/4", False),
         ("2/3 bằng 2/9", "1/2 bằng 2/4", False),
+        ("6/8 bằng 3/8", "6/8 bằng 3/4", True),
+        ("6/8 bằng 3/8", "5/8 lớn hơn 1/8", False),  # cùng mẫu số nhưng không nói gì về câu của Bơ
     ],
 )
 def test_the_child_answers_what_bo_said(bo, kid, answers):
