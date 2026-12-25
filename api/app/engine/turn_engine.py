@@ -11,7 +11,7 @@ from dataclasses import dataclass, replace
 from uuid import UUID
 
 from app.engine.analyzer import TurnAnalysis, claims_for_ku
-from app.engine.evidence import widget_matches
+from app.engine.evidence import quote_of, widget_matches
 from app.engine.intents import gives_reason, local_intent
 from app.engine.math_check import Claim, child_is_right, extract_claims, same_topic
 from app.engine.stock_lines import ku_audio_ref, misconception_audio_ref
@@ -26,6 +26,7 @@ from app.engine.types import (
     KnowledgeUnit,
     Line,
     Memory,
+    MemoryItem,
     MemoryUpdate,
     Misconception,
     RepairView,
@@ -43,6 +44,7 @@ MAX_OFF_TOPIC = 6
 MAX_CHALLENGE_TURNS = 2
 MAX_REINFORCE_ATTEMPTS = 2
 MAX_REPAIR_ATTEMPTS = 2
+ECHO_LIMIT = 120  # câu dài hơn thì bong bóng tràn màn điện thoại
 
 # Các bước nhận lượt nói của bé. Bước khác trả 409 INVALID_PHASE.
 TURN_STEPS = {
@@ -91,7 +93,7 @@ class TurnContext:
     repair: RepairView | None = None
     used_misconceptions: Collection[UUID] = ()
     last_asked_ku: UUID | None = None
-    last_echo_seq: int = 0
+    last_echo_seq: int = 0  # lượt của câu dạy sai gần nhất mà Bơ đã nhắc lại
     quote: str | None = None
 
 
@@ -325,15 +327,15 @@ def _teaching_reply(ctx: TurnContext) -> Decision:
     if ctx.kid.kind == "widget":  # hình chưa kèm lời: hỏi bé hình đó đọc là gì
         return _stay(ctx, "ASK_NAIVE", [_stock("ask_widget_meaning")])
 
-    # Bé vừa dạy sai (kể cả khi kết quả chấm nền về muộn một lượt): nhắc lại ngây ngô, KHÔNG sửa
+    # Bé dạy sai (kể cả khi kết quả chấm nền về muộn một lượt): đọc lại đúng câu đó, KHÔNG sửa
     wrong = [
         m for k in ctx.concept.core_ku_ids
         if (m := ctx.session_memory.get(k)) and m.status == WRONG and m.source_turn_seq > ctx.last_echo_seq
     ]  # fmt: skip
     if wrong:
         latest = max(wrong, key=lambda m: m.source_turn_seq)
-        d = _stay(ctx, "ECHO_CHECK", [Line("speaker", category="echo_check")])
-        d.extra |= {"echo_quote": latest.evidence_quote, "echo": True}
+        d = _stay(ctx, "ECHO_CHECK", [*_read_back(latest, ctx.seq), _stock("echo_check")])
+        d.extra["echo"] = latest.source_turn_seq
         return d
 
     if (ku := _example_ku_missing(ctx.concept, ctx.session_memory)) and ctx.last_asked_ku != ku.id:
@@ -350,6 +352,14 @@ def _teaching_reply(ctx: TurnContext) -> Decision:
     d = _stay(ctx, "ASK_NAIVE", [line])
     d.extra["asked_ku"] = ku.id
     return d
+
+
+def _read_back(item: MemoryItem, seq: int) -> list[Line]:
+    quote = quote_of(item.evidence_quote, ECHO_LIMIT)
+    if not quote:
+        return []
+    when = "Lúc nãy " if item.source_turn_seq < seq else ""
+    return [Line("template", text=f"{when}Bơ ghi vào vở là: “{quote}”.")]
 
 
 def _open_challenge(ctx: TurnContext) -> Decision:

@@ -1240,11 +1240,13 @@ def gate_passed(memory: dict[UUID, MemoryItem], core_ku_ids: list[UUID]) -> bool
 | 3 | `input = silence` | `NUDGE` | Stock |
 | 4 | `intent = ask_help` (*"Bơ giải hộ đi"*) | `REFUSE_HELP` + mở Sổ tay | Stock |
 | 5 | `intent = off_topic` | `REDIRECT` | Stock |
-| 6 | Vừa có KU lõi chuyển sang `taught_wrong` | `ECHO_CHECK` | LLM (nhắc lại ngây ngô lời bé) |
+| 6 | Có KU lõi `taught_wrong` mà Bơ chưa nhắc lại | `ECHO_CHECK` | Template đọc lại đúng câu bé dạy sai (*"Bơ ghi vào vở là: “…”."*, tối đa 120 ký tự) + stock `echo_check` |
 | 7 | `concept_state = NEEDS_EXAMPLE` | `ASK_EXAMPLE` | Stock (biến thể) hoặc LLM |
 | 8 | Còn KU `not_taught` | `ASK_NAIVE` dựa trên `knowledge_units.naive_prompt` của KU kế tiếp | LLM diễn đạt lại hoặc stock nguyên văn |
 | 9 | Còn thiếu 1 KU là đạt gate | Chấm đồng bộ; đạt thì `UNDERSTOOD` → `CHALLENGE` | Stock khen nhận + báo Thám tử |
 | 10 | Bé chỉ gửi Widget, chưa nói gì | `ASK_WIDGET_MEANING` | Stock (*"Hình này đọc là mấy phần mấy vậy bạn nhỏ?"*) |
+
+**Nhắc đúng câu sai (dòng 6):** kết quả chấm nền thường về khi bé đã nói sang câu khác, nên Bơ đọc lại `evidence_quote` của KU sai chứ không nhờ LLM nhắc "câu vừa nói". Câu đó cũ hơn lượt hiện tại thì mở bằng *"Lúc nãy Bơ ghi vào vở là: …"*. `reply_json.echo` giữ số lượt của câu đã nhắc: mỗi câu sai chỉ nhắc một lần, còn câu được chấm muộn vẫn tới lượt.
 
 #### 11.1.6. Xử lý ngoại lệ bắt buộc
 
@@ -4280,7 +4282,6 @@ Cách nói:
 Theo action:
 - ASK_NAIVE: hỏi một câu dựa trên naive_prompt để bạn nhỏ giải thích thêm.
 - ASK_EXAMPLE: xin một ví dụ cụ thể, không tự đưa ví dụ.
-- ECHO_CHECK: nhắc lại ngắn điều bạn nhỏ vừa nói và hỏi Bơ nhớ vậy đúng chưa.
 - UNDERSTOOD: nhắc lại điều bạn nhỏ vừa dạy bằng lời của Bơ, không thêm gì mới.
 
 Chỉ trả về lời thoại của Bơ.

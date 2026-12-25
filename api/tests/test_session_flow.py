@@ -120,6 +120,20 @@ async def test_wrong_bo_answer_always_shows_card(api):
     await kid.verify(wrong["item_id"], "wrong", status=409)
 
 
+async def test_echo_reads_back_the_sentence_that_was_wrong(api):
+    """Câu sai được chấm nền, về khi bé đã nói sang câu đúng: Bơ nhắc câu sai, và chỉ nhắc một lần."""
+    kid = await api.kid()
+    await kid.start()
+    await kid.turn("con chào Bơ")
+    wrong, right = (
+        "cùng tử số thì mẫu số lớn hơn thì phân số lớn hơn",
+        "cùng mẫu số thì tử số nào lớn hơn thì phân số đó lớn hơn",
+    )
+    turned = [await kid.turn(text) for text in (wrong, right, "con nghĩ vậy đó Bơ ơi")]
+    echoed = [t.said for t in turned if t.done["action"] == "ECHO_CHECK"]
+    assert len(echoed) == 1 and wrong in echoed[0][0] and right not in " ".join(echoed[0])
+
+
 async def test_blank_answer_is_taught_not_judged(api):
     kid = await api.kid()
     items = await to_quiz(kid)

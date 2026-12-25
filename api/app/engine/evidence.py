@@ -26,11 +26,11 @@ QUOTE_LIMIT = 160
 EXAMPLE_TYPES = ("comparison", "representation")
 
 
-def quote_of(masked_text: str | None) -> str | None:
+def quote_of(masked_text: str | None, limit: int = QUOTE_LIMIT) -> str | None:
     text = " ".join((masked_text or "").split())
     if not text:
         return None
-    return text if len(text) <= QUOTE_LIMIT else text[: QUOTE_LIMIT - 1].rsplit(" ", 1)[0] + "…"
+    return text if len(text) <= limit else text[: limit - 1].rsplit(" ", 1)[0] + "…"
 
 
 def math_updates(concept: Concept, claims: Sequence[Claim], quote: str | None, seq: int) -> list[MemoryUpdate]:

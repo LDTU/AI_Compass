@@ -54,7 +54,7 @@ MAX_AUDIO_BYTES = 1_000_000
 MIN_AUDIO_MS, MAX_AUDIO_MS = 400, 15_500
 STT_TIMEOUT_S = 6.0
 SPEAKER_TIMEOUT_S = 4.0
-SPEAKER_ACTIONS = {"ASK_NAIVE", "ASK_EXAMPLE", "ECHO_CHECK"}
+SPEAKER_ACTIONS = {"ASK_NAIVE", "ASK_EXAMPLE"}
 _CAUGHT_ORDER = ["na", "missed", "suspected_only", "caught_and_explained"]
 
 
@@ -474,7 +474,7 @@ class _Processor:
             kid_turn.reply_json = {
                 "events": [*self.events, ("done", done)],
                 "asked_ku": str(asked) if asked else None,
-                "echo": bool(d.extra.get("echo")),
+                "echo": d.extra.get("echo"),
             }
         if s.cost_vnd_accum > app.settings.session_cost_warn_vnd:
             log.warning("session_cost_high", session_id=s.id, cost_vnd=float(s.cost_vnd_accum))
@@ -580,9 +580,9 @@ class _History:
 async def _history(db, s: LearningSession) -> _History:
     turns = list(await db.scalars(select(Turn).where(Turn.session_id == s.id).order_by(Turn.seq.desc()).limit(40)))
     kid = [t for t in turns if t.speaker == "kid"]
-    replies = [(t.seq, t.reply_json or {}) for t in kid]
+    replies = [t.reply_json or {} for t in kid]
     widget = kid[0].widget_payload_json if kid else None
-    asked = next((r["asked_ku"] for _, r in replies if r.get("asked_ku")), None)
+    asked = next((r["asked_ku"] for r in replies if r.get("asked_ku")), None)
     used = await db.scalars(
         select(Challenge.misconception_id)
         .join(LearningSession, LearningSession.id == Challenge.session_id)
@@ -592,7 +592,7 @@ async def _history(db, s: LearningSession) -> _History:
         next_seq=turns[0].seq + 1 if turns else 1,
         last_widget=(widget["shaded"], widget["parts"]) if widget else None,
         last_asked_ku=UUID(asked) if asked else None,
-        last_echo_seq=max((seq for seq, r in replies if r.get("echo")), default=0),
+        last_echo_seq=max((r["echo"] for r in replies if r.get("echo")), default=0),
         recent_stock={t.stock_line_id for t in turns[:8] if t.stock_line_id},
         used_misconceptions=set(used),
     )

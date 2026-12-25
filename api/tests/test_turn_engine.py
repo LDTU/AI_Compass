@@ -1,4 +1,5 @@
 import inspect
+from dataclasses import replace
 
 import pytest
 
@@ -8,7 +9,7 @@ from app.engine.evidence import widget_matches
 from app.engine.intents import local_intent
 from app.engine.math_check import extract_claims
 from app.engine.turn_engine import KidTurn, decide
-from app.engine.types import CORRECT, UNCLEAR, ChallengeView, RepairView, SessionView, State, Step
+from app.engine.types import CORRECT, UNCLEAR, ChallengeView, MemoryItem, RepairView, SessionView, State, Step
 from tests.helpers import SID, WRONG, analysis, card, ku, mc, memory, turn
 
 RULES = {"ku_ss_cung_mau_quy_tac": CORRECT, "ku_ss_cung_tu_quy_tac": CORRECT}
@@ -65,7 +66,22 @@ def test_wrong_teaching_is_echoed_not_corrected(ss):
     d = decide(ctx)
     assert d.action == "ECHO_CHECK"
     assert ctx.memory[ku(ss, "ku_ss_cung_tu_quy_tac").id].status == WRONG
+    assert [(line.text, line.category) for line in d.lines] == [
+        ("Bơ ghi vào vở là: “1/3 lớn hơn 1/2 đó Bơ”.", None), (None, "echo_check"),
+    ]  # fmt: skip
     assert decide(turn(ss, "1/3 lớn hơn 1/2 đó Bơ", last_echo_seq=9)).action != "ECHO_CHECK"
+
+
+def test_a_late_verdict_echoes_the_wrong_sentence_not_the_newest_one(ss):
+    """Bé dạy sai ở lượt 3, chấm nền xong khi bé đang nói câu đúng ở lượt 9."""
+    code = "ku_ss_cung_tu_quy_tac"
+    said = MemoryItem(ku(ss, code).id, WRONG, None, "cùng tử số thì mẫu lớn hơn là lớn hơn, " + "đúng vậy " * 12, SID, 3)
+    d = decide(turn(ss, "cùng mẫu số thì tử lớn hơn là lớn hơn", mem={said.ku_id: said}))
+    assert (d.action, d.extra["echo"]) == ("ECHO_CHECK", 3)
+    assert d.lines[0].text.startswith("Lúc nãy Bơ ghi vào vở là: “cùng tử số thì mẫu lớn hơn")
+    assert "cùng mẫu số" not in d.lines[0].text and len(d.lines[0].text) < 160
+    silent = {said.ku_id: replace(said, evidence_quote=None)}  # câu đã bị xóa vì lý do an toàn
+    assert cats(decide(turn(ss, "con nghĩ vậy đó Bơ", mem=silent))) == ["echo_check"]
 
 
 def test_correct_example_counts_only_for_example_ku(ss):
