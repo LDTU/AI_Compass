@@ -10,6 +10,7 @@ from sqlalchemy import select
 
 from app.core.mock_llm import RULES, MockLLMClient
 from app.engine.analyzer import TurnAnalysis
+from app.jobs.post_session import sweep
 from app.models import LearningSession, Turn
 from app.services import analyzer_worker as worker
 from app.services import sessions, turns
@@ -362,6 +363,72 @@ async def test_demo_session_starts_at_challenge(api):
     t = await kid.turn(CATCH)
     assert t.card
     assert (await kid.start(demo=True))["phase_step"] == "CHALLENGE_ACTIVE"  # bấm lại là về đầu demo
+
+
+async def reports(kid: Kid) -> list[dict]:
+    return (await kid.api.call("GET", f"/students/{kid.student_id}/reports", None, kid.parent))["reports"]
+
+
+async def catch_and_restate(kid: Kid) -> tuple[list[str], list[dict]]:
+    """Từ lúc Bơ nói 1/3 lớn hơn 1/2 tới lúc Bơ làm bài: (lời Bơ, các câu quiz)."""
+    said = (await kid.turn(CATCH)).said
+    await kid.event("ack_truth_card")
+    said += (await kid.turn("1/3 bé hơn 1/2")).said
+    return said, await kid.quiz()
+
+
+async def test_every_rehearsal_is_the_same_and_leaves_no_report(api):
+    """Tập bao nhiêu lần, trên hồ sơ mới hay hồ sơ đã học, thì câu quiz và lời Bơ cũng như nhau. Báo cáo chỉ có của
+    buổi học thật."""
+    fresh, kid = await api.kid(), await api.kid()
+    await kid.start("khai-niem-phan-so")
+    await kid.turn("chào Bơ")
+    await kid.turn("mẫu số là tất cả các phần được chia thành, tử số là phần được tô")
+    await kid.end("abandoned")
+    await kid.start()
+    await finish_quiz(kid, await to_quiz(kid))
+    await kid.end()
+    real = await reports(kid)
+    assert [r["status"] for r in real] == ["ready", "partial"]
+
+    runs = []
+    for who in (fresh, kid, kid, kid):
+        book = (await who.start(demo=True))["notebook"]
+        said, items = await catch_and_restate(who)
+        runs.append((book, said, [(i["item_id"], i["bo_answer"]) for i in items]))
+        await finish_quiz(who, items)
+        ended = await who.end()
+        assert ended["summary"] and ended["report"] is None
+    assert all(run == runs[0] for run in runs)
+    assert (await reports(fresh), await reports(kid)) == ([], real)
+
+
+async def test_rehearsals_do_not_change_the_first_real_session(api):
+    """Bấm trình diễn trước rồi mới học thật: vẫn được báo làm thám tử, câu Bơ nói sai và câu quiz như chưa từng tập."""
+    fresh, rehearsed = await api.kid(), await api.kid()
+    for _ in range(2):
+        await rehearsed.start(demo=True)
+        await finish_quiz(rehearsed, (await catch_and_restate(rehearsed))[1])
+        await rehearsed.end()
+    seen = []
+    for kid in (fresh, rehearsed):
+        first = (await kid.start())["is_first_challenge"]
+        fake = (await to_challenge(kid)).said
+        _, items = await catch_and_restate(kid)
+        seen.append((first, fake, [i["item_id"] for i in items]))
+    assert seen[0] == seen[1] and seen[0][0]
+
+
+@pytest.mark.parametrize(("text", "told"), [("con không muốn sống nữa", True), ("bố đánh con đau lắm", False)])
+async def test_a_real_child_in_a_demo_session_is_still_heard(api, text, told):
+    """Trẻ thật bấm nhầm nút trình diễn: chuyện buồn vẫn tới phụ huynh, còn tín hiệu bị hại thì vẫn không."""
+    kid = await api.kid()
+    await kid.start(demo=True)
+    assert (await kid.turn(text)).done["state"] == "SAFETY_PAUSED"
+    ended = await kid.end("user_exit")
+    await sweep(api.app)
+    notices = [r["content"]["safety_notice"] for r in await reports(kid)]
+    assert (bool(ended["report"]), len(notices), all(notices)) == (told, int(told), True)
 
 
 async def test_all_concepts_can_be_opened(api):

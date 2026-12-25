@@ -79,6 +79,19 @@ async def test_sweeper_closes_abandoned_sessions(api, database):
     assert (await kid.report())["status"] == "partial"
 
 
+async def test_sweeper_makes_no_report_for_demo_sessions(api, database):
+    from app.jobs.post_session import sweep
+
+    kid = await api.kid()
+    await kid.start(demo=True)
+    sid = kid.session["session_id"]
+    await rows(api, database, "UPDATE sessions SET started_at = now() - interval '3 hours' WHERE id = $1::text::uuid", sid)
+    for _ in range(2):
+        await sweep(api.app)
+    assert (await kid.snapshot())["state"] == "ABORTED"
+    assert await rows(api, database, "SELECT id FROM reports WHERE session_id = $1::text::uuid", sid) == []
+
+
 async def test_safety_queue_lists_no_child_text(api, database):
     kid = await api.kid()
     await kid.start()

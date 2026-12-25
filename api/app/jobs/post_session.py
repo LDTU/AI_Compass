@@ -6,7 +6,7 @@ import asyncio
 from datetime import timedelta
 from uuid import UUID
 
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, exists, or_, select
 from sqlalchemy.dialects.postgresql import insert
 
 from app.core import logging as log
@@ -19,6 +19,14 @@ from app.services.state import load_snapshot, now
 
 OPEN_IDLE = timedelta(hours=2)
 SWEEP_EVERY_S = 600
+# Phiên trình diễn không có báo cáo (§21): bé chưa giảng gì mà báo cáo vẫn khen. Trừ khi có `distress_signal`: trẻ thật
+# có thể bấm nhầm nút đó, và tín hiệu ấy phải tới phụ huynh
+HAS_REPORT = or_(
+    LearningSession.is_demo.is_(False),
+    exists().where(
+        SafetyEvent.session_id == LearningSession.id, SafetyEvent.level == "L3", SafetyEvent.category == "distress_signal"
+    ),
+)
 
 
 async def create_report(app: Container, session_id: UUID) -> None:
@@ -27,8 +35,9 @@ async def create_report(app: Container, session_id: UUID) -> None:
 
     await worker.flush(app, session_id)
     async with app.sessionmaker.begin() as db:
-        s = await db.get(LearningSession, session_id)
-        if s is None or s.ended_at is None:
+        ended = (LearningSession.id == session_id, LearningSession.ended_at.is_not(None))
+        s = await db.scalar(select(LearningSession).where(*ended, HAS_REPORT))
+        if s is None:
             return
         stmt = insert(Report).values(
             student_id=s.student_id, session_id=s.id, template_version=TEMPLATE_VERSION, status="processing", content_json={}
@@ -87,7 +96,9 @@ async def sweep(app: Container) -> None:
             select(LearningSession.id)
             .outerjoin(Report, Report.session_id == LearningSession.id)
             .where(
-                LearningSession.ended_at.is_not(None), or_(Report.id.is_(None), Report.status.in_(["queued", "processing"]))
+                LearningSession.ended_at.is_not(None),
+                HAS_REPORT,
+                or_(Report.id.is_(None), Report.status.in_(["queued", "processing"])),
             )
             .limit(200)
         )

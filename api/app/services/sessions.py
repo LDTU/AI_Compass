@@ -114,11 +114,16 @@ async def create(
         first = await db.scalar(
             select(Challenge.id)
             .join(LearningSession, LearningSession.id == Challenge.session_id)
-            .where(LearningSession.student_id == student_id, Challenge.mode == "fake_fact")
+            .where(
+                LearningSession.student_id == student_id,
+                LearningSession.is_demo.is_(False),
+                Challenge.mode == "fake_fact",
+            )
             .limit(1)
         )
         lessons = next((t.concepts for t in await app.content.topics() if concept in t.concepts), ())
-        review = qe.pick_review(concept, lessons, await load_memory(db, ai.id))
+        # Phiên trình diễn không ôn bài khác: câu hỏi phải giống nhau ở mọi lần tập
+        review = None if demo else qe.pick_review(concept, lessons, await load_memory(db, ai.id))
         s = LearningSession(
             student_id=student_id,
             ai_student_id=ai.id,
@@ -182,13 +187,14 @@ async def _class_for(db: AsyncSession, student_id: UUID, invite_code: str | None
 
 
 async def _seed_demo(db: AsyncSession, s: LearningSession, concept: Concept) -> None:
-    """Phiên sân khấu (§21): đã đạt gate, Bơ vừa nói sai, chờ bé bắt lỗi."""
+    """Phiên sân khấu (§21): đã đạt gate, Bơ vừa nói sai, chờ bé bắt lỗi. Mọi phần của bài về cùng một trạng thái để
+    lần tập trước không đổi câu hỏi và lời Bơ giải thích của lần này."""
     fake = min((m for m in concept.misconceptions if m.type == "fake_fact"), key=lambda m: (m.difficulty, m.code))
-    rules = [k for k in concept.kus if k.evidence_type == "rule"]
     memory = await load_memory(db, s.ai_student_id)
     taught = dict(memory)
-    for ku in {*rules, concept.ku(fake.ku_id)} - {None}:
-        taught[ku.id] = MemoryItem(ku.id, CORRECT, None, None, s.id, 0)
+    for ku in concept.kus:
+        known = ku.evidence_type == "rule" or ku.id == fake.ku_id
+        taught[ku.id] = MemoryItem(ku.id, CORRECT if known else NOT_TAUGHT, None, None, s.id, 0)
     await save_memory(db, s.ai_student_id, memory, taught, [], None)
     card = concept.card_for_ku(fake.ku_id)
     db.add(
@@ -398,11 +404,12 @@ async def _create_attempts(db: AsyncSession, snap: Snapshot) -> list[QuizAttempt
     s = snap.session
     recent = (
         select(LearningSession.id)
-        .where(LearningSession.student_id == s.student_id, LearningSession.id != s.id)
+        .where(LearningSession.student_id == s.student_id, LearningSession.id != s.id, LearningSession.is_demo.is_(False))
         .order_by(LearningSession.started_at.desc())
         .limit(RECENT_SESSIONS)
     )
-    recent_items = set(await db.scalars(select(QuizAttempt.quiz_item_id).where(QuizAttempt.session_id.in_(recent))))
+    seen = select(QuizAttempt.quiz_item_id).where(QuizAttempt.session_id.in_(recent))
+    recent_items = set() if s.is_demo else set(await db.scalars(seen))
     picked = qe.select_quiz_items(snap.memory, snap.concept, snap.review_concept, recent_items)
     attempts = []
     for position, pick in enumerate(picked, 1):
@@ -532,7 +539,7 @@ async def forget(app: Container, student_id: UUID, session_id: UUID, ku_ref: str
 async def end(
     app: Container, session_id: UUID, student_id: UUID, reason: str, quiz_item_id: str | None = None
 ) -> dict[str, Any]:
-    from app.jobs.post_session import create_report
+    from app.jobs.post_session import HAS_REPORT, create_report
 
     if reason == "completed":
         await worker.flush(app, session_id)
@@ -555,7 +562,8 @@ async def end(
                     s.last_turn_at = now()
         ended = s.ended_at is not None
         report = await db.scalar(select(Report).where(Report.session_id == s.id))
-        if ended and report is None:
+        due = select(LearningSession.id).where(LearningSession.id == s.id, HAS_REPORT)
+        if ended and report is None and await db.scalar(due):
             report = Report(
                 student_id=s.student_id, session_id=s.id, template_version=TEMPLATE_VERSION, status="queued", content_json={}
             )

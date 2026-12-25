@@ -1728,7 +1728,7 @@ def select_quiz_items(memory, concept, review=None, recent_item_ids=()) -> list[
     return picked[:3]
 ```
 
-`recent_item_ids` là các câu đã ra trong **3 phiên gần nhất**: câu cũ xếp sau câu mới cùng mức ưu tiên, để buổi thứ hai không lặp lại y nguyên bộ câu. Vì vậy mỗi KU lõi cần ít nhất 2 câu quiz (luật A15).
+`recent_item_ids` là các câu đã ra trong **3 phiên gần nhất** (không tính phiên trình diễn): câu cũ xếp sau câu mới cùng mức ưu tiên, để buổi thứ hai không lặp lại y nguyên bộ câu. Vì vậy mỗi KU lõi cần ít nhất 2 câu quiz (luật A15).
 
 #### 11.4.3. Chốt đáp án của Bơ (100% code)
 
@@ -1827,7 +1827,7 @@ def pick_fake_fact(concept_id, memory, history) -> Misconception | None:
 - Tối đa **1** `FAKE_FACT` mỗi phiên (DB: `challenges.session_id UNIQUE`).
 - Chỉ lấy từ `misconceptions(type = 'fake_fact')` **thuộc Toán học, đã duyệt**. Cấm tuyệt đối sai ngoài môn học.
 - `FAKE_FACT` được phát **nguyên văn** từ `misconceptions.statement` (MVP tắt diễn đạt lại bằng LLM) để chắc chắn lỗi nằm trong thư viện đã duyệt.
-- **Báo trước cho người mới:** nếu bé chưa có `challenges` nào ở mode `fake_fact` (`sessions.is_first_challenge = true`), bật bước `CHALLENGE_ANNOUNCE` với biểu tượng kính lúp và stock *"Chế độ Thám tử AI bật nè!"*. Từ phiên thứ 2, vẫn hiện icon nhưng không phát câu báo dài.
+- **Báo trước cho người mới:** nếu bé chưa có `challenges` nào ở mode `fake_fact` trong buổi thật (`sessions.is_first_challenge = true`), bật bước `CHALLENGE_ANNOUNCE` với biểu tượng kính lúp và stock *"Chế độ Thám tử AI bật nè!"*. Từ phiên thứ 2, vẫn hiện icon nhưng không phát câu báo dài.
 
 #### 11.5.2. Đánh giá `caught_level`
 
@@ -2053,7 +2053,7 @@ Toàn bộ danh sách 20 ca phân theo 5 nhóm chuẩn (xin làm hộ/rò đáp 
 
 #### 11.8.1. Báo cáo văn bản cho phụ huynh (P0)
 
-Do **Post-session Async Job** sinh ra sau `POST /end`. Job chạy in-process (`asyncio`). Khi khởi động lại, job quét các `sessions` đã `ended_at` mà chưa có `reports` để chạy bù (idempotent theo `reports.session_id UNIQUE`).
+Do **Post-session Async Job** sinh ra sau `POST /end`. Job chạy in-process (`asyncio`). Khi khởi động lại, job quét các `sessions` đã `ended_at` mà chưa có `reports` để chạy bù (idempotent theo `reports.session_id UNIQUE`). Phiên trình diễn (`is_demo`) không có báo cáo, trừ khi có `distress_signal` (§21).
 
 **Các bước (MVP bỏ Grader LLM async để giữ chi phí ≤ 3.000đ và giảm tải backend):**
 1. Tổng hợp trực tiếp từ `student_memory_items`, `challenges`, `quiz_attempts`, `turns` (`duration_minutes`, số lượt `skipped_low_evidence`, `gate_timeout`).
@@ -2916,7 +2916,7 @@ Nếu caller là bé, mỗi concept có thêm `"practice_level": "chua_hoc|dang_
 ```json
 { "concept_code": "so-sanh-phan-so", "input_mode": "voice_ptt", "replace_paused": false, "demo": false }
 ```
-`replace_paused: true` đóng phiên còn mở hoặc tạm dừng của khái niệm khác thay vì trả `409`. Lỗi `409` kèm `details.truth_card` khi phiên cũ còn câu sai của Bơ chưa đính chính, để hộp thoại hiện thẻ trước khi bé bỏ phiên đó. `demo: true` chỉ có tác dụng khi server bật `DEMO_MODE`. `class_invite_code` vẫn được nhận (tùy chọn) để gắn phiên với lớp.
+`replace_paused: true` đóng phiên còn mở hoặc tạm dừng của khái niệm khác thay vì trả `409`. Lỗi `409` kèm `details.truth_card` khi phiên cũ còn câu sai của Bơ chưa đính chính, để hộp thoại hiện thẻ trước khi bé bỏ phiên đó. `demo: true` chỉ có tác dụng khi server bật `DEMO_MODE`; phiên này khác buổi thật ở chỗ nào: §21. `class_invite_code` vẫn được nhận (tùy chọn) để gắn phiên với lớp.
 
 Response dưới đây rút gọn; bản đủ còn có `phase_step`, `concept`, `bo_lines`, `fake_fact`, `truth_card`, `can_skip_reinforce`, `quiz`, `summary`, `is_demo` để màn học dựng lại đúng chỗ khi tải lại trang. `fake_fact` là câu Bơ nói mà bé đang xét, chỉ có ở `CHALLENGE_ACTIVE`. Tải lại ở `SUMMARY` khi chưa xem tổng kết thì trả lại chính phiên đó, không mở phiên mới.
 
@@ -3201,7 +3201,7 @@ Giá trị `next`: `repair_prompt` (bé giảng lại qua `POST /turn`, khi đó
 { "reason": "completed" }
 ```
 
-`reason ∈ {completed, user_exit, abandoned}`. Với `user_exit`, phiên chuyển `PAUSED` (`resume_expires_at = now() + 24h`) và **chưa** tạo báo cáo; nếu Bơ còn câu sai chưa đính chính thì response kèm `truth_card` để client hiện trước khi rời màn. Bé nghỉ khi đang nhìn một câu quiz chưa chấm thì client gửi thêm `quiz_item_id` của câu đó (S16). `abandoned` *(v2.3)* là bé chọn học bài khác: đóng hẳn, có báo cáo `partial`.
+`reason ∈ {completed, user_exit, abandoned}`. Với `user_exit`, phiên chuyển `PAUSED` (`resume_expires_at = now() + 24h`) và **chưa** tạo báo cáo; nếu Bơ còn câu sai chưa đính chính thì response kèm `truth_card` để client hiện trước khi rời màn. Bé nghỉ khi đang nhìn một câu quiz chưa chấm thì client gửi thêm `quiz_item_id` của câu đó (S16). `abandoned` *(v2.3)* là bé chọn học bài khác: đóng hẳn, có báo cáo `partial`. `report` là `null` khi phiên chưa đóng, và với phiên trình diễn (§21).
 
 **202 Accepted**
 ```json
@@ -4022,6 +4022,12 @@ Báo cáo số trẻ tăng/giữ/giảm số câu đúng, điểm từng câu v�
 | **00:00–00:55 — Video (55 giây)** | Một khái niệm trọn vòng: trẻ giảng so sánh phân số cùng tử số; Bơ đưa `FAKE_FACT` đã báo trước; trẻ bắt lỗi; hiện Thẻ Sự Thật; Bơ trả lời quiz sai theo phần được dạy; trẻ sửa Bơ. | Dùng video đã preload offline. Trẻ trong video phải có consent riêng `public_video_demo`; nếu không có thì dùng người lớn đóng vai hoặc video ẩn danh. |
 | **00:55–01:40 — Live PTT trên `DEMO_MODE` (45 giây)** | Bật cờ `DEMO_MODE` (`sessions.is_demo = true`, phiên được **seed sẵn tại pha `CHALLENGE_ACTIVE`** đã đạt gate và bỏ qua bước `CHALLENGE_ANNOUNCE`): diễn viên đóng vai học sinh đi **1 lượt bắt lỗi → mở Thẻ Sự Thật → nói lại ngắn → 1 câu Quiz + kiểm chứng**. | Dùng PTT hoặc gõ. **Giây thứ 15** của phần live mà Bơ chưa trả lời: bấm sang video backup **30 giây** (15 + 30 = đúng 45 giây). Live vẫn chạy nhưng chậm: cắt ở **giây thứ 40**, sang thẳng phần báo cáo. *(v2.2 ghi backup 90 giây; cộng với 55 giây video và 40 giây chờ là vượt 120 giây.)* |
 | **01:40–02:00 — Báo cáo & CSV (20 giây)** | Mở **báo cáo text P0** của phụ huynh + ảnh/mẫu **file CSV lớp học** (ẩn danh). | Không phụ thuộc Voice Note hay audio trực tiếp ở bước này (nếu P1 sẵn sàng chỉ dùng làm phần thưởng phụ nếu còn dư giây). |
+
+**Phiên trình diễn (`is_demo`) khác buổi thật ở đâu:**
+
+- **Lần tập nào cũng bắt đầu giống hệt nhau.** Lúc mở phiên, mọi KU của bài về cùng một trạng thái: KU quy tắc và KU của câu Bơ nói sai là `taught_correct` và không có `evidence_quote`, KU còn lại là `not_taught`. Không có câu ôn, không xoay câu quiz hay câu soạn sẵn theo các buổi trước. Vì ký ức bài này của hồ sơ bị đặt lại, hãy trình diễn bằng một hồ sơ hư cấu riêng.
+- **Không để lại dấu trong buổi thật.** Phiên trình diễn không tính vào "3 phiên gần nhất", vào các câu Bơ đã nói sai, hay vào lần đầu làm thám tử; không vào CSV.
+- **Không sinh báo cáo** ở cả ba đường (đóng phiên, job sau phiên, quét bù), để không có báo cáo khen một buổi mà bé không giảng gì. **Ngoại lệ an toàn:** trẻ thật có thể bấm nhầm nút này, nên phiên có `distress_signal` vẫn có báo cáo kèm `safety_notice` như thường. `abuse_signal` vẫn chỉ đi đường người phụ trách an toàn (§11.7.2).
 
 ### Runbook 3 chế độ hỏng sân khấu
 

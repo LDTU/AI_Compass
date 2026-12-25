@@ -593,7 +593,7 @@ async def _history(db, s: LearningSession) -> _History:
     widget = kid[0].widget_payload_json if kid else None
     asked = next((r["asked_ku"] for r in replies if r.get("asked_ku")), None)
     others = (LearningSession.student_id == s.student_id, LearningSession.id != s.id, LearningSession.is_demo.is_(False))
-    past = await db.scalar(select(func.count()).select_from(LearningSession).where(*others))
+    past = 0 if s.is_demo else await db.scalar(select(func.count()).select_from(LearningSession).where(*others))
     used = await db.scalars(
         select(Challenge.misconception_id)
         .join(LearningSession, LearningSession.id == Challenge.session_id)
