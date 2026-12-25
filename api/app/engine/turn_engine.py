@@ -181,11 +181,12 @@ def _example_ku_missing(concept: Concept, memory: Memory) -> KnowledgeUnit | Non
     )
 
 
-def next_ku(concept: Concept, memory: Memory) -> KnowledgeUnit | None:
-    """KU lõi Bơ nên hỏi tiếp: chưa dạy trước, rồi tới KU còn mờ."""
-    core = sorted((k for k in concept.kus if k.is_core), key=lambda k: k.order_index)
+def next_ku(concept: Concept, session_memory: Memory, known: Memory) -> KnowledgeUnit | None:
+    """KU lõi Bơ nên hỏi tiếp: buổi này chưa dạy trước, rồi tới KU còn mờ. Cùng mức thì hỏi phần Bơ còn thiếu từ các
+    buổi trước (`known`) trước phần Bơ đã hiểu: đó là phần Bơ hẹn ở cuối buổi trước."""
+    core = sorted((k for k in concept.kus if k.is_core), key=lambda k: (status_of(known, k.id) == CORRECT, k.order_index))
     for wanted in (NOT_TAUGHT, UNCLEAR, WRONG):
-        if found := next((k for k in core if status_of(memory, k.id) == wanted), None):
+        if found := next((k for k in core if status_of(session_memory, k.id) == wanted), None):
             return found
     return None
 
@@ -274,7 +275,7 @@ def _warmup(ctx: TurnContext) -> Decision:
     if ctx.kid.heard and not ctx.kid.blocked and intent_of(ctx) == "ask_help":
         return replace(_help(ctx), state=State.TEACHING)
     lines = _exception_reply(ctx).lines if ctx.kid.blocked else [_stock("phase_teaching_intro")]
-    ku = next_ku(ctx.concept, ctx.session_memory)
+    ku = next_ku(ctx.concept, ctx.session_memory, ctx.memory)
     if ku:
         lines.append(_naive(ku))
     d = Decision(State.TEACHING, Step.NONE, "WARMUP", "PHASE_INTRO", lines)
@@ -294,7 +295,9 @@ def _hint(ku: KnowledgeUnit) -> Line:
 def _asked_ku(ctx: TurnContext) -> KnowledgeUnit | None:
     """KU Bơ đang hỏi, hoặc KU kế tiếp nếu bé đã dạy xong KU đó."""
     ku = ctx.concept.ku(ctx.last_asked_ku) if ctx.last_asked_ku else None
-    return ku if ku and status_of(ctx.session_memory, ku.id) != CORRECT else next_ku(ctx.concept, ctx.session_memory)
+    if ku is None or status_of(ctx.session_memory, ku.id) == CORRECT:
+        ku = next_ku(ctx.concept, ctx.session_memory, ctx.memory)
+    return ku
 
 
 def _help(ctx: TurnContext) -> Decision:
@@ -304,7 +307,7 @@ def _help(ctx: TurnContext) -> Decision:
     others = tuple(k for k in ctx.concept.kus if k != ku)
     if asks == 2:
         d = _stay(ctx, "REFUSE_HELP", [_stock("stuck_draw")], ui="suggest_widget")
-    elif asks > 2 and (other := next_ku(replace(ctx.concept, kus=others), ctx.session_memory)):
+    elif asks > 2 and (other := next_ku(replace(ctx.concept, kus=others), ctx.session_memory, ctx.memory)):
         d = _stay(ctx, "ASK_NAIVE", [_stock("stuck_next"), _naive(other)])
         ku, asks = other, 0
     else:
@@ -376,7 +379,7 @@ def _teaching_reply(ctx: TurnContext) -> Decision:
         d.extra["asked_ku"] = ku.id
         return d
 
-    ku = next_ku(ctx.concept, ctx.session_memory)
+    ku = next_ku(ctx.concept, ctx.session_memory, ctx.memory)
     if ku is None or ku.id == ctx.last_asked_ku:  # đã hỏi KU này rồi: xin nói kỹ hơn thay vì hỏi lại y nguyên
         category = "ask_example" if ctx.seq % 2 else "ask_naive_generic"
         return _stay(ctx, "ASK_EXAMPLE" if ctx.seq % 2 else "ASK_NAIVE", [_stock(category)])

@@ -228,6 +228,33 @@ async def test_second_session_gate_needs_new_teaching(api):
     assert t.done["state"] == "TEACHING"
 
 
+@pytest.mark.parametrize(
+    ("lesson", "say"),
+    [
+        ("khai-niem-phan-so", "phải chia thành các phần bằng nhau"),
+        (SS, "cùng mẫu số thì tử số nào lớn hơn thì phân số đó lớn hơn"),
+        ("phan-so-bang-nhau-rut-gon", "nhân cả tử số và mẫu số với cùng một số"),
+        ("quy-dong-mau-so", "quy đồng là đổi cho cùng mẫu số mà phân số vẫn bằng cũ"),
+        ("phep-cong-phan-so", "cùng mẫu thì cộng tử số, giữ nguyên mẫu số"),
+        ("phep-tru-phan-so", "cùng mẫu thì trừ tử số, giữ nguyên mẫu số"),
+    ],
+)
+async def test_next_session_starts_with_what_bo_asked_for(api, concepts, lesson, say):
+    """Lời hẹn "lần sau dạy thêm phần…" ở tổng kết là câu hỏi đầu tiên của buổi sau."""
+    kid, kus = await api.kid(), concepts[lesson].kus
+    await kid.start(lesson)
+    items = await teach_until_quiz(kid, [say, "con nghĩ vậy đó Bơ"])
+    for item in items:  # không giảng thêm gì trong lúc Bơ làm bài
+        out = await kid.verify(item["item_id"], "correct")
+        while out["phase_step"] in ("QUIZ_CARD", "QUIZ_REPAIR"):
+            out = await kid.event("ack_quiz_card" if out["phase_step"] == "QUIZ_CARD" else "skip_repair")
+    promised = (await kid.snapshot())["summary"]["text"]
+    assert kus[1].title.lower() in promised
+    await kid.end()
+    await kid.start(lesson)
+    assert (await kid.turn("chào Bơ")).said[-1] == kus[1].naive_prompt
+
+
 async def test_silence_pauses(api):
     kid = await api.kid()
     await kid.start()

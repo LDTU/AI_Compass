@@ -118,6 +118,28 @@ LESSONS = [
 ]  # fmt: skip
 
 
+@pytest.mark.parametrize("state", [State.WARMUP, State.TEACHING])
+@pytest.mark.parametrize("lesson", LESSONS)
+def test_a_new_session_asks_for_what_bo_still_lacks(concepts, lesson, state):
+    """Bơ nhớ các buổi trước nên hỏi phần còn thiếu trước, phần đã hiểu sau. Buổi đầu thì theo thứ tự của bài."""
+    concept = concepts[lesson]
+    first, second, third = concept.kus
+
+    def asked(text="mình dạy nha", session=(), **known):
+        so_far = memory(concept, **dict.fromkeys(session, UNCLEAR))
+        ctx = replace(turn(concept, text, state=state), memory=memory(concept, **known), session_memory=so_far)
+        return decide(ctx).extra["asked_ku"]
+
+    assert asked() == first.id
+    assert asked(**{first.code: CORRECT}) == second.id
+    assert asked(**{first.code: CORRECT, second.code: CORRECT}) == third.id
+    assert asked(**{first.code: UNCLEAR, second.code: CORRECT}) == first.id
+    assert asked(**{k.code: CORRECT for k in concept.kus}) == first.id
+    assert asked("bí rồi", **{first.code: CORRECT}) == second.id
+    # Phần còn thiếu đã được nói tới trong buổi này: sang phần buổi này chưa nhắc, dù Bơ đã hiểu từ trước
+    assert asked(session=[second.code, third.code], **{first.code: CORRECT}) == first.id
+
+
 @pytest.mark.parametrize("lesson", LESSONS)
 def test_each_ask_for_help_gets_a_stronger_nudge(concepts, lesson):
     """§11.1.6: gợi ý trong Sổ tay → mời tô hình → hỏi phần khác. Không bậc nào giải bài hay ghi nhận KU."""
