@@ -130,6 +130,7 @@ test("con dạy sai rồi nghỉ: báo cáo nêu điều đang nhầm, buổi sa
   await expect(adult.getByText("Bơ hiểu lời con dạy là")).toHaveCount(0);
   const which = adult.getByLabel("Buổi học");
   await expect(which.locator("option").first()).toHaveText(/^So sánh phân số, \d+\/\d+ lúc \d+:\d+$/);
+  await expect(adult.getByText(/^\d+\/\d+ lúc \d+:\d+, khoảng \d+ phút, con nghỉ giữa chừng$/)).toBeVisible();
   await which.selectOption({ index: 1 });
   await expect(adult.getByText("Bơ hiểu lời con dạy là: Khi tử số giống nhau")).toBeVisible();
   await expect(adult.getByText("Điều đúng là: Hai phân số có cùng tử số")).toBeVisible();

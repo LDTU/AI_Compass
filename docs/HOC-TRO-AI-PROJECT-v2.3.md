@@ -2060,7 +2060,9 @@ Do **Post-session Async Job** sinh ra sau `POST /end`. Job chạy in-process (`a
 
 **`evidence_notes`** trích lời con cho các KU con dạy đúng trong buổi, bỏ câu trùng, tối đa 3 câu.
 
-**So với lần trước.** Màn báo cáo so `practice_signal.units` với báo cáo gần nhất trước đó của cùng bài, và chỉ nêu tên phần: phần mới thành `bo_da_hieu` thì *"con giảng rõ thêm phần …"*, phần không còn `bo_da_hieu` thì *"nên cùng con ôn lại phần …"*. Buổi đầu hoặc không đổi gì thì không hiện. Không vẽ biểu đồ hay phần trăm: đây là trí nhớ cộng dồn của Bơ, và con bấm "Bảo Bơ quên" cũng làm lùi.
+**So với lần trước.** Màn báo cáo so `practice_signal.units` với báo cáo gần nhất trước đó của cùng bài, và chỉ nêu tên phần: phần mới thành `bo_da_hieu` thì *"con giảng rõ thêm phần …"*, phần từ `bo_da_hieu` thành `dang_mo` thì *"nên cùng con ôn lại phần …"*. Phần về `chua_hoc` là do con bấm "Bảo Bơ quên", không phải con dạy kém đi, nên không nêu. Buổi đầu hoặc không đổi gì thì không hiện. Không vẽ biểu đồ hay phần trăm, vì đây là trí nhớ cộng dồn của Bơ.
+
+**Ngày học** (`studied_at`, §13.11) in dưới tên bài và trong ô chọn buổi. Chỉ để ở ô chọn thì gia đình mới có một buổi không thấy ngày, và ở màn 360 px tên bài dài che mất ngày.
 
 Báo cáo viết trước `report-v3` không có `mix_ups` và `fixed_in_session`; màn báo cáo bỏ qua hai mục này.
 
@@ -4323,6 +4325,7 @@ Chỉ trả về một câu tiếng Việt ngắn, thân thiện, xưng "Bơ", g
 ```text
 Báo cáo buổi học của {nickname}
 Bài: {concept_title}
+Lúc học: {studied_at}
 Thời lượng: {duration_minutes} phút
 
 Tín hiệu luyện tập theo khái niệm

@@ -53,7 +53,7 @@ it("nút đang gửi: bấm thêm hay nhấn Enter đều không gửi lần hai
 });
 
 describe("báo cáo", () => {
-  const read = (change: Partial<typeof sampleReport>) => render(<ReportView content={{ ...sampleReport, ...change }} disclaimer="" />).container.textContent!;
+  const read = (change: Partial<typeof sampleReport>, when?: string) => render(<ReportView content={{ ...sampleReport, ...change }} disclaimer="" when={when} />).container.textContent!;
   const mix = { title: "Nêu được ví dụ so sánh đúng", heard: null, truth: null };
 
   it("nêu điều Bơ nghe con dạy, điều đúng, và phần con đã sửa", () => {
@@ -64,6 +64,10 @@ describe("báo cáo", () => {
     const said = read({ mix_ups: [mix] });
     expect(said).toContain("Bơ nghe con dạy phần này chưa đúng.");
     expect(said).not.toContain("Điều đúng là");
+  });
+  it("in ngày học dưới tên bài, vì ô chọn buổi có thể không có hoặc bị che", () => {
+    expect(read({}, "22/12 lúc 19:30")).toContain("22/12 lúc 19:30, khoảng 7 phút");
+    expect(read({})).toContain("Khoảng 7 phút");
   });
   it("báo cáo cũ chưa có các mục này vẫn đọc được", () => {
     expect(read({ mix_ups: undefined, fixed_in_session: undefined })).not.toMatch(/hỏi lại con|Lúc đầu/);

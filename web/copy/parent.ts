@@ -141,8 +141,8 @@ export const adult = {
     writing: "Đang viết báo cáo của buổi này…",
     alert: "Bố mẹ dành thời gian cho con hôm nay nhé",
     heading: (name: string, lesson: string) => `${name} dạy Bơ bài ${lesson}`,
-    duration: (minutes: number, completed: boolean) => `Khoảng ${minutes} phút${completed ? "" : ", con nghỉ giữa chừng"}`,
-    choice: (lesson: string | undefined, day: string, time: string) => `${lesson ? `${lesson}, ` : ""}${day} lúc ${time}`,
+    duration: (minutes: number, completed: boolean, when?: string) => `${when ? `${when}, khoảng` : "Khoảng"} ${minutes} phút${completed ? "" : ", con nghỉ giữa chừng"}`,
+    when: (day: string, time: string) => `${day} lúc ${time}`,
     change: ({ day, clearer, slipped }: { day: string; clearer: string[]; slipped: string[] }) =>
       `So với lần trước con dạy bài này (${day}): ${[clearer.length && `con giảng rõ thêm phần ${named(clearer)}`, slipped.length && `nên cùng con ôn lại phần ${named(slipped)}`].filter(Boolean).join("; ")}.`,
     fixed: (parts: string[]) => `Lúc đầu con dạy chưa đúng phần ${named(parts)}, sau đó con đã giảng lại được.`,

@@ -9,8 +9,8 @@ import { Card, shortDay } from "./ui";
 
 const t = adult.report;
 
-/** Đọc trong một phút: kết luận trước, chi tiết sau. */
-export function ReportView({ content: c, disclaimer, change }: { content: NonNullable<Report["content"]>; disclaimer: string; change?: Change | null }) {
+/** Đọc trong một phút: kết luận trước, chi tiết sau. `when` in lại ngày học vì ô chọn buổi có thể không hiện hoặc bị tên bài dài che. */
+export function ReportView({ content: c, disclaimer, when, change }: { content: NonNullable<Report["content"]>; disclaimer: string; when?: string; change?: Change | null }) {
   const { accurate, total } = c.ai_check_skill.quiz_verification;
   const [fixed, mixUps] = [c.fixed_in_session ?? [], c.mix_ups ?? []];
   return (
@@ -25,7 +25,7 @@ export function ReportView({ content: c, disclaimer, change }: { content: NonNul
       <Card className="flex flex-col gap-4">
         <div>
           <h2 className="text-2xl">{t.heading(c.nickname, c.concept.name)}</h2>
-          <p className="text-ink-soft">{t.duration(c.duration_minutes, c.completed)}</p>
+          <p className="text-ink-soft">{t.duration(c.duration_minutes, c.completed, when)}</p>
         </div>
         <p className="text-lg font-bold">{LEVEL_TEXT[c.practice_signal.level]}</p>
         <ul className="flex flex-col divide-y-2 divide-line">

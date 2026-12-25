@@ -14,7 +14,7 @@ import { Field, Page, Problem, shortDay, toFamily } from "./ui";
 
 const t = adult.report;
 
-const hour = (iso: string) => new Date(iso).toLocaleTimeString("vi-VN", { timeStyle: "short" });
+const when = (iso: string) => t.when(shortDay(iso), new Date(iso).toLocaleTimeString("vi-VN", { timeStyle: "short" }));
 
 export function ReportPage() {
   const me = useRole("parent");
@@ -37,11 +37,11 @@ export function ReportPage() {
       {data && !shown && <p>{t.empty}</p>}
       {list.length > 1 && (
         <Field id="which" label={t.which} value={shown?.report_id} onChange={(e) => setChosen((e.target as unknown as HTMLSelectElement).value)}>
-          {list.map((r) => <option key={r.report_id} value={r.report_id}>{t.choice(r.content?.concept.name, shortDay(r.studied_at), hour(r.studied_at))}</option>)}
+          {list.map((r) => <option key={r.report_id} value={r.report_id}>{r.content && `${r.content.concept.name}, `}{when(r.studied_at)}</option>)}
         </Field>
       )}
       {shown && !shown.content && <p role="status">{t.writing}</p>}
-      {shown?.content && <ReportView content={shown.content} disclaimer={shown.disclaimer} change={changeSince(list, shown)} />}
+      {shown?.content && <ReportView content={shown.content} disclaimer={shown.disclaimer} when={when(shown.studied_at)} change={changeSince(list, shown)} />}
     </Page>
   );
 }

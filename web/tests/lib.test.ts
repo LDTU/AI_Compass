@@ -131,6 +131,10 @@ describe("báo cáo so với lần trước", () => {
     expect(last(between, first)?.since).toBe(first.studied_at);
     expect(changeSince([session(24, ["dang_mo", "bo_da_hieu", "dang_mo"]), first], first)).toBeNull();
   });
+  it("con bấm “Bảo Bơ quên” thì không khuyên ôn lại", () => {
+    const forgot = session(26, ["bo_da_hieu", "chua_hoc", "dang_mo"]);
+    expect(changeSince([forgot, session(24, ["bo_da_hieu", "bo_da_hieu", "dang_mo"])], forgot)).toBeNull();
+  });
   it("buổi đầu, bài khác hay không đổi gì thì không nói gì", () => {
     expect(last()).toBeNull();
     expect(last(session(20, ["bo_da_hieu", "dang_mo", "dang_mo"], "khai-niem-phan-so"))).toBeNull();
