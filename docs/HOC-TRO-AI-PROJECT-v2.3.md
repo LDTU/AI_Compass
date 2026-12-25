@@ -2052,11 +2052,11 @@ Do **Post-session Async Job** sinh ra sau `POST /end`. Job chạy in-process (`a
 **`suggested_next`** là `parent_prompt` của KU cần ôn: ưu tiên KU bé dạy sai, rồi tới KU còn mờ hoặc chưa dạy. Câu này viết cho bố mẹ, bằng tình huống trong nhà mà người lớn tự biết câu trả lời, nên không dùng lại `hint_text` (gợi ý Bơ nói với bé). Không còn KU nào cần ôn thì mời sang khái niệm tiếp theo.
 
 **`mix_ups`: điều con còn dạy chưa đúng khi hết buổi.** Mỗi KU có ghi nhận của buổi này ở `taught_wrong` là một mục, kể cả KU của bài ôn. Mọi chữ đều là câu soạn sẵn:
-- `heard` là `statement` của lỗi loại `misunderstanding`. Nếu ghi nhận trỏ tới `fake_fact` (lời của Bơ) thì lấy `misunderstanding` cùng KU và cùng `detector_kind`; không có, hoặc lỗi không khớp mã nào, thì `null`.
+- `heard` là `statement` của lỗi ghi nhận được. Ghi nhận trỏ tới `fake_fact` (lời của Bơ) hoặc không khớp mã lỗi nào thì `null`: không gán lời Bơ cho con.
 - `truth` là `rule_text` của thẻ có `ku_id` đúng bằng KU đó; bài chưa có thẻ riêng cho KU thì `null`, không lấy thẻ của phần khác.
 - Màn báo cáo viết *"Bơ hiểu lời con dạy là: …"*, không đặt trong ngoặc kép vì đó không phải nguyên văn lời con, và luôn kèm *"Có thể Bơ nghe nhầm, bố mẹ hỏi lại con nhé."* Không viết "con sai", không in câu con dạy sai.
 
-**`fixed_in_session`: phần con đã giảng lại được.** Tên các KU sai lúc mở quiz (`memory_snapshot_json`) của câu có `reason_code` bắt đầu bằng `TAUGHT_WRONG` và `repair_status = 'explained'`, với điều kiện giờ đã `taught_correct`. Tô hình đúng mà chưa nói lại quy tắc thì KU vẫn còn sai, nên nằm ở `mix_ups` chứ không ở đây.
+**`fixed_in_session`: phần con đã giảng lại được.** Tên các KU `taught_wrong` lúc mở quiz (`memory_snapshot_json`), trong buổi này đã thành `taught_correct`. Không xét `repair_status`: con giảng đúng ngay lượt chạm trần 12 phút thì câu đó vẫn ghi `skipped`. Tô hình đúng mà chưa nói lại quy tắc thì KU vẫn còn sai, nên nằm ở `mix_ups` chứ không ở đây.
 
 **`evidence_notes`** trích lời con cho các KU con dạy đúng trong buổi, bỏ câu trùng, tối đa 3 câu.
 

@@ -118,6 +118,19 @@ async def test_report_names_the_mistake_or_the_repair(api):
     assert (content["mix_ups"], content["fixed_in_session"]) == ([], ["So sánh hai phân số cùng tử số"])
 
 
+async def test_repair_on_the_very_last_turn_reaches_the_report(api):
+    """Phiên chạm trần 12 phút đúng lượt bé giảng lại được: báo cáo vẫn ghi nhận, không im lặng bỏ qua."""
+    kid = await api.kid()
+    await kid.verify((await to_wrong_answer(kid))["item_id"], "wrong")
+    await kid.turn("con nghĩ là như vậy đó")
+    await kid.event("ack_quiz_card")
+    async with api.app.sessionmaker.begin() as db:
+        (await db.get_one(LearningSession, UUID(kid.session["session_id"]))).started_at -= timedelta(minutes=13)
+    await kid.turn("1/6 bé hơn 1/4")
+    await kid.end("abandoned")
+    assert (await kid.report())["content"]["fixed_in_session"] == ["So sánh hai phân số cùng tử số"]
+
+
 async def test_wrong_bo_answer_always_shows_card(api):
     """Bé dạy sai → Bơ làm sai → dù bé bấm "Bơ đúng" vẫn thấy Thẻ Sự Thật ngay."""
     kid = await api.kid()

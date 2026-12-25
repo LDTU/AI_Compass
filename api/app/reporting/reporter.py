@@ -4,9 +4,8 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from typing import Any
-from uuid import UUID
 
-from app.engine.types import CORRECT, WRONG, Concept, status_of
+from app.engine.types import CORRECT, WRONG, status_of
 from app.models import SafetyEvent
 from app.services import views
 from app.services.state import Snapshot
@@ -75,29 +74,24 @@ def _mix_ups(snap: Snapshot) -> list[dict[str, str | None]]:
         for ku in concept.kus if concept else ():
             m = snap.session_memory.get(ku.id)
             if m and m.status == WRONG:
+                # `fake_fact` là lời của Bơ, không gán cho bé
+                general = (x for x in concept.misconceptions if x.id == m.misconception_id and x.type != "fake_fact")
+                heard = next((x.statement for x in general), None)
                 # Không dùng `card_for_ku`: thiếu thẻ thì hàm đó trả thẻ của phần khác
                 truth = next((c.rule_text for c in concept.cards if c.ku_id == ku.id), None)
-                out.append({"title": ku.title, "heard": _heard(concept, m.misconception_id), "truth": truth})
+                out.append({"title": ku.title, "heard": heard, "truth": truth})
     return out
 
 
-def _heard(concept: Concept, misconception_id: UUID | None) -> str | None:
-    """Câu nêu lỗi. `fake_fact` là lời của Bơ nên đổi sang lỗi thường gặp cùng loại; không có thì để trống."""
-    found = concept.misconception(misconception_id) if misconception_id else None
-    if found is None or found.type != "fake_fact":
-        return found.statement if found else None
-    same = (m for m in concept.misconceptions if m.type != "fake_fact" and m.ku_id == found.ku_id)
-    return next((m.statement for m in same if m.detector_kind and m.detector_kind == found.detector_kind), None)
-
-
 def _fixed(snap: Snapshot) -> list[str]:
-    """Phần bé từng dạy sai, làm Bơ thi sai, rồi giảng lại được. Tô hình đúng mà chưa nói lại thì chưa tính."""
+    """Phần bé dạy sai lúc Bơ vào thi, tới cuối buổi đã giảng lại đúng. Không xét `repair_status`: giảng đúng
+    ngay lượt chạm trần thì câu đó vẫn ghi `skipped`. Tô hình đúng mà chưa nói lại quy tắc thì ký ức vẫn sai."""
+    memory = snap.session_memory
     return _unique(
         ku.title
         for a in snap.attempts
-        if a.reason_code.startswith("TAUGHT_WRONG") and a.repair_status == "explained"
         for ku in snap.concept_of(a).kus
-        if a.memory_snapshot_json.get(str(ku.id), {}).get("status") == WRONG and status_of(snap.memory, ku.id) == CORRECT
+        if a.memory_snapshot_json.get(str(ku.id), {}).get("status") == WRONG and status_of(memory, ku.id) == CORRECT
     )
 
 

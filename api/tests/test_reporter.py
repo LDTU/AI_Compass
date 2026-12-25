@@ -61,23 +61,10 @@ def test_taught_right_from_the_start_says_nothing_about_mistakes(ss):
     assert (c["mix_ups"], c["fixed_in_session"]) == ([], [])
 
 
-@pytest.mark.parametrize(
-    ("unit", "recorded", "heard"),
-    [
-        (SAME_NUM, "misc_ss_mau_lon_hon_thi_lon_hon", BIGGER_DEN),  # lời của Bơ → lỗi chung cùng loại
-        (EXAMPLE, "misc_ss_ff_vi_du", None),  # phần này không có lỗi chung nào cùng loại
-        (EXAMPLE, None, None),
-    ],
-)
-def test_bo_own_words_are_never_attributed_to_the_child(ss, unit, recorded, heard):
-    [mix] = report(ss, memory(ss, **{unit: (WRONG, recorded)}))["mix_ups"]
-    assert mix["heard"] == (mc(ss, heard).statement if heard else None) and mix["truth"]
-
-
-def test_mistakes_without_a_known_kind_are_not_guessed(concepts):
-    lesson = concepts["quy-dong-mau-so"]
-    [mix] = report(lesson, memory(lesson, ku_qd_mau_chung=(WRONG, "misc_qd_ff_mau_be")))["mix_ups"]
-    assert mix["heard"] is None
+@pytest.mark.parametrize("recorded", ["misc_ss_ff_vi_du", None])
+def test_bo_own_words_are_never_attributed_to_the_child(ss, recorded):
+    [mix] = report(ss, memory(ss, **{EXAMPLE: (WRONG, recorded)}))["mix_ups"]
+    assert mix["heard"] is None and mix["truth"]
 
 
 def test_part_without_its_own_card_shows_no_rule(ss):
