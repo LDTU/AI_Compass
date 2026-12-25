@@ -1957,7 +1957,7 @@ Kèm nút **"Dừng Bơ"** luôn hiển thị: dừng phát, ghi log JSON (`even
 | Payload | `{"parts": N, "shaded": M}` với `1 ≤ N ≤ 12`, `0 ≤ M ≤ N` (Pydantic + CHECK ở DB) |
 | Kích thước | Các ô **rộng bằng nhau tuyệt đối** (có test đo). Ô tối thiểu 28px với N = 12 trên màn 360px; để đủ chỗ, thanh 11–12 phần lấn ra lề 8px mỗi bên |
 | Hiển thị | Phía trên thanh, bên phải, hiện phân số `M/N` dạng chồng để bé đối chiếu |
-| Ngữ nghĩa ở engine | Lượt Widget không tự nâng KU. Khi bé **nói tiếp** một phân số ngay sau đó, engine ghép thành `Claim(kind = "shade", left = <phân số bé nói>, target = RawFraction(M, N))`. Ghi `turns.input_mode = 'widget'` |
+| Ngữ nghĩa ở engine | Lượt Widget không tự nâng KU. Khi bé **nói tiếp** một phân số ngay sau đó (lượt im lặng hay nghe chưa rõ xen giữa không tính), engine ghép thành `Claim(kind = "shade", left = <phân số bé nói>, target = RawFraction(M, N))`. Ghi `turns.input_mode = 'widget'` |
 | Lộ trình | **Schema `{parts, shaded}` là P0** (API, DB, engine). UI gắn vào vòng repair ở **M3**. Tự nâng lên P0 nếu STT trượt cổng Tuần 2 |
 
 Widget được dùng ở 3 điểm: `TEACHING` (minh họa khái niệm), `REINFORCE` (bước 2 nghi thức) và `QUIZ_REPAIR`.
@@ -3689,7 +3689,7 @@ Lý do: H1 (trẻ thích dạy Bơ) cần được kiểm ở Wizard-of-Oz **tr�
 - Bong bóng dài hơn 2 dòng thì chỉ hiện câu đang được đọc, để bé nhìn đúng câu mình nghe.
 - Câu Bơ nói sai (`fake_fact`) **chỉ hiện khi Bơ nói tới nó**; trước đó màn ghi *"Bơ sắp nói một câu có thể sai đó!"* và chưa mời bé trả lời. Từ lúc đó câu sai nằm yên trong bong bóng suốt `CHALLENGE_ACTIVE`; câu gợi mở của Bơ hiện bên dưới nó. `done` còn mang `fake_fact` và `can_skip_reinforce` như snapshot phiên, và `quiz` khi lượt vừa khép một câu quiz.
 - Bé im lặng thì câu hỏi đang có vẫn ở trên màn, lời nhắc của Bơ nằm thêm bên dưới.
-- Hình bé vừa tô nằm lại trong bong bóng của bé tới lượt kế, để bé nhìn vào mà nói tiếp; có Thẻ Sự Thật thì ẩn. Không ghi phân số cạnh hình, kể cả trong nhãn cho trình đọc màn hình, vì đó là điều bé phải tự nói ra. Tải lại trang thì hình mất.
+- Hình bé vừa tô nằm lại trong bong bóng của bé tới khi Bơ trả lời lượt nói kế tiếp, để bé nhìn vào mà nói; bé im lặng hay Bơ nghe chưa rõ thì hình vẫn còn, có Thẻ Sự Thật thì ẩn. Không ghi phân số cạnh hình, kể cả trong nhãn cho trình đọc màn hình, vì đó là điều bé phải tự nói ra. Tải lại trang thì hình mất.
 - Lúc bé nói lại cho Bơ (`REINFORCE`, `QUIZ_REPAIR`), Bơ thu nhỏ để lời Bơ và ô trả lời cùng nằm trong màn, có nút *"Xem lại thẻ"* và ghi rõ cần tô phân số nào.
 - Ở pha thử thách, khi gõ chữ có sẵn hai câu mở đầu *"Bơ đúng, vì…"* và *"Bơ sai, vì…"*: cùng cỡ, cùng màu, không gợi ý câu nào đúng.
 - Bé không thao tác 35 giây sau khi Bơ nói xong thì client gửi lượt `silence`. *(§11.1.6 ghi 10 giây; trẻ đang nghĩ cách giải thích thường im lâu hơn thế, và bị nhắc sau 10 giây là bị giục.)*

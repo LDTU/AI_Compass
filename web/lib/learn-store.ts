@@ -25,7 +25,7 @@ type Learn = {
   /** Những câu Bơ đang hiện trong bong bóng */
   lines: Spoken[];
   kidText: string | null;
-  /** Hình bé vừa tô, còn trên màn để bé nhìn vào mà nói tiếp */
+  /** Hình bé vừa tô, còn trên màn tới khi Bơ trả lời lượt nói kế tiếp */
   kidShape: Shape | null;
   boAction: string | null;
   hint: string | null;
@@ -112,16 +112,17 @@ export async function sendTurn(turn: KidTurn): Promise<void> {
 
 /** Gửi lại dùng đúng `client_turn_id` cũ, nên server không tính bé nói hai lần. */
 async function deliver(turn: KidTurn, id: string): Promise<void> {
-  const { session, lines: before, hint } = now();
+  const { session, lines: before, hint, kidShape } = now();
   if (!session) return;
   stopSpeaking();
   // Bé im lặng: câu hỏi và cách trả lời đang có trên màn phải còn nguyên, Bơ chỉ nhắc thêm
   const silent = turn.kind === "silence";
   const kept = silent ? before.slice(-1) : [];
   const said: Spoken[] = [];
+  const drew = turn.kind === "widget";
   set({
     busy: "turn", problem: null, hint: silent ? hint : null, lines: kept,
-    kidText: turn.kind === "utterance" ? turn.text : null, kidShape: turn.kind === "widget" ? turn.widget : null,
+    kidText: turn.kind === "utterance" ? turn.text : null, kidShape: drew ? turn.widget : kidShape,
   });
   try {
     const response = await openStream(`/sessions/${session.session_id}/turn`, encode(turn, id));
@@ -150,6 +151,7 @@ async function deliver(turn: KidTurn, id: string): Promise<void> {
         finished = true;
         move(done, {
           notebook: done.notebook, boAction: done.action, hint: done.ui_hint ?? (silent ? hint : null), ...settle(done.quiz?.items),
+          ...(!drew && !["NUDGE", "ASK_REPEAT"].includes(done.action) && { kidShape: null }), // im lặng hay nghe chưa rõ: bé còn phải nói về hình
           ...(done.state === "PAUSED" && { card: null, exitCard: now().card }),
         });
       }

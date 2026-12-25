@@ -149,7 +149,9 @@ test("phím tắt sân khấu không có tác dụng ở buổi học thường"
   expect(opened).toBe(0);
 });
 
-test("tô 3/4 rồi gửi: hình còn trên màn lúc Bơ hỏi tiếp, không ghi sẵn phân số", async ({ page }) => {
+test("tô 3/4 rồi gửi: hình còn trên màn lúc Bơ hỏi tiếp và lúc bé còn đang nghĩ, không ghi sẵn phân số", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.clock.install();
   await startLesson(page, (await family()).kid, /Khái niệm phân số/);
   await button(page, "Tô hình").click();
   for (const i of [1, 2, 3]) await button(page, new RegExp(`^Phần ${i},`)).click();
@@ -159,6 +161,11 @@ test("tô 3/4 rồi gửi: hình còn trên màn lúc Bơ hỏi tiếp, không g
   await expect(shape).toBeInViewport({ ratio: 0.98 });
   await expect(shape.locator(".bg-bo-600")).toHaveCount(3);
   await expect(shape.locator("..").locator("..")).toHaveText("");
+  const nudged = page.waitForResponse((r) => r.url().endsWith("/turn") && r.request().postDataJSON().kind === "silence");
+  await expect(async () => { await page.clock.runFor(9000); await expect(page.locator("main[aria-busy=true]")).toHaveCount(1, { timeout: 100 }); }).toPass(); // bé im 35 giây
+  await nudged;
+  await expect(page.locator("main[aria-busy=true]")).toHaveCount(0);
+  await expect(shape).toBeInViewport({ ratio: 0.98 });
   await say(page, "ba phần tư");
   await expect(shape).toHaveCount(0);
 });

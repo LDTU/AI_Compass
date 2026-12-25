@@ -45,13 +45,22 @@ describe("lượt của bé", () => {
     const { lines, problem, kidText } = useLearn.getState();
     expect([lines[0]?.text, problem?.message, !!problem?.retry, kidText]).toEqual(["Mẫu số là gì?", "slowDown", true, "1/2"]);
   });
-  it("hình bé vừa tô còn trên màn tới lượt kế hoặc tới khi Bơ sang câu khác", async () => {
+  it("hình bé vừa tô còn trên màn tới khi bé nói được về nó hoặc tới khi Bơ sang câu khác", async () => {
     const widget = { parts: 4, shaded: 3 };
+    const answer = (action: string) => fetcher.mockImplementation(async () => sse(["sentence", { text: "Hình này là mấy phần mấy?" }], done({ action })));
     open({});
-    fetcher.mockImplementation(async () => sse(["sentence", { text: "Phần tô màu là bao nhiêu?" }], done({})));
+    answer("ASK_NAIVE");
     await sendTurn({ kind: "widget", widget });
     expect(useLearn.getState()).toMatchObject({ kidShape: widget, kidText: null });
+    answer("NUDGE");
+    await sendTurn({ kind: "silence" });
+    answer("ASK_REPEAT");
+    await sendTurn({ kind: "audio", clip: { blob: new Blob(["x"]), durationMs: 900, mime: "audio/webm" } });
+    fetcher.mockRejectedValue(new TypeError("mất mạng"));
     await sendTurn({ kind: "utterance", text: "3/4" });
+    expect(useLearn.getState()).toMatchObject({ kidShape: widget, kidText: "3/4" });
+    answer("ASK_NAIVE");
+    await useLearn.getState().problem!.retry!();
     expect(useLearn.getState()).toMatchObject({ kidShape: null, kidText: "3/4" });
     await sendTurn({ kind: "widget", widget });
     fetcher.mockResolvedValue(new Response(JSON.stringify({ next_action: "", bo_reply: { text: "Tới giờ làm bài!" }, truth_card: null, state: "QUIZ", phase_step: "QUIZ_ITEM" })));
