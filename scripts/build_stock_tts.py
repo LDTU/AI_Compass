@@ -41,7 +41,9 @@ def lines() -> list[tuple[str, str, str]]:
         for m in bundle.misconceptions
         if m.type == "fake_fact"
     ]
-    out += [(card_audio_ref(c.knowledge_card_id), NARRATOR, f"{c.rule_text} {c.example_text}") for c in bundle.cards]
+    for c in bundle.cards:
+        trap = f" Nhớ nha: {c.common_trap}" if c.common_trap else ""  # như vi.card.trap trên màn
+        out.append((card_audio_ref(c.knowledge_card_id), NARRATOR, f"{c.rule_text} {c.example_text}{trap}"))
     return out
 
 

@@ -107,7 +107,7 @@ async def revoke(
                 row.revoked_at, row.revoke_reason = now(), "parent"
             revoked.append(row.scope)
         result: dict[str, Any] = {"revoked": sorted(set(revoked))}
-        if request_deletion:
+        if request_deletion and (revoked or not by_child):  # con chưa từng đồng ý thì không có gì để con rút
             pending = await pending_deletion(db, student_id)
             if pending is None:
                 pending = DeletionRequest(student_id=student_id, requested_by=parent_id)

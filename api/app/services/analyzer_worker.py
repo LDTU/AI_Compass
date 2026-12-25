@@ -115,8 +115,9 @@ async def drain_session(app: Container, session_id: UUID, *, minimum: int = 1) -
                 app.spawn(create_report(app, session_id), "report")
 
 
-async def flush(app: Container, session_id: UUID, timeout_s: float = 3.0) -> None:
-    """Chờ chấm xong trước một quyết định lớn (mở quiz, tổng kết). Quá hạn thì đi tiếp với cái đang có."""
+async def flush(app: Container, session_id: UUID, timeout_s: float = 4.0) -> None:
+    """Chờ chấm xong trước một quyết định lớn (mở quiz, tổng kết). Quá hạn thì đi tiếp với cái đang có.
+    Hạn dài hơn `analyzer_background_timeout_s` để không bỏ lỡ lời gọi sắp xong."""
     # Không hủy lời gọi LLM đang dở: vẫn mất tiền mà lượt đó lại phải chấm lại
     await asyncio.wait({app.spawn(drain_session(app, session_id), "analyzer")}, timeout=timeout_s)
 

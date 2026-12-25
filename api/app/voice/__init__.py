@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from app.voice.base import SttResult, VoiceError, VoiceProvider
+from app.voice.base import SttResult, VoiceError, VoiceProvider, read_out
 from app.voice.mock import MockVoice
 
-__all__ = ["SttResult", "VoiceError", "VoiceProvider", "make_voice"]
+__all__ = ["SttResult", "VoiceError", "VoiceProvider", "make_voice", "read_out"]
 
 
 def make_voice(provider: str, models: Path) -> VoiceProvider:

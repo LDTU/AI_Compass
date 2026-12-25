@@ -25,6 +25,8 @@ async def register(body: RegisterBody, app: App, request: Request):
 async def login(body: LoginBody, app: App, request: Request):
     app.limiter.hit(f"login:{client_ip(request)}", 10)
     if body.grant_type == "password":
+        # Dò mật khẩu một tài khoản từ nhiều IP. Băm để login không nằm lại trong bộ nhớ
+        app.limiter.hit(f"account:{app.security.login_hmac(body.login_id or '').hex()}", 20, 900)
         return await accounts.login(app, body.login_id or "", body.password or "")
     parent = await principal(request, app)
     if parent.role != "parent":

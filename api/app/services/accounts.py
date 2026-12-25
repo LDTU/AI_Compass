@@ -46,7 +46,7 @@ async def register(
         nickname=nickname,
         login_hmac=app.security.login_hmac(login_id),
         contact_encrypted=app.security.encrypt(login_id.strip()),
-        password_hash=app.security.hash_password(password),
+        password_hash=await app.security.hash_password(password),
         real_name_encrypted=app.security.encrypt(real_name) if real_name else None,
     )
     try:
@@ -61,7 +61,7 @@ async def register(
 async def login(app: Container, login_id: str, password: str) -> dict[str, Any]:
     async with app.sessionmaker() as db:
         user = await db.scalar(select(User).where(User.login_hmac == app.security.login_hmac(login_id)))
-    ok = app.security.verify_password(password, user.password_hash if user else None)
+    ok = await app.security.verify_password(password, user.password_hash if user else None)
     if not ok or user is None or user.status != "active":
         raise ApiError("INVALID_CREDENTIALS")
     return _token(app, user, {})
@@ -72,10 +72,10 @@ async def child_login(app: Container, parent_id: UUID, student_id: UUID, pin: st
         child = await require_guardian(db, parent_id, student_id)
         if child.status != "active":
             raise ApiError("NOT_FOUND")
-        if child.pin_hash and not app.security.verify_password(pin or "", child.pin_hash):
-            raise ApiError("INVALID_CREDENTIALS", {"field": "pin"})
         scopes = await active_scopes(db, student_id)
         grade = await _grade(db, student_id)
+    if child.pin_hash and not await app.security.verify_password(pin or "", child.pin_hash):
+        raise ApiError("INVALID_CREDENTIALS", {"field": "pin"})
     return {**_token(app, child, {"grade": grade}), "consents_active": sorted(scopes)}
 
 
@@ -94,13 +94,14 @@ async def add_child(
     pin: str | None,
 ) -> dict[str, Any]:
     _check_nickname(nickname, real_name)
+    pin_hash = await app.security.hash_password(pin) if pin else None
     async with app.sessionmaker.begin() as db:
         child = User(
             role="student",
             nickname=nickname,
             birth_year=birth_year,
             real_name_encrypted=app.security.encrypt(real_name) if real_name else None,
-            pin_hash=app.security.hash_password(pin) if pin else None,
+            pin_hash=pin_hash,
         )
         db.add(child)
         await db.flush()

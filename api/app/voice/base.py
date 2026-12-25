@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from typing import Protocol
@@ -26,3 +27,19 @@ class VoiceProvider(Protocol):
     def voice_key(self, voice_id: str) -> str:
         """Đổi khi giọng nghe ra khác đi; build_stock_tts.py dùng nó để biết tiếng nào phải dựng lại."""
         ...
+
+
+_QUOTED = re.compile(r":?\s*“[^”]*”")
+
+
+async def read_out(voice: VoiceProvider, text: str, voice_id: str) -> bytes:
+    """Cả câu thành một đoạn tiếng. Lời bé trích trong câu có từ không đọc được ("ok", tên riêng) thì bỏ phần trích:
+    chữ vẫn đủ trên màn, và Bơ không im cả câu vì một từ."""
+    shorter = _QUOTED.sub(" như vậy", text)
+    for words in (text, shorter):
+        try:
+            return b"".join([chunk async for chunk in voice.synthesize_stream(words, voice_id)])
+        except VoiceError:
+            if words == shorter:
+                raise
+    return b""

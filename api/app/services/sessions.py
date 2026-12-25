@@ -6,7 +6,7 @@ from datetime import timedelta
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.cost_logger import Budget, family_spent, voice_row
@@ -45,7 +45,7 @@ from app.services.state import (
     save_memory,
     view,
 )
-from app.voice import VoiceError
+from app.voice import VoiceError, read_out
 
 RESUME_WINDOW = timedelta(hours=24)
 RECENT_SESSIONS = 3
@@ -544,6 +544,8 @@ async def end(
     from app.jobs.post_session import HAS_REPORT, create_report
 
     if reason == "completed":
+        async with app.sessionmaker() as db:
+            await owned_session(db, session_id, student_id)
         await worker.flush(app, session_id)
     async with app.sessionmaker.begin() as db:
         s = await owned_session(db, session_id, student_id, lock=True)
@@ -636,12 +638,12 @@ async def _summary(db: AsyncSession, app: Container, snap: Snapshot) -> dict[str
 async def read_aloud(app: Container, student_id: UUID, session_id: UUID, line: str) -> bytes:
     """Tiếng cho hai câu ghép riêng từng bé nên không dựng sẵn được: lời Bơ giải thích đáp án và câu tổng kết.
     Chữ lấy từ phiên, không nhận từ client."""
-    async with app.sessionmaker.begin() as db:
+    async with app.sessionmaker() as db:
         await require_consent(db, student_id)
         s = await owned_session(db, session_id, student_id)
         snap = await load_snapshot(db, app, s)
         if line == "summary":
-            text = (await _summary(db, app, snap))["text"]
+            text: str | None = (await _summary(db, app, snap))["text"]
         else:
             attempt = next((a for a in snap.attempts if _item_code(snap, a) == line), None)
             if attempt is None:
@@ -649,16 +651,18 @@ async def read_aloud(app: Container, student_id: UUID, session_id: UUID, line: s
             text = attempt.explanation_text
         family = await worker.family_of(db, student_id)
         budget = Budget(app.settings, float(s.cost_vnd_accum), await family_spent(db, family))
-        if not budget.allows("tts", chars=len(text)):
-            return b""
-        try:
-            audio, status = b"".join([c async for c in app.voice.synthesize_stream(text, app.settings.voice_id)]), "ok"
-        except VoiceError:
-            audio, status = b"", "error"
-        row = voice_row(app.settings, "tts", app.voice.name, chars=len(text), status=status)
-        row.session_id, row.family_id = s.id, family
+    if not text or not budget.allows("tts", chars=len(text)):  # lời quá hạn lưu thì đã xóa (P15)
+        return b""
+    try:
+        audio, status = await read_out(app.voice, text, app.settings.voice_id), "ok"
+    except VoiceError:
+        audio, status = b"", "error"
+    row = voice_row(app.settings, "tts", app.voice.name, chars=len(text), status=status)
+    row.session_id, row.family_id = session_id, family
+    async with app.sessionmaker.begin() as db:
         db.add(row)
-        s.cost_vnd_accum += row.cost_vnd
+        spent = LearningSession.cost_vnd_accum + row.cost_vnd
+        await db.execute(update(LearningSession).where(LearningSession.id == session_id).values(cost_vnd_accum=spent))
     return audio
 
 

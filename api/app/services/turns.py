@@ -11,7 +11,7 @@ import base64
 import time
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field, replace
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -48,7 +48,7 @@ from app.services.state import (
     save_memory,
     view,
 )
-from app.voice import VoiceError
+from app.voice import VoiceError, read_out
 
 MAX_AUDIO_BYTES = 1_000_000
 MIN_AUDIO_MS, MAX_AUDIO_MS = 400, 15_500
@@ -96,21 +96,22 @@ async def open_turn(app: Container, student_id: UUID, session_id: UUID, turn: Tu
         ensure_open(s)
         if (s.state, s.phase_step) not in te.TURN_STEPS:
             raise ApiError("INVALID_PHASE", {"state": s.state, "phase_step": s.phase_step})
-        expired = now() - timedelta(seconds=LOCK_EXPIRES_S)
+        locked_at = now()
+        expired = locked_at - timedelta(seconds=LOCK_EXPIRES_S)
         claimed = await db.execute(
             update(LearningSession)
             .where(
                 LearningSession.id == session_id,
                 or_(LearningSession.turn_lock_at.is_(None), LearningSession.turn_lock_at < expired),
             )
-            .values(turn_lock_at=now())
+            .values(turn_lock_at=locked_at)
         )
         if claimed.rowcount != 1:
             raise ApiError("TURN_IN_PROGRESS")
 
     queue: asyncio.Queue[Event | None] = asyncio.Queue()
     # Chạy ở task riêng: bé tắt màn hình giữa chừng thì lượt vẫn được ghi trọn vẹn
-    app.spawn(_run(app, session_id, turn, queue), "turn")
+    app.spawn(_run(app, session_id, turn, queue, locked_at), "turn")
     return _drain(queue)
 
 
@@ -124,9 +125,11 @@ async def _drain(queue: asyncio.Queue[Event | None]) -> AsyncIterator[Event]:
         yield event
 
 
-async def _run(app: Container, session_id: UUID, turn: TurnInput, queue: asyncio.Queue[Event | None]) -> None:
+async def _run(
+    app: Container, session_id: UUID, turn: TurnInput, queue: asyncio.Queue[Event | None], locked_at: datetime
+) -> None:
     try:
-        await _Processor(app, session_id, turn, queue).run()
+        await _Processor(app, session_id, turn, queue, locked_at).run()
     except Exception as exc:
         if isinstance(exc, ApiError):
             code = exc.code
@@ -136,7 +139,8 @@ async def _run(app: Container, session_id: UUID, turn: TurnInput, queue: asyncio
         line = app.stock.pick("error_sorry", turn.client_turn_id.int)
         await queue.put(("error", {"code": code, "message": line.text, "retryable": True}))
         async with app.sessionmaker.begin() as db:
-            await db.execute(update(LearningSession).where(LearningSession.id == session_id).values(turn_lock_at=None))
+            mine = (LearningSession.id == session_id, LearningSession.turn_lock_at == locked_at)
+            await db.execute(update(LearningSession).where(*mine).values(turn_lock_at=None))
     finally:
         await queue.put(None)
 
@@ -147,6 +151,7 @@ class _Processor:
     session_id: UUID
     turn: TurnInput
     queue: asyncio.Queue[Event | None]
+    locked_at: datetime
     started: float = field(default_factory=time.monotonic)
     turn_id: UUID = field(default_factory=uuid4)
     usage: list[LlmUsage] = field(default_factory=list)
@@ -392,11 +397,11 @@ class _Processor:
     async def _synthesize(self, idx: int, text: str) -> None:
         voice, settings = self.app.voice, self.app.settings
         try:
-            chunks = [c async for c in voice.synthesize_stream(text, settings.voice_id)]
+            audio = await read_out(voice, text, settings.voice_id)
         except VoiceError:
             self._add_usage(voice_row(settings, "tts", voice.name, chars=len(text), status="error"))
             return  # mất tiếng thì vẫn còn chữ
-        if audio := b"".join(chunks):
+        if audio:
             self._add_usage(voice_row(settings, "tts", voice.name, chars=len(text)))
             data = {"idx": idx, "format": "mp3", "b64": base64.b64encode(audio).decode()}
             await self.emit("audio", data, keep=False)  # phát lại lượt cũ thì chỉ cần chữ
@@ -407,6 +412,8 @@ class _Processor:
         app, turn = self.app, self.turn
         async with app.sessionmaker.begin() as db:
             s = await db.get_one(LearningSession, self.session_id, with_for_update=True)
+            if s.turn_lock_at != self.locked_at:  # máy quá tải, khóa đã hết hạn và lượt gửi lại đang chạy: nhường lượt đó
+                raise ApiError("TURN_IN_PROGRESS")
             snap = await load_snapshot(db, app, s)
             # Bé có thể đã bấm thoát trong lúc Bơ nói: giữ PAUSED/ABORTED, chỉ ghi lại lượt
             moved = s.state != ctx.session.state or s.phase_step != ctx.session.phase_step

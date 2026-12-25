@@ -42,7 +42,7 @@ class Settings(BaseSettings):
     voice_id: str = "bo_v1"
     stt_vnd_per_minute: float = 0
     tts_vnd_per_1k_chars: float = 0
-    voice_note_enabled: bool = False
+    voice_note_enabled: bool = True
 
     session_cost_warn_vnd: float = 2_500
     session_cost_cap_vnd: float = 3_000
@@ -54,10 +54,14 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _no_draft_or_mock_in_prod(self) -> Settings:
-        if self.app_env == "prod" and (self.allow_draft_content or self.llm_provider == "mock"):
-            raise ValueError(
-                "APP_ENV=prod không cho dùng nội dung nháp (ALLOW_DRAFT_CONTENT) hay LLM giả lập (LLM_PROVIDER=mock)"
-            )
+        unfit = {
+            "ALLOW_DRAFT_CONTENT=true (nội dung giáo viên chưa duyệt)": self.allow_draft_content,
+            "LLM_PROVIDER=mock": self.llm_provider == "mock",
+            "VOICE_PROVIDER=mock (bé nói mà Bơ không nghe được)": self.voice_provider == "mock",
+            "DEMO_MODE=true (phiên trình diễn bỏ qua phần Dạy Bơ)": self.demo_mode,
+        }
+        if self.app_env == "prod" and any(unfit.values()):
+            raise ValueError("APP_ENV=prod không chạy với " + ", ".join(name for name, on in unfit.items() if on))
         return self
 
     @property

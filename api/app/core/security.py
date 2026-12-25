@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import hashlib
 import hmac
@@ -49,14 +50,15 @@ class Security:
         self._public = self._private.public_key()
 
     # --- mật khẩu / PIN ---
+    # Argon2 tốn khoảng 50 ms CPU: chạy ở luồng riêng để lượt nói của bé khác không phải chờ
     @staticmethod
-    def hash_password(password: str) -> str:
-        return _hasher.hash(password)
+    async def hash_password(password: str) -> str:
+        return await asyncio.to_thread(_hasher.hash, password)
 
     @staticmethod
-    def verify_password(password: str, hashed: str | None) -> bool:
+    async def verify_password(password: str, hashed: str | None) -> bool:
         try:
-            return _hasher.verify(hashed or _DUMMY_HASH, password) and hashed is not None
+            return await asyncio.to_thread(_hasher.verify, hashed or _DUMMY_HASH, password) and hashed is not None
         except (VerificationError, InvalidHashError):
             return False
 

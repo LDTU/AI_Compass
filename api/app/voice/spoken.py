@@ -41,8 +41,9 @@ def spoken(text: str) -> str:
     # "cả 2 và 3 đều nhân với 3": đọc trơn thì lẫn với "cả hai"
     t = re.sub(r"(?i)\b(cả) (\d+) (và|với) (\d+)\b(?!\s*/)", r"\1 số \2 \3 số \4", t)
     t = re.sub(r"(?<=\d)\s+[-–]\s+(?=\d)", " − ", t)
-    t = _HOTLINE.sub(lambda m: digits(m[0]), t)
+    t = re.sub(r"(\d/\d+)\s*[-–]\s*(?=\d+/\d)", r"\1 − ", t)  # "3/4-1/4": bé gõ liền
     t = _FRACTION.sub(lambda m: f"{number(int(m[1]))} phần {'tư' if m[2] == '4' else number(int(m[2]))}", t)
+    t = _HOTLINE.sub(lambda m: digits(m[0]), t)
     for sign, word in _SIGNS.items():
         t = t.replace(sign, f" {word} ")
     t = re.sub(r"\d+", lambda m: f" {number(int(m[0]))} ", t)

@@ -6,12 +6,12 @@ from datetime import timedelta
 from uuid import UUID, uuid4
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from app.core.mock_llm import RULES, MockLLMClient
 from app.engine.analyzer import TurnAnalysis
 from app.jobs.post_session import sweep
-from app.models import LearningSession, Turn
+from app.models import LearningSession, QuizAttempt, Turn
 from app.services import analyzer_worker as worker
 from app.services import sessions, turns
 from tests.client import SS, Kid, parse_sse
@@ -760,3 +760,62 @@ async def test_bo_answers_the_way_the_new_lessons_were_taught(api, lesson, good,
         assert judged and all(o["bo_was_correct"] is right for o in judged), (lesson, right, judged)
         assert right or all(o["truth_card"] for o in judged)
         assert (await kid.snapshot())["state"] == "SUMMARY"
+
+
+async def test_turn_that_lost_its_lock_does_not_write(api, monkeypatch):
+    """Máy quá tải, lượt cũ chạy quá hạn khóa và bé đã gửi lại: lượt cũ không được ghi chồng, cũng không được nhả khóa của lượt mới."""
+    kid = await api.kid()
+    await kid.start()
+    session_id, held = UUID(kid.session["session_id"]), []
+    with monkeypatch.context() as m:
+        m.setattr(api.app, "spawn", lambda job, name: held.append(job))
+        slow = turns.TurnInput(uuid4(), "utterance", "con chào Bơ")
+        stream = await turns.open_turn(api.app, UUID(kid.student_id), session_id, slow)
+    async with api.app.sessionmaker.begin() as db:
+        s = await db.get_one(LearningSession, session_id)
+        s.turn_lock_at = newer = s.turn_lock_at + timedelta(seconds=31)
+    await held[0]
+    assert [e async for e in stream][-1][0] == "error"
+    async with api.app.sessionmaker() as db:
+        assert (await db.get_one(LearningSession, session_id)).turn_lock_at == newer
+        assert list(await db.scalars(select(Turn).where(Turn.session_id == session_id, Turn.speaker == "kid"))) == []
+
+
+async def test_reading_aloud_does_not_hold_a_connection_and_survives_the_purge(api, monkeypatch):
+    kid = await api.kid()
+    await kid.start()
+    item = (await to_quiz(kid))[0]
+    path, busy = f"{kid.path}/voice/{item['item_id']}", []
+
+    async def voice(text, voice_id):
+        busy.append(api.app.sessionmaker.kw["bind"].pool.checkedout())
+        yield b"mp3"
+
+    monkeypatch.setattr(api.app.voice, "synthesize_stream", voice)
+    assert (await api.http.get(path, headers=kid.headers)).status_code == 200
+    assert busy == [0]
+    async with api.app.sessionmaker.begin() as db:  # như purge_old_text.py
+        blank = update(QuizAttempt).values(explanation_text=None, explanation_source="template")
+        await db.execute(blank.where(QuizAttempt.session_id == UUID(kid.session["session_id"])))
+    assert (await api.http.get(path, headers=kid.headers)).status_code == 204
+
+
+async def test_nobody_else_can_make_the_analyzer_run(api, monkeypatch):
+    kid, other = await api.kid(), await api.kid()
+    await kid.start()
+    flushed = []
+
+    async def flush(app, session_id):
+        flushed.append(session_id)
+
+    monkeypatch.setattr(sessions.worker, "flush", flush)
+    body = {"reason": "completed"}
+    assert (await api.http.post(f"{kid.path}/end", json=body, headers=other.headers)).status_code in (403, 404)
+    assert flushed == []
+
+
+async def test_the_card_shown_to_a_child_has_no_note_for_the_reviewer(api):
+    kid = await api.kid()
+    await to_challenge(kid)
+    source = (await kid.end("user_exit"))["truth_card"]["source_ref"]
+    assert source.startswith("SGK Toán 4") and "chờ" not in source

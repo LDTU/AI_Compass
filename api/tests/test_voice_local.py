@@ -14,7 +14,7 @@ import pytest
 from app.core.config import REPO_ROOT
 from app.engine.math_check import normalize
 from app.engine.turn_engine import STT_MIN_CONFIDENCE
-from app.voice import VoiceError, make_voice
+from app.voice import VoiceError, make_voice, read_out
 from app.voice.local import MAX_SECONDS, RATE, decode, settle_tones
 from app.voice.speaker import VOICES
 from app.voice.spoken import number, spoken
@@ -142,6 +142,8 @@ async def test_silence_and_noise_are_not_trusted(voice):
         ("1/3 > 1/4", "một phần ba lớn hơn một phần tư"),
         ("5/12 − 1/6 = 3/12", "năm phần mười hai trừ một phần sáu bằng ba phần mười hai"),
         ("2 + 3 = 5, còn 4 - 1 = 3", "hai cộng ba bằng năm, còn bốn trừ một bằng ba"),
+        ("3/4-1/4=2/4", "ba phần tư trừ một phần tư bằng hai phần tư"),
+        ("111/200", "một trăm mười một phần hai trăm"),
         ("Gọi 111 nha", "Gọi một một một nha"),
         ("Cún12 ơi, 50% là một nửa", "Cún mười hai ơi, năm mươi phần trăm là một nửa"),
         ("Bơ là AI, ai cũng biết!", "Bơ là ây ai, ai cũng biết!"),
@@ -181,4 +183,8 @@ async def test_words_it_cannot_read_never_reach_the_log(voice, capfd):
         with pytest.raises(VoiceError):
             await say(voice, text)
     assert await say(voice, "...") == b""
+    # Từ lạ nằm trong lời bé được trích thì bỏ phần trích, vẫn nói phần còn lại
+    assert await read_out(voice, "Bơ chọn 1/3 vì bạn nhỏ bảo: “ok phần bằng nhau” đó!", "bo_v1")
+    with pytest.raises(VoiceError):
+        await read_out(voice, "Okay, vì bạn nhỏ bảo: “phần bằng nhau” đó!", "bo_v1")
     assert "wendyx" not in "".join(capfd.readouterr()).lower()

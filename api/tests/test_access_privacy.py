@@ -269,3 +269,55 @@ async def test_database_errors_do_not_print_values(api):
 async def test_interrupted_llm_call_still_costs_money(api):
     row = llm_row(api.app.settings, "bo_speaker", "sync", LLMUsage("some-model", status="timeout"))
     assert row.cost_vnd > 0
+
+
+async def test_login_guesses_are_limited_per_account(api, monkeypatch):
+    """Đổi IP liên tục vẫn không dò được mật khẩu của một người, và khóa đếm không chứa email hay số điện thoại."""
+    keys = []
+    monkeypatch.setattr(api.app.limiter, "hit", lambda key, *a: keys.append(key))
+    for login_id in ("me.mun@example.com", " Me.Mun@example.com"):
+        body = {"grant_type": "password", "login_id": login_id, "password": "sai"}
+        await api.call("POST", "/auth/login", body, status=401)
+    accounts = [k for k in keys if k.startswith("account:")]
+    assert len(accounts) == 2 and len(set(accounts)) == 1 and "mun" not in accounts[0]
+
+
+async def test_child_can_only_withdraw_what_the_child_agreed_to(api, database):
+    kid = await api.kid(scopes=())
+    ask = {"action": "revoke", "student_id": kid.student_id, "scopes": ["app_use"], "request_deletion": True}
+    out = await api.call("POST", "/consents", {**ask, "revoked_by": "child_assent"}, kid.parent, 201)
+    assert out == {"revoked": []}
+    out = await api.call("POST", "/consents", {**ask, "revoked_by": "parent"}, kid.parent, 201)
+    assert "deletion_request_id" in out
+
+
+def test_rate_limiter_sweeps_rarely(monkeypatch):
+    from app.core import ratelimit
+
+    now = [0.0]
+    monkeypatch.setattr(ratelimit.time, "monotonic", lambda: now[0])
+    limiter = ratelimit.RateLimiter()
+    for i in range(10_001):
+        limiter.hit(f"k{i}", 5)
+    limiter.hit("next", 5)
+    assert limiter._sweep_at > 20_000  # mọi khóa còn mới: không dọn lại ở từng lần gọi
+    now[0] = 90_000.0
+    limiter._sweep_at = 10_000
+    limiter.hit("later", 5)
+    assert set(limiter._hits) == {"later"}
+
+
+@pytest.mark.parametrize(
+    "bad", [{"voice_provider": "mock"}, {"demo_mode": True}, {"llm_provider": "mock"}, {"allow_draft_content": True}]
+)
+def test_production_refuses_test_settings(bad):
+    from pydantic import ValidationError
+
+    from app.core.config import Settings
+
+    key = "A" * 43 + "="
+    fit = {"database_url": "x", "enc_key": key, "hmac_key": key, "jwt_private_key": key, "app_env": "prod"}
+    fit |= {"llm_provider": "anthropic", "voice_provider": "local", "demo_mode": False, "allow_draft_content": False}
+    assert Settings(_env_file=None, **fit).app_env == "prod"
+    with pytest.raises(ValidationError, match="APP_ENV=prod"):
+        Settings(_env_file=None, **{**fit, **bad})
