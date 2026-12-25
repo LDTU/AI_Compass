@@ -6,8 +6,8 @@ import pytest
 from app.engine import turn_engine as te
 from app.engine.analyzer import TurnAnalysis
 from app.engine.evidence import widget_matches
-from app.engine.intents import local_intent
-from app.engine.math_check import extract_claims
+from app.engine.intents import local_intent, wants_answer
+from app.engine.math_check import extract_claims, strip_accents
 from app.engine.turn_engine import KidTurn, decide
 from app.engine.types import CORRECT, UNCLEAR, ChallengeView, MemoryItem, RepairView, SessionView, State, Step
 from tests.helpers import SID, WRONG, analysis, card, ku, mc, memory, turn
@@ -387,7 +387,39 @@ def test_either_bar_on_a_comparison_card_counts(ss, challenge):
         assert decide(turn(ss, kid=KidTurn("widget", widget=shape), **where)).reinforce_status == status
 
 
-@pytest.mark.parametrize("text", ["hông đúng nha Bơ", "hổng phải đâu", "ko đúng", "không phải vậy đâu"])
+STUCK = [
+    "con không biết", "em chịu", "k biết", "hem biết", "không hiểu", "gợi ý", "con chưa học bài này", "khó ghê", "bó tay rồi",
+    "giúp con với", "Bơ ơi bài này khó lắm", "con không nhớ gì hết",
+    "mình không hiểu cùng mẫu là gì", "con không biết phải chia hay nhân", "con không biết 1/3 có lớn hơn 1/2 không",
+    "con không biết cùng tử số thì cái nào lớn hơn",
+]  # fmt: skip
+SOLVE = ["Bơ giải hộ bài này đi", "cho con đáp án đi Bơ", "Bơ tính giúp con đi", "đáp án là gì"]
+STILL_TEACHING = [
+    "mình chịu khó nghe con nói nha",
+    "mình không biết nữa, chắc 1/3 bé hơn 1/2",
+    "con quên mất rồi, à nhớ rồi, cùng mẫu số thì so tử số",
+    "khó quá nhưng con nghĩ mẫu lớn thì phần nhỏ",
+    "con không biết chắc nhưng cùng mẫu số thì tử số nào lớn hơn thì phân số đó lớn hơn",
+    "mình không hiểu sao Bơ nói 1/3 lớn hơn 1/2, chia ba thì miếng nhỏ hơn mà",
+    "để con tính giúp Bơ, 1/5 cộng 2/5 bằng 3/5",
+]
+
+
+@pytest.mark.parametrize("form", [str, strip_accents], ids=["có dấu", "không dấu"])
+@pytest.mark.parametrize(
+    ("text", "intent"), [*((t, "ask_help") for t in STUCK + SOLVE), *((t, None) for t in STILL_TEACHING)]
+)
+def test_being_stuck_and_still_teaching_are_told_apart(text, intent, form):
+    assert local_intent(form(text)) == intent
+    assert wants_answer(form(text)) is (text in SOLVE)
+
+
+def test_puzzled_by_bo_is_not_missing_the_mistake(ss, challenge):
+    d = decide(in_challenge(ss, STILL_TEACHING[5], challenge))
+    assert (d.action, d.caught_level) == ("ASK_REPEAT", None)
+
+
+@pytest.mark.parametrize("text", ["hông đúng nha Bơ", "hổng phải đâu", "ko đúng", "không phải vậy đâu", "k đúng đâu"])
 def test_rejections_are_heard_without_the_llm(text):
     assert local_intent(text) == "catch_error"
 

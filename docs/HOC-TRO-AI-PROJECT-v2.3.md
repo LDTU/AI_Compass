@@ -1238,7 +1238,7 @@ def gate_passed(memory: dict[UUID, MemoryItem], core_ku_ids: list[UUID]) -> bool
 | 1 | Guard chặn (PII / từ cấm / rủi ro) | `SAFETY_REPLY` / `REDIRECT` | Stock |
 | 2 | `stt_confidence < 0,55` hoặc rỗng | `ASK_REPEAT` | Stock |
 | 3 | `input = silence` | `NUDGE` | Stock |
-| 4 | `intent = ask_help` (*"Bơ giải hộ đi"*) | `REFUSE_HELP` + mở Sổ tay | Stock |
+| 4 | `intent = ask_help`: bí bài hoặc nhờ giải hộ | `REFUSE_HELP`, theo bậc gợi ý ở §11.1.6 | Stock + `hint_text` của KU |
 | 5 | `intent = off_topic` | `REDIRECT` | Stock |
 | 6 | Có KU lõi `taught_wrong` mà Bơ chưa nhắc lại | `ECHO_CHECK` | Template đọc lại đúng câu bé dạy sai (*"Bơ ghi vào vở là: “…”."*, tối đa 120 ký tự) + stock `echo_check` |
 | 7 | `concept_state = NEEDS_EXAMPLE` | `ASK_EXAMPLE` | Stock (biến thể) hoặc LLM |
@@ -1247,6 +1247,8 @@ def gate_passed(memory: dict[UUID, MemoryItem], core_ku_ids: list[UUID]) -> bool
 | 10 | Bé chỉ gửi Widget, chưa nói gì | `ASK_WIDGET_MEANING` | Stock (*"Hình này đọc là mấy phần mấy vậy bạn nhỏ?"*) |
 
 **Nhắc đúng câu sai (dòng 6):** kết quả chấm nền thường về khi bé đã nói sang câu khác, nên Bơ đọc lại `evidence_quote` của KU sai chứ không nhờ LLM nhắc "câu vừa nói". Câu đó cũ hơn lượt hiện tại thì mở bằng *"Lúc nãy Bơ ghi vào vở là: …"*. `reply_json.echo` giữ số lượt của câu đã nhắc: mỗi câu sai chỉ nhắc một lần, còn câu được chấm muộn vẫn tới lượt.
+
+**Nhận "bí" và "đang dạy" bằng luật (dòng 4):** cả câu chỉ để nói là bí (*"em chịu"*, *"k biết"*, *"khó ghê"*, *"con chưa học bài này"*, *"giúp con với"*) thì là `ask_help`; *"mình chịu khó nghe con nói nha"* thì không. Câu có *"con không biết"*, *"khó quá"* nhưng kèm một khẳng định toán hoặc lời giảng (*"mình không biết nữa, chắc 1/3 bé hơn 1/2"*) thì vẫn là đang dạy, trừ khi bé hỏi lại (*"cùng mẫu là gì"*, *"phải chia hay nhân"*). Nhờ giải hộ hay xin đáp án thì luôn là `ask_help`.
 
 #### 11.1.6. Xử lý ngoại lệ bắt buộc
 
