@@ -361,7 +361,8 @@ class _Vocab:
         self.quote_before = rx(r"\bbơ\b[^.?!]*?\b(?:nói|bảo|nghĩ|cho|tưởng|thấy|chọn)\b(?!.*\b(?:sai|trật)\b)")
         # Bé kể một điều nhầm, chưa chắc đó là điều bé đang dạy: đúng thì ghi nhận, sai thì bỏ qua
         self.not_own_view = rx(
-            rf"(?:\b(?:tưởng|nhầm|(?:nói|nghĩ|dạy|nhớ|hay|bị) lộn|{no} phải)|\bbạn\b(?! nhỏ)(?:\s+\w+){{0,2}}\s+(?:nói|bảo|nghĩ))"
+            rf"(?:\b(?:tưởng|nhầm|(?:nói|nghĩ|dạy|nhớ|hay|bị) lộn|{no} phải)|\bbạn\b(?! nhỏ)(?:\s+\w+){{0,2}}\s+(?:nói|bảo|nghĩ)"
+            r"|\bđừng\b[^.?!]*\bmà\s+(?:nói|bảo|nghĩ))"
             r"\s*(?:là|rằng)?\s*$"
         )
         self.side_of = rx(r"\b(?:tử|mẫu)(?: số)?\s+của(?:\s+phân số)?\s*$")
@@ -426,6 +427,8 @@ class _Vocab:
         self.den_talk = rx(r"\b(?:mẫu|tử|quy đồng)\b")
 
     def number(self, tokens: list[str]) -> int | None:
+        if self.kind != "full" and len(tokens) == 2 and tokens[1] == "tu" and tokens[0] in self.tens:
+            return None  # "ba phan nam tu bang nhau": chữ "tử", không phải 54
         return parse_vn_int(tokens if self.kind == "full" else [strip_accents(t) for t in tokens], self)
 
 
@@ -458,6 +461,11 @@ def spelling(text: str) -> str:
 _LETTERS = re.compile(r"[^\W\d_]+")
 _TOKEN = re.compile(r"\d+|[^\W\d_]+|[^\w\s]", re.UNICODE)
 _FULL_DATE = re.compile(r"(?<!\d)\d{1,2}\s*([/\-])\s*\d{1,2}\s*(?:\1\s*\d{2,4}|[/\-]\s*\d{4})(?!\d)")
+
+
+_BARE_HALF = re.compile(
+    r"(?<!duoc )(?<!them )(?<!lan )(?<!gi )(?<!het )nua (?:cai|chiec|qua|trai|mieng|banh|hinh|lon|be|nho|to|nhieu|it|bang)\b"
+)
 
 
 def parse_vn_int(tokens: list[str], vocab: _Vocab | None = None) -> int | None:
@@ -538,8 +546,8 @@ def _parse(text: str) -> _Parsed:
     for i, tok in enumerate(tokens):
         if tok.text in vocab.nua:
             j = i - 1 if i > used_until and tokens[i - 1].text in vocab.mot else i
-            if j == i and vocab.kind == "some" and tok.text == "nua":
-                continue  # "không biết nua": chữ "nữa"
+            if j == i and tok.text == "nua" and (vocab.kind == "some" or not _BARE_HALF.match(low, tok.start)):
+                continue  # "khong rut gon duoc nua": chữ "nữa"
             if i >= used_until and not overlaps(tokens[j].start, tok.end):
                 found.append((tokens[j].start, tok.end, 1, 2, False))
                 used_until = i + 1

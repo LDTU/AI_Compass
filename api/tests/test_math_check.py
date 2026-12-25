@@ -335,6 +335,8 @@ MEANINGS = [
     ("chưa chắc 1/3 lớn hơn 1/2", None),
     ("mình tưởng 1/2 lớn hơn 1/3 chứ", True),
     ("chắc là 1/3 lớn hơn 1/2", False),
+    ("Bơ đừng nhìn số 3 lớn hơn mà nói 1/3 lớn hơn 1/2", None),
+    ("2/4 bằng 1/2 mà 1/2 không rút gọn được nữa", True),
     # So hai tử số hoặc hai mẫu số thì không phải so hai phân số
     ("mẫu số của 1/3 lớn hơn mẫu số của 1/2", None),
     ("tử số của 2/3 nhỏ hơn 3/4", None),
@@ -424,6 +426,8 @@ def test_a_few_missing_accents(text, right):
     [
         ("bà phần tư", []), ("mot phần bốn", [(1, 4)]), ("ba phần tu", [(3, 4)]), ("ba phần từ", []), ("ba phần tử", []),
         ("một phần sau đó mình tô", []), ("khong biết một phần tam giác", []), ("con khong hiểu nua", []),
+        ("3/4 khong rut gon duoc nua", [(3, 4)]), ("cho minh them 1/4 nua di", [(1, 4)]), ("nua cai banh", [(1, 2)]),
+        ("nua lon hon 1/3", [(1, 2), (1, 3)]), ("ba phan nam tu bang nhau", [(3, 5)]), ("mot phan hai muoi tu", [(1, 24)]),
         ("mot nua cái bánh", [(1, 2)]), ("chia làm 4 phan, tô 3 phần", [(3, 4)]),
     ],
 )  # fmt: skip
