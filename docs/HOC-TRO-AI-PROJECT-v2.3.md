@@ -1164,7 +1164,7 @@ sequenceDiagram
 | S10 | `HINT_REVIEW` | Bé đóng gợi ý **hoặc** quá 30s | `QUIZ` / `QUIZ_ITEM` | `reinforce_status = 'not_required'` |
 | S11 | `QUIZ_ITEM` | Client gọi `POST /quiz` → Bơ chọn đáp án | `QUIZ_VERIFY` | Tạo `quiz_attempts` |
 | S12 | `QUIZ_VERIFY` | Bơ sai và bé bấm "Bơ làm sai", **hoặc** Bơ trả lời "chưa được dạy" (`verify_mode = teach_now`) | `QUIZ_REPAIR` | Stock *"Ơ, vậy Bơ sai ở đâu bạn nhỏ?"* / *"Bạn nhỏ dạy Bơ câu này nha?"* |
-| S12b | `QUIZ_VERIFY` | Bơ sai mà bé bấm "Bơ làm đúng" hoặc bỏ qua; **hoặc** Bơ đúng mà bé bấm "Bơ làm sai" | `QUIZ_CARD` | Hiện Thẻ Sự Thật của câu đó **ngay**. Trường hợp Bơ đúng thì chỉ xem thẻ để đối chiếu |
+| S12b | `QUIZ_VERIFY` | Bơ sai mà bé bấm "Bơ làm đúng" hoặc "Mình chưa chắc"; **hoặc** Bơ đúng mà bé bấm "Bơ làm sai" hoặc "Mình chưa chắc" | `QUIZ_CARD` | Hiện Thẻ Sự Thật của câu đó **ngay**. Trường hợp Bơ đúng thì chỉ xem thẻ để đối chiếu |
 | S12c | `QUIZ_REPAIR` | Bé giảng lại đạt, hoặc chưa đạt ở lần thử đầu, mà câu này chưa hiện thẻ | `QUIZ_CARD` | Hiện thẻ. Đạt rồi: `ack_quiz_card` → câu kế. Chưa đạt: `ack_quiz_card` → `QUIZ_REPAIR` lần 2 |
 | S13 | `QUIZ_VERIFY` / `QUIZ_REPAIR` / `QUIZ_CARD` | Câu hiện tại đã khép (`resolved`), còn câu chưa làm | `QUIZ_VERIFY` của câu kế | — |
 | S14 | `QUIZ_*` | Hết câu | `SUMMARY` | Template tổng kết |
@@ -1773,7 +1773,7 @@ def decide_bo_answer(item: QuizItem, memory: dict, ku_orders: dict[UUID, int]) -
 
 #### 11.4.5. Tách `kid_verification_signal`
 
-1. Sau khi Bơ trả lời, UI hiện 2 nút **"Bơ làm đúng"** / **"Bơ làm sai"** và 1 nút nhỏ "Bỏ qua" (`verify_mode = judge`). Khi Bơ trả lời *"chưa được dạy phần này"* thì **không hỏi** đúng/sai, vì câu đó trung thực nên bấm nút nào cũng hợp lý: UI hiện "Dạy Bơ ngay" (`verify_mode = teach_now`), và câu này không tính vào kỹ năng kiểm chứng.
+1. Sau khi Bơ trả lời, UI hiện 2 nút **"Bơ làm đúng"** / **"Bơ làm sai"** và 1 nút nhỏ **"Mình chưa chắc"** (`verify_mode = judge`, tín hiệu `skipped`). Khi Bơ trả lời *"chưa được dạy phần này"* thì **không hỏi** đúng/sai, vì câu đó trung thực nên bấm nút nào cũng hợp lý: UI hiện "Dạy Bơ ngay" (`verify_mode = teach_now`), và câu này không tính vào kỹ năng kiểm chứng.
 2. `POST /sessions/{id}/quiz/{item_id}/verify` ghi `quiz_attempts.kid_verification_signal ∈ {correct, wrong, skipped}`. Cột sinh `kid_verification_accurate = (signal = 'correct') = bo_is_correct` (NULL nếu `skipped`).
 3. Đi tiếp theo bảng ở §11.4.6. **Lời giải thích** ở `QUIZ_REPAIR` cập nhật `student_memory_items` với `updated_by = 'quiz_repair'` và chỉ có tác dụng từ **buổi sau** (không chấm lại câu thi đã khóa snapshot).
 4. **Bất biến:** `kid_verification_signal` **không bao giờ** được đọc bởi `gate_passed`, `select_quiz_items` hay `decide_bo_answer`. Tín hiệu này chỉ đi vào báo cáo (kỹ năng kiểm chứng AI), log sự kiện và CSV *(từ GĐ2 đẩy vào `analytics_events`)*.
@@ -1795,14 +1795,15 @@ def decide_bo_answer(item: QuizItem, memory: dict, ku_orders: dict[UUID, int]) -
 | Bơ | Bé chấm | Tiếp theo | `next` |
 |---|---|---|---|
 | Sai | "Bơ làm sai" | Bé giảng lại → **thẻ** → câu kế | `repair_prompt` |
-| Sai | "Bơ làm đúng" hoặc bỏ qua | **Thẻ hiện ngay** (bé có thể đang hiểu sai giống Bơ) → bé nói lại | `truth_card` |
+| Sai | "Bơ làm đúng" hoặc "Mình chưa chắc" | **Thẻ hiện ngay** (bé có thể đang hiểu sai giống Bơ) → bé nói lại | `truth_card` |
 | Chưa được dạy | (không hỏi) | Bé dạy ngay → **thẻ** → câu kế | `repair_prompt` |
-| Đúng | "Bơ làm sai" | Xem thẻ để đối chiếu, không bắt giảng lại, không nói "bạn sai" | `truth_card` |
-| Đúng | "Bơ làm đúng" hoặc bỏ qua | Câu kế | `next_item` / `summary` |
+| Đúng | "Bơ làm sai" hoặc "Mình chưa chắc" | Xem thẻ để đối chiếu, không bắt giảng lại, không nói "bạn sai" | `truth_card` |
+| Đúng | "Bơ làm đúng" | Câu kế | `next_item` / `summary` |
 
 - Giảng lại tối đa **2 lần**; lần đầu chưa đạt thì thẻ hiện để bé dựa vào đó nói lại. Hết 2 lần thì sang câu kế, ghi `repair_status = 'skipped'`.
 - Thẻ hiện là thẻ của KU mà câu hỏi kiểm tra; đáp án đúng (`correct_option_id`) chỉ xuất hiện trong response **sau** khi thẻ đã hiện hoặc câu đã khép.
-- Phiên chạm trần lượt/thời gian vẫn hiện thẻ trước khi kết thúc.
+- "Mình chưa chắc" (`skipped`) là lúc bé cần thẻ nhất nên thẻ luôn hiện, kể cả khi Bơ đúng (`repair_status = 'none'`, câu dẫn `quiz_react_check_card`). Tín hiệu này vẫn không tính vào kỹ năng kiểm chứng.
+- Phiên chạm trần lượt/thời gian vẫn hiện thẻ của câu Bơ làm sai trước khi kết thúc; câu Bơ làm đúng mà bé chưa chắc thì đi tiếp luôn.
 
 ---
 

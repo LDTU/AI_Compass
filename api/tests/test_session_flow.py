@@ -213,6 +213,17 @@ async def test_verification_signal_never_changes_memory(api):
     assert (await kid.snapshot())["notebook"] == before
 
 
+async def test_unsure_child_sees_the_card_even_when_bo_is_right(api):
+    """ "Mình chưa chắc" là lúc cần Thẻ Sự Thật nhất. Xem xong là sang câu kế, và không tính vào kỹ năng kiểm chứng."""
+    kid = await api.kid()
+    items = await to_quiz(kid)
+    out = await kid.verify(items[0]["item_id"], "skipped")
+    assert (out["bo_was_correct"], out["kid_verification_accurate"], out["next"]) == (True, None, "truth_card")
+    assert out["truth_card"]["rule_text"] and "Thẻ Sự Thật" in out["bo_reply"]["text"]
+    after = await kid.event("ack_quiz_card")
+    assert (after["phase_step"], after["remaining_items"]) == ("QUIZ_VERIFY", 2)
+
+
 async def test_replay_and_idempotency(api):
     kid = await api.kid()
     await kid.start()

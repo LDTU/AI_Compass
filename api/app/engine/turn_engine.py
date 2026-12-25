@@ -608,12 +608,16 @@ def after_verify(*, bo_is_correct: bool, mode: str, signal: str, capped: bool = 
     | sai  | "Bơ sai"           | bé giảng lại → thẻ → câu kế                                    |
     | sai  | "Bơ đúng"/bỏ qua   | thẻ NGAY (bé có thể đang hiểu sai giống Bơ) → bé nói lại       |
     | chưa dạy | (không hỏi)    | bé dạy ngay → thẻ                                              |
-    | đúng | "Bơ sai"           | xem thẻ để đối chiếu, không bắt giảng lại                      |
-    | đúng | "Bơ đúng"/bỏ qua   | câu kế                                                        |
+    | đúng | "Bơ sai"/bỏ qua    | xem thẻ để đối chiếu, không bắt giảng lại                      |
+    | đúng | "Bơ đúng"          | câu kế                                                        |
+
+    Bỏ qua là nút "Mình chưa chắc". Chạm trần thì câu Bơ đúng mà bé bỏ qua đi thẳng tới câu kế.
     """
     if bo_is_correct:
         if signal == "wrong":
             return VerifyOutcome(Step.QUIZ_CARD, "truth_card", True, "none", "quiz_react_bo_right")
+        if signal == "skipped" and not capped:
+            return VerifyOutcome(Step.QUIZ_CARD, "truth_card", True, "none", "quiz_react_check_card")
         return VerifyOutcome(None, "advance", False, "none", "quiz_react_correct" if signal == "correct" else "quiz_move_on")
     if capped:
         return VerifyOutcome(Step.QUIZ_CARD, "truth_card", True, "skipped", "quiz_react_check_card")

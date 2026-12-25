@@ -313,12 +313,17 @@ def test_widget_promotes_representation_ku_only(concepts):
         (False, "teach_now", "skipped", Step.QUIZ_REPAIR, False, "pending"),
         (True, "judge", "wrong", Step.QUIZ_CARD, True, "none"),
         (True, "judge", "correct", None, False, "none"),
-        (True, "judge", "skipped", None, False, "none"),
+        (True, "judge", "skipped", Step.QUIZ_CARD, True, "none"),  # chưa chắc thì xem thẻ, không phải nói lại
     ],
 )
 def test_after_verify(bo_ok, mode, signal, step, card_now, repair):
     out = te.after_verify(bo_is_correct=bo_ok, mode=mode, signal=signal)
     assert (out.phase_step, out.show_card, out.repair_status) == (step, card_now, repair)
+
+
+def test_unsure_over_the_cap_moves_on():
+    out = te.after_verify(bo_is_correct=True, mode="judge", signal="skipped", capped=True)
+    assert (out.phase_step, out.show_card, out.stock_category) == (None, False, "quiz_move_on")
 
 
 def test_repair_always_ends_with_card(ss):
