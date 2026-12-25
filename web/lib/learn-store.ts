@@ -1,12 +1,13 @@
 /** Trạng thái màn học. Server là nguồn sự thật: mỗi phản hồi ghi đè `state`, `phase_step`, Sổ tay và câu quiz. */
 import { create } from "zustand";
 import { vi } from "@/copy/vi";
-import { speak, speakBase64, speakBlob, stopSpeaking } from "./audio";
-import { ApiError, get, patch, post, request, voiceOf } from "./api";
+import { hum, speak, speakBase64, speakBlob, stopSpeaking } from "./audio";
+import { ApiError, get, patch, post, request, voiceOf, watchdog } from "./api";
 import {
   doneEvent, ended, eventResult, forgotten, quizOpened, session as sessionSchema, spoken, truthCard, verified,
   type Note, type QuizItemData, type Session, type Spoken, type Summary, type TruthCardData,
 } from "./schemas";
+import { DONE } from "./auth";
 import { readSse } from "./sse";
 import type { Clip } from "./recorder";
 
@@ -110,6 +111,10 @@ export async function sendTurn(turn: KidTurn): Promise<void> {
   await deliver(turn, crypto.randomUUID());
 }
 
+/** Server nhắn "vẫn còn đây" mỗi 5 giây trong lúc Bơ nghĩ; lâu hơn mức này mà im thì mạng đã rớt. */
+const QUIET_MS = 20_000;
+let live: ReturnType<typeof watchdog> | null = null;
+
 /** Gửi lại dùng đúng `client_turn_id` cũ, nên server không tính bé nói hai lần. */
 async function deliver(turn: KidTurn, id: string): Promise<void> {
   const { session, lines: before, hint, kidShape } = now();
@@ -124,10 +129,13 @@ async function deliver(turn: KidTurn, id: string): Promise<void> {
     busy: "turn", problem: null, hint: silent ? hint : null, lines: kept,
     kidText: turn.kind === "utterance" ? turn.text : null, kidShape: drew ? turn.widget : kidShape,
   });
+  const line = (live = watchdog(QUIET_MS));
+  if (turn.kind === "audio") hum();
   try {
-    const response = await openStream(`/sessions/${session.session_id}/turn`, encode(turn, id));
+    const response = await openStream(`/sessions/${session.session_id}/turn`, encode(turn, id), line);
     let finished = false;
-    for await (const { event, data } of readSse(response.body!)) {
+    for await (const { event, data } of readSse(response.body!, line.extend)) {
+      if (line !== live) return; // bé đã bấm nghỉ
       if (event === "transcript") set({ kidText: (data as { masked_text: string }).masked_text || null });
       else if (event === "sentence") {
         said.push(spoken.parse(data));
@@ -159,8 +167,11 @@ async function deliver(turn: KidTurn, id: string): Promise<void> {
     if (!finished) throw new ApiError("OFFLINE", "");
     set({ busy: null });
   } catch (error) {
+    if (line !== live) return;
     if (!said.length) set({ lines: before });
-    await failed(error, () => deliver(turn, id));
+    await failed(line.signal.aborted ? new ApiError("OFFLINE", "") : error, () => deliver(turn, id));
+  } finally {
+    line.stop();
   }
 }
 
@@ -179,15 +190,16 @@ function encode(turn: KidTurn, id: string): BodyInit {
   return form;
 }
 
-async function openStream(path: string, body: BodyInit): Promise<Response> {
+async function openStream(path: string, body: BodyInit, line: ReturnType<typeof watchdog>): Promise<Response> {
   spokenUpTo = 0;
   for (let attempt = 0; ; attempt++) {
     try {
-      return await request(path, { method: "POST", body });
+      return await request(path, { method: "POST", body, signal: line.signal });
     } catch (error) {
       // Lượt trước còn đang xử lý (mạng rớt giữa chừng): chờ rồi hỏi lại
       if (!(error instanceof ApiError && error.code === "TURN_IN_PROGRESS") || attempt >= 8) throw error;
       await wait(1200);
+      line.extend();
     }
   }
 }
@@ -275,7 +287,6 @@ export const forgetNote = (ku_code: string) =>
 
 // ---------- Kết thúc ----------
 
-const DONE_KEY = "hta.done";
 export type Finished = { session: string; summary: Summary; concept: string; nickname: string };
 
 export const finish = (then: () => void) =>
@@ -284,13 +295,24 @@ export const finish = (then: () => void) =>
     const { session } = now();
     if (!out.summary || !session) return;
     const finished: Finished = { session: session.session_id, summary: out.summary, concept: session.concept.name, nickname: session.nickname };
-    sessionStorage.setItem(DONE_KEY, JSON.stringify(finished));
+    sessionStorage.setItem(DONE, JSON.stringify(finished));
     then();
   });
 
-export const readFinished = (): Finished | null => JSON.parse(sessionStorage.getItem(DONE_KEY) ?? "null");
+export const readFinished = (): Finished | null => JSON.parse(sessionStorage.getItem(DONE) ?? "null");
 
-export const takeBreak = () =>
+/** Nghỉ được cả khi Bơ đang nghĩ: mạng chậm thì bé càng cần lối ra. Lượt đang gửi vẫn được server ghi trọn vẹn. */
+export function takeBreak(): Promise<void> {
+  if (now().busy === "turn") {
+    const line = live;
+    live = null;
+    line?.abort();
+    set({ busy: null });
+  }
+  return leave();
+}
+
+const leave = () =>
   action(async (path) => {
     const { session, settled } = now();
     // Bé đang nhìn đáp án Bơ chọn mà nghỉ: báo server để câu sai của Bơ được đính chính ngay

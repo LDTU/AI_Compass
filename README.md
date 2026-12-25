@@ -27,7 +27,7 @@ docker compose up --build
 
 Mở <http://localhost:3000>, tạo tài khoản phụ huynh, thêm hồ sơ con, đồng ý, rồi đưa máy cho con. Mặc định chạy với LLM giả lập: không cần khóa API, không tốn tiền, nhưng Bơ nhận ra ít cách diễn đạt.
 
-**Nói với Bơ:** đồng ý mục "Nói chuyện bằng giọng" (cả bố mẹ và con), vào học rồi giữ nút micro. Tiếng nói được đổi thành chữ ngay trên máy chủ, không gửi đi đâu và không lưu. Bơ chưa phát ra tiếng, chỉ hiện chữ. Mở bằng điện thoại thì trang phải là `https`, trình duyệt mới cho dùng micro (Codespaces có sẵn).
+**Nói với Bơ:** đồng ý mục "Nói chuyện bằng giọng" (cả bố mẹ và con), vào học rồi giữ nút micro. Tiếng nói được đổi thành chữ ngay trên máy chủ, không gửi đi đâu và không lưu. Bơ cũng nói bằng tiếng, tổng hợp ngay trên máy chủ. Mở bằng điện thoại thì trang phải là `https`, trình duyệt mới cho dùng micro (Codespaces có sẵn).
 
 Muốn có tài khoản giáo viên thì đặt `TEACHER_INVITE_CODE` trong `.env` rồi nhập mã đó khi đăng ký.
 

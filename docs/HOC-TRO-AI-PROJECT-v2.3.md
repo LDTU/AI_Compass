@@ -776,7 +776,7 @@ Biên gộp trên **chưa trừ**: phí thanh toán (3–5% khi có cổng), ho�
 | **3. Khả thi kỹ thuật** | Kiến trúc gọn cho 3 người; `fractions.Fraction`; cổng kiểm thử Tuần 2; Eval 50 + Red-team 20 | p50/p90 thật, `cost_vnd`, CI 100%, runbook 3 chế độ hỏng | Voice là rủi ro lớn nhất | Cổng Go/No-Go cuối Tuần 2; Widget + text fallback |
 | **4. Khả thi kinh doanh** | B2B2C có LOI; Unit Economics minh bạch; bỏ gói không giới hạn | Bảng biên gộp 99k/129k/B2B2C; LOI; CSV champion | Chưa có doanh thu thật; B2B2C 20k mỏng | Nói rõ B2B2C là kênh bằng chứng; giới hạn buổi |
 | **5. Nguồn lực thực hiện** | Phân công A–B–C cân tải; giáo viên cố vấn 2h/tuần; bus factor > 1 | Bảng phân công, runbook, cả 3 người tự chạy demo | Giáo viên chỉ 2h/tuần | Nội dung mẫu hóa; HITL 1–2 phút; vertical slice |
-| **6. Kỹ năng trình bày** | 1 promise; demo 120s có backup; kể bằng khoảnh khắc sửa lỗi | Video 55s + live 45s + báo cáo 20s + video backup 90s | Demo phụ thuộc mic/mạng | 1 phím chuyển text; video preload offline |
+| **6. Kỹ năng trình bày** | 1 promise; demo 120s có backup; kể bằng khoảnh khắc sửa lỗi | Video 55s + live 45s + báo cáo 20s + video backup 30s | Demo phụ thuộc mic/mạng | 1 phím chuyển text; video preload offline |
 
 ---
 
@@ -822,7 +822,7 @@ Biên gộp trên **chưa trừ**: phí thanh toán (3–5% khi có cổng), ho�
 | Nội dung là nút cổ chai, A quá tải | Cao | Cao | **Cao** | Khái niệm 2 trễ Tuần 4 | 3 khái niệm; giáo viên 2h/tuần; template hóa; vertical slice | C/GV |
 | Lộ PII / vi phạm quyền riêng tư trẻ | TB | Cao | **Cao** | Thiếu consent; log chứa tên thật | PII Redactor; không lưu audio; consent + assent; biệt danh | C |
 | Trẻ jailbreak / lạc đề / bí bài | TB | TB | **TB** | > 2 lượt lạc đề | Red-team 20 ca; chuyển hướng mềm; Sổ tay Bơ; giới hạn lượt | A |
-| Sập demo trên sân khấu | TB | Cao | **Cao** | Mic/Wi-Fi lỗi khi tổng duyệt | 55s video + 45s live + 1 phím chuyển text + backup 90s | C |
+| Sập demo trên sân khấu | TB | Cao | **Cao** | Mic/Wi-Fi lỗi khi tổng duyệt | 55s video + 45s live + 1 phím chuyển text + backup 30s | C |
 | Chi phí vượt trần 3.000đ/buổi | TB | TB | **TB** | Alert `llm_usage` | Cache, async, cắt Analyzer, đổi provider | A |
 | Bản quyền SGK/nội dung | TB | Cao | **Cao** | Dùng nguyên văn đề/SGK | Tự soạn theo cấu trúc; ghi nguồn; rà quyền | C/GV |
 | Không đạt LOI / phụ huynh không trả | TB | Cao | **Cao** | < 1 LOI Tuần 9; waitlist thấp | Đổi gói/kênh; dùng số liệu pilot để pivot | C |
@@ -961,7 +961,7 @@ flowchart LR
   TE -->|"Đường 2 · CHALLENGE_ACTIVE / QUIZ / chuyển pha"| AN
   AN -->|"JSON enum hợp lệ"| TE
   AN -->|"timeout 2s hoặc không chắc → unclear"| STOCK
-  TE -.->|"async micro-batch 2 lượt (flush 3s trước gate)"| AN
+  TE -.->|"async micro-batch 2 lượt (flush 4s trước gate)"| AN
   TE -->|"stock hit"| STOCK
   TE -->|"Thẻ Sự Thật tĩnh (không qua LLM)"| SSE
   TE --> QZ
@@ -1044,7 +1044,7 @@ sequenceDiagram
   else Đầu vào hợp lệ
     G->>T: masked_text + kết quả Fraction từ text gốc
     T->>T: Cập nhật memory tất định nếu có mệnh đề kiểm chứng được
-    alt Đường 2: CHALLENGE_ACTIVE, QUIZ_REPAIR hoặc chuyển pha (flush Analyzer đang chạy tối đa 3s)
+    alt Đường 2: CHALLENGE_ACTIVE, QUIZ_REPAIR hoặc chuyển pha (flush Analyzer đang chạy tối đa 4s)
       T->>A: masked_text + KU alias + lỗi sai của khái niệm (timeout 2s)
       alt Timeout hoặc Analyzer không chắc
         A-->>T: status = unclear (không phạt, không ghi taught_wrong)
@@ -1282,7 +1282,7 @@ def gate_passed(memory: dict[UUID, MemoryItem], core_ku_ids: list[UUID]) -> bool
 | Model | Model nhỏ/nhanh, **tách biệt** với Bơ Speaker (khác prompt, khác client, có thể khác model) |
 | Chạy đồng bộ ở | `CHALLENGE_ACTIVE` (trừ khi code đã tự kết luận, §11.5.2), `REINFORCE` (nếu nói), giải thích `QUIZ`, `PHASE_TRANSITION` |
 | Chạy async ở | `TEACHING` thường, micro-batch 2 lượt/call. Hàng đợi chính là bảng `turns` (`analyzer_mode = 'async'` và `eval_json IS NULL`), nên tiến trình chết giữa chừng không mất việc; hạn giờ nền 3,6s |
-| Timeout | **2s** khi bé đang chờ (`ANALYZER_TIMEOUT_S`), quá hạn → `unclear`. Lượt nền có hạn riêng **3,6s** (`ANALYZER_BACKGROUND_TIMEOUT_S`), không nới theo: lượt sau có thể phải chờ lời gọi nền xong mới chấm được |
+| Timeout | **2s** khi bé đang chờ (`ANALYZER_TIMEOUT_S`), quá hạn → `unclear`. Lượt nền có hạn riêng **3,6s** (`ANALYZER_BACKGROUND_TIMEOUT_S`), không nới theo: lượt sau có thể phải chờ lời gọi nền xong mới chấm được. Trước khi mở quiz hoặc tổng kết, hệ thống chờ lượt nền tối đa **4s**, dài hơn hạn đó để không bỏ lỡ kết quả sắp có |
 | Đầu ra | JSON theo schema, khoảng 65 token/lượt; `max_tokens = 300` để JSON 2 lượt không bị cắt giữa chừng |
 | Tham số sinh | `temperature = 0` với API kiểu OpenAI đã tắt suy luận; Claude và model có suy luận từ chối tham số này nên không gửi |
 | **Không nhận** | `correct_explanation`, `knowledge_cards.rule_text / example_text`, đáp án Quiz, tên thật |
@@ -1929,7 +1929,7 @@ Model nghe dùng trước đó (`hynt/Zipformer-30M-RNNT-6000h`) ghi CC BY-NC-ND
 
 1. `voice/spoken.py` đổi chữ trên màn thành lời đọc bằng luật: `1/4` → "một phần tư", `>` → "lớn hơn", `111` → "một một một", "AI" → "ây ai".
 2. Bơ nâng cao độ 1,12 lần (chủ dự án nghe ba mức 1,12, 1,22, 1,32 rồi chọn); nâng nhiều hơn thì giống nhân vật hoạt hình nhưng dễ méo thanh; Thẻ Sự Thật trầm và chậm hơn (0,94) để nghe ra là người khác nói.
-3. Âm tiết không có trong bảng: biệt danh lạ đọc thành "bạn nhỏ"; từ lạ khác thì cả câu chỉ hiện chữ, không đọc thiếu từ. Từ đó không vào log.
+3. Âm tiết không có trong bảng: biệt danh lạ đọc thành "bạn nhỏ"; từ lạ nằm trong lời bé được trích ("ok") thì thay phần trích bằng "như vậy" rồi đọc phần còn lại; từ lạ ở chỗ khác thì cả câu chỉ hiện chữ, không đọc thiếu từ. Từ đó không vào log.
 4. Mỗi câu mất khoảng 0,3 giây trên một nhân CPU; cả hai model chiếm khoảng 700 MB RAM của API. Thời gian này không tính vào hạn 4 giây của LLM Speaker.
 5. Hai câu ghép riêng cho từng bé nằm ngoài SSE: lời Bơ giải thích đáp án quiz và câu tổng kết. Client lấy tiếng bằng `GET /sessions/{id}/voice/{line}` (`line` là mã câu quiz hoặc `summary`). Server tự lấy chữ từ phiên, trả `audio/mpeg` hoặc `204` khi không đọc được hay hết ngân sách; chữ vẫn hiện ngay, không chờ tiếng.
 
@@ -1941,10 +1941,11 @@ Mọi call ghi `llm_usage(component = 'stt' | 'tts')` với `audio_ms` / `tts_ch
 
 ```text
 IDLE ──(nhấn giữ)──► STOP_TTS: dừng audio Bơ ngay + xả hàng đợi
-                     GUARD_300MS: khóa mở mic 300ms (đuôi loa không lọt vào mic)
+                     GUARD_300MS: nếu Bơ đang nói thì chờ 300ms mới mở mic (đuôi loa không lọt vào mic)
+                     OPENING: nút ghi "Giữ nguyên nha…" tới khi mic mở xong, rồi mới báo "Bơ đang nghe" và tính giờ
                 ──► RECORDING (MediaRecorder; tự dừng ở 15s)
                 ──(thả nút)──► duration < 400ms ? → HỦY (không gửi, hiện "Giữ nút lâu hơn chút nha")
-                                              : → UPLOADING + phát FILLER cache ngay
+                                              : → UPLOADING; sau 0,7s chưa có lời Bơ thì phát 1 FILLER dựng sẵn
                 ──► STREAMING (đọc SSE, phát audio theo idx)
                 ──(done)──► IDLE (bắt đầu đếm 35s im lặng)
 ```
@@ -2011,6 +2012,7 @@ Kèm nút **"Dừng Bơ"** luôn hiển thị: dừng phát, ghi log JSON (`even
 |---|---|
 | Hình dạng | **1 thanh chữ nhật ngang** chia `N` ô bằng nhau. **Không** hình tròn, **không** kéo thả |
 | Chọn `N` | Nút `−` / `+`, `N ∈ [1, 12]`, mặc định theo bài neo |
+| Cắt đôi | Nút "Cắt đôi": mỗi ô thành hai ô, phần đã tô giữ nguyên chỗ, tắt khi `N > 6`. Bé thấy lượng bánh không đổi trong khi `M/N` đổi |
 | Tô | Chạm 1 ô để đổi trạng thái tô/bỏ tô của ô đó. `M` = số ô đang tô |
 | Payload | `{"parts": N, "shaded": M}` với `1 ≤ N ≤ 12`, `0 ≤ M ≤ N` (Pydantic + CHECK ở DB) |
 | Kích thước | Các ô **rộng bằng nhau tuyệt đối** (có test đo). Ô tối thiểu 28px với N = 12 trên màn 360px; để đủ chỗ, thanh 11–12 phần lấn ra lề 8px mỗi bên |
@@ -2144,7 +2146,8 @@ Báo cáo viết trước `report-v3` không có `mix_ups` và `fixed_in_session
 | Nội dung | **Template câu có sẵn** điền từ `content_json`. **Không** LLM sinh văn tự do |
 | Tên | Chỉ `{nickname}` hoặc *"bạn nhỏ"*. Tên thật **không bao giờ** gửi tới TTS |
 | Độ dài | Ước lượng `số âm tiết / 4,0` giây → **≤ 60s** (≈ ≤ 220 âm tiết). Vượt thì cắt bớt mục `strengths` |
-| Render | **On-demand**, stream `audio/mpeg` trực tiếp từ TTS về client |
+| Render | **On-demand**, dựng trong RAM rồi trả `audio/mpeg` (giọng trên máy chủ mất vài giây). Lỗi giọng thì `503`, báo cáo chữ vẫn đủ |
+| Khi nào có nút | Báo cáo đã xong, `VOICE_NOTE_ENABLED = true` (mặc định) và có giọng thật. Báo cáo có `safety_notice` thì **không** có nút: lời nhắn khẩn phải được đọc bằng mắt, không lẫn vào giọng vui của Bơ |
 | Lưu trữ | **Không lưu file** trên server (`Cache-Control: no-store`). Chỉ ghi `llm_usage(component = 'tts')` |
 
 Template mẫu:
@@ -2790,7 +2793,7 @@ GRANT INSERT, SELECT ON llm_usage TO app_runtime;
 | Định dạng | JSON UTF-8. Thời gian ISO-8601 UTC. ID dạng UUID |
 | Idempotency | `client_turn_id` (turn), `Idempotency-Key` header (các POST khác) |
 | Lỗi | `{"error": {"code": "CONSENT_REQUIRED", "message": "…", "details": {…}}}` |
-| Rate limit | `/auth/login`: 10/phút/IP; `/auth/register`: 10/giờ/IP; nhập PIN có hạn mức riêng cho mỗi hồ sơ. `/turn`: 1 lượt đang xử lý/phiên, 30 lượt thật/phiên (im lặng tối đa 3 liên tiếp). `/event`: 30/phút/phiên |
+| Rate limit | `/auth/login`: 10/phút/IP và 20 lần/15 phút cho mỗi tài khoản (đếm theo HMAC, chặn dò từ nhiều IP); `/auth/register`: 10/giờ/IP; nhập PIN có hạn mức riêng cho mỗi hồ sơ. `/turn`: 1 lượt đang xử lý/phiên, 30 lượt thật/phiên (im lặng tối đa 3 liên tiếp). `/event`: 30/phút/phiên |
 | CORS | Chỉ origin của PWA |
 
 **Mã lỗi dùng chung:**
@@ -3281,13 +3284,13 @@ Giá trị `next`: `repair_prompt` (bé giảng lại qua `POST /turn`, khi đó
 
 `studied_at` là lúc con học: `sessions.last_turn_at`, chưa có lượt nào thì `started_at`. Buổi nghỉ giữa chừng tới hôm sau mới có báo cáo nên `created_at` không phải ngày học; không dùng riêng `started_at` vì mốc này bị dời khi bé nghỉ (S16b, §11.1.1). "Mới nhất" ở đây và thứ tự của `GET /students/{id}/reports` đều theo `studied_at`.
 
-`202` (kèm `Retry-After: 5`) nếu job chưa xong. `voice_note_available = false` khi cờ tính năng P1 đang tắt.
+`202` (kèm `Retry-After: 5`) nếu job chưa xong. `voice_note_available = false` khi cờ `VOICE_NOTE_ENABLED` tắt, chưa có giọng thật, hoặc báo cáo có `safety_notice`.
 
 ---
 
 ### 13.12. `POST /reports/{id}/voice-note`
 
-**Auth:** parent (guardian của bé trong báo cáo). **P1:** `503 FEATURE_DISABLED` khi cờ `VOICE_NOTE_ENABLED = false`.
+**Auth:** parent (guardian của bé trong báo cáo). **P1:** `503 FEATURE_DISABLED` khi `voice_note_available = false`; `503 PROVIDER_UNAVAILABLE` khi không dựng được tiếng.
 
 **Request:** `{}`
 
@@ -3295,7 +3298,6 @@ Giá trị `next`: `repair_prompt` (bé giảng lại qua `POST /turn`, khi đó
 ```text
 Content-Type: audio/mpeg
 Cache-Control: no-store
-Transfer-Encoding: chunked
 X-Voice-Note-Template: voicenote-v1
 X-Estimated-Duration-Seconds: 52
 
@@ -3341,10 +3343,10 @@ v2.2 không nói tài khoản, hồ sơ bé và lớp được tạo ở đâu, 
 | `GET /classes/lookup?invite_code=` | — | `{class_name, grade, recipient_name}` để màn đồng ý hiện đúng tên người nhận |
 | `POST /classes/join` | `{student_id, invite_code}` | Vào lớp chưa phải là đồng ý chia sẻ dữ liệu |
 | `GET /sessions/{id}` | — | Toàn bộ trạng thái để dựng lại màn học khi tải lại trang |
-| `GET /students/{id}/reports` | — | Danh sách buổi học theo `studied_at`, mới nhất trước |
+| `GET /students/{id}/reports` | — | Danh sách buổi học theo `studied_at`, mới nhất trước. Báo cáo đang viết cũng có mặt với `content = null` để trang tự hỏi lại |
 | `GET /healthz` | — | Kiểm tra sống, không cần đăng nhập |
 
-**Chống chạy đôi một lượt:** `sessions.turn_lock_until` khóa 30 giây trong DB, nên hai tab hay hai tiến trình không xử lý cùng lúc (`409 TURN_IN_PROGRESS`). Gửi lại cùng `client_turn_id` thì server phát lại nguyên kết quả đã lưu ở `turns.reply_json`.
+**Chống chạy đôi một lượt:** `sessions.turn_lock_at` khóa 30 giây trong DB, nên hai tab hay hai tiến trình không xử lý cùng lúc (`409 TURN_IN_PROGRESS`). Lượt nào chạy quá hạn và đã mất khóa thì không ghi gì, cũng không nhả khóa của lượt sau. Gửi lại cùng `client_turn_id` thì server phát lại nguyên kết quả đã lưu ở `turns.reply_json`.
 
 ---
 
@@ -3725,7 +3727,7 @@ Lý do: H1 (trẻ thích dạy Bơ) cần được kiểm ở Wizard-of-Oz **tr�
 |---|---|---|---|---|
 | K1 | **Chào & chọn hồ sơ** (PIN 4 số nếu có) | Bé | "Gặp Bơ!" (mở khóa audio) | Thiếu consent → chuyển phụ huynh |
 | K2 | **Chọn bài** | Bé | Chạm thẻ bài: bài giáo viên giao đứng đầu (GĐ1) / "Tuần này con học bài gì?" (GĐ2) | Không có bài được giao → danh sách thường, không tiêu đề phụ; bài chưa tới hiển thị mờ (GĐ2, §1.5.3); có phiên `PAUSED` → "Dạy tiếp Bơ nhé?" |
-| K3 | **Màn học** (WARMUP → TEACHING → CHALLENGE → QUIZ) | Bé | PTT / gõ / tô Widget | 6 trạng thái PTT; chế độ Thám tử; Sổ tay khóa trong CHALLENGE/QUIZ |
+| K3 | **Màn học** (WARMUP → TEACHING → CHALLENGE → QUIZ) | Bé | PTT / gõ / tô Widget | 7 trạng thái PTT; chế độ Thám tử; Sổ tay khóa trong CHALLENGE/QUIZ |
 | K4 | **Thẻ Sự Thật** (lớp phủ trên K3) | Bé | Nói lại / tô Widget | Nút "Bỏ qua" chỉ hiện sau lần thử 1 |
 | K5 | **Quiz** (trong K3) | Bé | "Bơ làm đúng" / "Bơ làm sai" | Vòng sửa `QUIZ_REPAIR` |
 | K6 | **Tổng kết + Góc AI hôm nay** | Bé | "Xong rồi!" | Không hiện điểm số |
@@ -3782,12 +3784,16 @@ Lý do: H1 (trẻ thích dạy Bơ) cần được kiểm ở Wizard-of-Oz **tr�
 - Sang bước mới mà nút vừa bấm biến mất thì focus chuyển tới đầu bước mới, để bàn phím và trình đọc màn hình không rơi về đầu trang. Bé đang gõ thì để yên.
 - Màn tổng kết: Bơ nói bằng câu, *"Bơ làm đúng 2 trong 3 câu"*, không viết phân số lớn vì bé sẽ đọc thành điểm.
 - Nút không bấm được phải nói lý do. Phía phụ huynh, nút đồng ý luôn bấm được và chỉ ra mục còn thiếu.
+- Nút **Nghỉ** luôn bấm được, kể cả lúc Bơ đang nghĩ; lượt đang gửi vẫn được server ghi trọn vẹn. Server nhắn giữ kết nối mỗi 5 giây; 20 giây không thấy gì thì client coi như mất mạng và mời bé gửi lại (cùng `client_turn_id`).
+- Lúc bé đang gõ, trên ô chữ có một hàng cuộn ngang: `/ > < = + −`, "tử số", "mẫu số", "vì". Chạm là chèn vào chỗ con trỏ, bàn phím không cụp xuống. Chỉ là mảnh ghép câu, không gợi ý bé nên trả lời gì.
+- Thẻ Sự Thật có từ hai thanh trở lên thì vạch đứt gióng mép phần tô qua mọi thanh (tối đa hai vạch) để bé so bằng mắt.
 
-#### 14.8.3. Sáu trạng thái hình ảnh của nút PTT
+#### 14.8.3. Bảy trạng thái hình ảnh của nút PTT
 
 | Trạng thái | Hình ảnh | Chữ dưới nút | Bơ |
 |---|---|---|---|
 | `ready` | Vòng xanh `bo-600`, icon mic, nhịp "thở" nhẹ | "Giữ để nói" | `idle` |
+| `opening` | Phóng 1,1×, chưa có sóng âm: micro đang mở, thường dưới nửa giây | "Giữ nguyên nha…" | `listening` |
 | `recording` | Phóng 1,1×, vòng sóng âm theo mức thu, viền đếm thời gian 15 s | "Bơ đang nghe…" | `listening` |
 | `too_short` | Lắc nhẹ 1 lần | "Giữ lâu hơn chút nha" | `idle` |
 | `waiting` | Vòng xoay mảnh quanh nút, nút mờ 60% | "Bơ đang nghĩ…" | `thinking` |
@@ -3870,7 +3876,7 @@ Khuyến nghị: tuyển designer, vì Bơ là tài sản cảm xúc của sản
 | W0–W1 | Moodboard; 3 phác thảo Bơ; chốt phông (kiểm dấu tiếng Việt); kiểm thử ma trận thiết bị §14.4.3 (mic, Zalo in-app) cùng Voice Spike | Quyết định Q5; biên bản thiết bị |
 | W2–W3 | Prototype Figma 6 màn bé dùng trong **Wizard-of-Oz**; trẻ chọn Bơ | Biên bản chọn Bơ; danh sách chỗ trẻ bí ở giao diện |
 | W3–W4 | Tokens + component nền (Button, Sheet, Dialog, Bubble, Frac, PttButton) trong Storybook; 9 biểu cảm SVG | Storybook xanh a11y |
-| W5–W6 (M3–M4) | Ghép 6 màn bé + 3 màn phụ huynh; PTT 6 trạng thái; Widget; tablet layout | Đạt các ngưỡng §14.9 mốc M3–M4 |
+| W5–W6 (M3–M4) | Ghép 6 màn bé + 3 màn phụ huynh; PTT 7 trạng thái; Widget; tablet layout | Đạt các ngưỡng §14.9 mốc M3–M4 |
 | W6–W7 | Rive P1 (nếu có designer); đánh bóng hoạt ảnh; sửa theo Pilot 1 | **Feature Freeze cuối W7** — sau mốc này chỉ sửa lỗi giao diện, không thêm hoạt ảnh |
 | GĐ2 | Capacitor iOS/Android; ảnh chụp store; recorder native | Bản lên store |
 
@@ -3890,6 +3896,7 @@ Khuyến nghị: tuyển designer, vì Bơ là tài sản cảm xúc của sản
 | **Nghị định 330/2026/NĐ-CP** *(xử phạt vi phạm về dữ liệu cá nhân, hiệu lực 19/08/2026 theo báo chí — cần đối chiếu văn bản gốc)* | Mức phạt, hành vi, trách nhiệm của cá nhân và nhóm chưa có pháp nhân | Xác định ai là bên kiểm soát dữ liệu trước khi có trẻ thật | C + cố vấn | ☐ |
 | **Luật Trí tuệ nhân tạo 134/2025/QH15**, Nghị định 142/2026/NĐ-CP, Quyết định 33/2026/QĐ-TTg *(theo báo chí — cần đối chiếu văn bản gốc)* | Danh mục hệ thống AI rủi ro cao có nhắc tới giáo dục; nghĩa vụ minh bạch khi người dùng nói chuyện với AI; mốc chuyển tiếp | Ứng dụng nói rõ Bơ là AI ở màn đồng ý và trang quyền riêng tư. **Hỏi cố vấn pháp lý** xem sản phẩm có thuộc nhóm rủi ro cao không trước khi mở ngoài pilot | C + cố vấn | ☐ |
 | **Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15** *(cần đối chiếu văn bản gốc)* | Hiệu lực từ 01/01/2026, nghĩa vụ bên kiểm soát/xử lý, quy định riêng về trẻ em, dữ liệu nhạy cảm, chuyển dữ liệu xuyên biên giới, chế tài & nghị định hướng dẫn | Có thể cần cập nhật `policy_version`, nội dung màn đồng ý, hồ sơ DPIA | C + cố vấn | ☐ |
+| **Luật Trẻ em 102/2016/QH13** và **Nghị định 56/2017/NĐ-CP** *(mới xem tên điều ở trang tra cứu, cần đối chiếu văn bản gốc và các lần sửa đổi)* | Điều 21 (bí mật đời sống riêng tư), Điều 51 (cung cấp, xử lý thông tin, thông báo, tố giác hành vi xâm hại trẻ em), Điều 54 và Chương IV NĐ 56/2017 (bảo vệ trẻ em trên môi trường mạng) | **Hỏi cố vấn:** khi hàng đợi an toàn có tín hiệu bị xâm hại, đội có nghĩa vụ báo ai, trong bao lâu; quy trình ở `docs/safeguarding-runbook.md` có đủ không | C + cố vấn | ☐ |
 | **Thông tư 29/2024/TT-BGDĐT** | Dạy thêm, học thêm (bối cảnh kênh giáo viên champion) | Định vị "bài tập về nhà", không thu phí qua giáo viên ở MVP | C | ☐ |
 | Điều khoản nhà cung cấp STT/TTS/LLM | Zero-retention, không dùng dữ liệu để huấn luyện, vị trí xử lý; **(v2.2) giới hạn độ tuổi người dùng cuối và yêu cầu riêng với sản phẩm cho trẻ dưới 13 tuổi** (usage policy của API, không chỉ điều khoản app tiêu dùng) | Chọn provider và region (Q1); nếu provider cấm use case này thì loại khỏi danh sách | A | ☐ |
 | Khung nội dung giáo dục AI cho học sinh phổ thông (Bộ GD&ĐT) | Yêu cầu cần đạt bậc tiểu học; quy định rà soát công cụ AI dùng trong trường | Bảng ánh xạ "Góc AI hôm nay" ↔ yêu cầu cần đạt (§1.5.4); hồ sơ rà soát công cụ khi bán cho trường (GĐ3) | C | ☐ |
@@ -3913,7 +3920,7 @@ Khuyến nghị: tuyển designer, vì Bơ là tài sản cảm xúc của sản
 | P12 | **Mã hóa** | Khi truyền và khi lưu | TLS 1.2+ (HSTS). Disk encryption của managed DB. Mã hóa cột tên/liên hệ ở tầng ứng dụng | M0 | A |
 | P13 | **Kiểm soát truy cập** | Đúng vai, đúng dữ liệu | JWT theo vai. Kiểm tra `families`/`classes.teacher_id`. Role DB MVP tách 2 role: `app_owner` / `app_runtime` (`app_runtime` không có `DELETE ON users`) | M0 | A |
 | P14 | **Xóa dữ liệu** | Phụ huynh yêu cầu xóa và được thực hiện | `POST /consents {revoke, request_deletion}` tạo `deletion_requests`. Job chạy bằng role `app_owner` xóa `users` → CASCADE. SLA nội bộ ≤ 7 ngày (đối chiếu thời hạn luật định) | M5 | A |
-| P15 | **Thời hạn lưu trữ** | Không lưu quá mục đích | `turns.masked_text`: 12 tháng hoặc đến khi kết thúc pilot + 3 tháng (chọn mốc sớm hơn). `llm_usage`: ẩn danh hóa (`SET NULL`). Chạy bằng `scripts/purge_old_text.py` (xóa lời thoại, giữ tín hiệu luyện tập). Voice Spike: xóa sau cổng Tuần 2 | M5 | A + C |
+| P15 | **Thời hạn lưu trữ** | Không lưu quá mục đích | `turns.masked_text`: 12 tháng hoặc đến khi kết thúc pilot + 3 tháng (chọn mốc sớm hơn). `llm_usage`: ẩn danh hóa (`SET NULL`). Chạy bằng `scripts/purge_old_text.py` (xóa lời thoại, giữ tín hiệu luyện tập; buổi có tín hiệu nguy cấp chưa xem xong thì giữ tới khi đóng mục). Tiếng của bé: không lưu, và nginx chuyển thẳng (`proxy_request_buffering off`) để không có file tạm nào trên đĩa. Voice Spike: xóa sau cổng Tuần 2 | M5 | A + C |
 | P16 | **An toàn nội dung** | Không gây hại cho trẻ | Guard L1–L3, Output Check R1–R7, Red-team 20 ca (0 lọt), `FAKE_FACT` chỉ dùng thư viện câu tĩnh đã duyệt | M2 | A + C |
 | P17 | **Không tuyên bố chẩn đoán** | Trung thực về năng lực hệ thống | Văn bản UI/điều khoản/pitch: *"cảnh báo sớm bằng từ khóa, không chẩn đoán tâm lý"*. L3 chuyển sang `SAFETY_PAUSED` và chuyển hướng tới người lớn tin cậy + Tổng đài 111 | M2 | C |
 | P18 | **Nội dung qua người duyệt** | Không có nội dung AI chưa duyệt tới trẻ | Kho YAML tĩnh chỉ đọc qua `audit.py` + người duyệt ở MVP; bảng `content_drafts` và role `app_authoring`/`app_publisher` kích hoạt ở GĐ2–3 | M0 (MVP YAML) / GĐ2 | A + C |

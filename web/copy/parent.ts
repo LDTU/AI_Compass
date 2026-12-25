@@ -139,6 +139,8 @@ export const adult = {
     empty: "Chưa có báo cáo. Báo cáo xuất hiện ở đây vài giây sau khi con học xong một buổi.",
     which: "Buổi học",
     writing: "Đang viết báo cáo của buổi này…",
+    listen: "Nghe Bơ kể lại buổi học",
+    listenSoon: "Bơ đang chuẩn bị, chờ vài giây…",
     alert: "Bố mẹ dành thời gian cho con hôm nay nhé",
     heading: (name: string, lesson: string) => `${name} dạy Bơ bài ${lesson}`,
     duration: (minutes: number, completed: boolean, when?: string) => `${when ? `${when}, khoảng` : "Khoảng"} ${minutes} phút${completed ? "" : ", con nghỉ giữa chừng"}`,

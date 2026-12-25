@@ -19,7 +19,7 @@ export async function micPermission(): Promise<PermissionState | "unknown"> {
 
 export async function startRecording(): Promise<Recording> {
   const stream = await navigator.mediaDevices.getUserMedia({
-    audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 },
+    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
   });
   const mime = MIMES.find((m) => MediaRecorder.isTypeSupported(m)) ?? "";
   const recorder = new MediaRecorder(stream, { mimeType: mime, audioBitsPerSecond: 32_000 });

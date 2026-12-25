@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
-import { button, enter, family } from "./helpers";
+import { button, call, enter, family, signIn } from "./helpers";
 
 const API = path.resolve(import.meta.dirname, "../../api");
 const CLIP = path.join(API, "tests/fixtures/ba-phan-bay.wav"); // micro giả phát lặp lại đoạn này
@@ -39,10 +39,9 @@ test("nói thật: Bơ nghe ra đúng phân số", async ({ page, context }) => 
   await button(page, /Giữ/).hover();
   await page.mouse.down();
   await page.waitForTimeout(6000); // đoạn mẫu dài 2 giây, chờ chắc chắn có một lượt trọn câu
-  const sent = page.waitForResponse("**/turn");
   await page.mouse.up();
-  expect(await (await sent).text()).toMatch(/"normalized_fractions": \[[^\]]*"3\/7", "5\/7"/);
-  await expect(page.getByText(/Bạn nhỏ: ba phần bảy bé hơn năm phần bảy/i)).toBeVisible();
+  // Đọc trên màn, không đọc thân phản hồi: Chrome không giữ lại thân của dòng sự kiện cho công cụ kiểm
+  await expect(page.getByText(/Bạn nhỏ: .*ba phần bảy bé hơn năm phần bảy/i)).toBeVisible({ timeout: 15_000 });
 });
 
 test("Bơ nói bằng tiếng dựng sẵn", async ({ page }) => {
@@ -52,6 +51,18 @@ test("Bơ nói bằng tiếng dựng sẵn", async ({ page }) => {
   expect(file.headers()["content-type"]).toBe("audio/mpeg");
   // Có sóng âm thật thì biên độ miệng Bơ mới khác 0 lúc trình phát chạy
   await expect(page.getByRole("img", { name: "Bơ đang nói" })).toBeVisible();
+});
+
+test("phụ huynh nghe Bơ kể lại buổi học", async ({ page }) => {
+  test.skip(!existsSync(path.join(API, ".models/tts")), "chưa tải model: scripts/fetch_voice_models.py");
+  const { kid, login } = await family();
+  const { session_id } = await call<{ session_id: string }>("POST", "/sessions", { concept_code: "so-sanh-phan-so" }, kid.access_token);
+  await call("POST", `/sessions/${session_id}/end`, { reason: "abandoned" }, kid.access_token);
+  await signIn(page, login);
+  await page.getByRole("link", { name: "Báo cáo" }).first().click();
+  await button(page, "Nghe Bơ kể lại buổi học").click();
+  const audio = page.locator("audio");
+  await expect.poll(() => audio.evaluate((a: HTMLAudioElement) => a.duration)).toBeGreaterThan(5);
 });
 
 test("từ chối micro: chuyển sang gõ chữ, không hỏi lại", async ({ page }) => {

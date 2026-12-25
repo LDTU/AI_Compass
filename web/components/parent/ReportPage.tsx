@@ -1,14 +1,15 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import * as z from "zod/mini";
 import { adult } from "@/copy/parent";
-import { get } from "@/lib/api";
+import { get, request } from "@/lib/api";
 import { changeSince } from "@/lib/report";
 import { report as reportSchema } from "@/lib/schemas";
 import { useRole } from "@/lib/use-auth";
+import { Button } from "../ui/ui";
 import { ReportView } from "./ReportView";
 import { Field, Page, Problem, shortDay, toFamily } from "./ui";
 
@@ -41,7 +42,26 @@ export function ReportPage() {
         </Field>
       )}
       {shown && !shown.content && <p role="status">{t.writing}</p>}
+      {shown?.voice_note_available && <VoiceNote key={shown.report_id} id={shown.report_id} />}
       {shown?.content && <ReportView content={shown.content} disclaimer={shown.disclaimer} when={when(shown.studied_at)} change={changeSince(list, shown)} />}
     </Page>
+  );
+}
+
+/** Bơ kể lại buổi học trong khoảng một phút (§11.9). Tiếng dựng lại mỗi lần bấm, không lưu ở đâu. */
+function VoiceNote({ id }: { id: string }) {
+  const { mutate, data: src, error, isPending } = useMutation({
+    mutationFn: async () => URL.createObjectURL(await (await request(`/reports/${id}/voice-note`, { method: "POST", body: "{}" })).blob()),
+  });
+  useEffect(() => () => { if (src) URL.revokeObjectURL(src); }, [src]);
+  return (
+    <div className="flex flex-col gap-2">
+      {src ? (
+        <audio controls autoPlay src={src} aria-label={t.listen} className="w-full" />
+      ) : (
+        <Button tone="paper" icon="sound" isDisabled={isPending} onPress={() => mutate()}>{isPending ? t.listenSoon : t.listen}</Button>
+      )}
+      <Problem error={error} />
+    </div>
   );
 }

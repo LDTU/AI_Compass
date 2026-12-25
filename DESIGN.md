@@ -103,8 +103,9 @@ Hai phông không cài sẵn trên máy; ai vẽ trong Figma thì lấy từ Goo
 | Component | Để làm gì | Gồm | Ghi chú |
 |---|---|---|---|
 | `Bo` | Nhân vật, SVG vẽ riêng | – | 9 biểu cảm: idle, listening, thinking, talking, confused, happy, proud, detective, sleepy. `still` để đứng yên |
-| `PttButton` | Giữ để nói, Ø 88 px | `Icon` | 6 trạng thái: ready, recording, too_short, waiting, bo_speaking, disabled |
-| `FractionBar` | Bé chia và tô | `IconButton`, `Frac`, `Button` | 1 đến 12 phần, mỗi ô ≥ 28 px |
+| `PttButton` | Giữ để nói, Ø 88 px | `Icon` | 7 trạng thái: ready, opening, recording, too_short, waiting, bo_speaking, disabled |
+| `FractionBar` | Bé chia, tô và cắt đôi từng miếng | `IconButton`, `Frac`, `Button` | 1 đến 12 phần, mỗi ô ≥ 28 px. Chia lại thì vẽ mới, không chuyển màu dần |
+| `Bars` | Các thanh dài bằng nhau để so | `Frac`, `StaticBar` | Một hai độ dài khác nhau thì có vạch đứt gióng mép phần tô |
 | `LessonBar` | Tiến trình là phân số `n/5` | `Frac` | Không đếm lượt, không phần trăm |
 | `TruthCard` + `CardActions` | Điều đúng, soạn theo sách giáo khoa | `Frac`, `StaticBar`, `Button` | Nút ở chân màn |
 | `QuizSheet` + `JudgeButtons` | Bài làm của Bơ để bé chấm | `Bo`, `MathText`, `Button` | Các dòng là chữ trên giấy, không bấm được |

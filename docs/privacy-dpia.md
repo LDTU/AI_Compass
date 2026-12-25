@@ -18,7 +18,7 @@
 | Email/SĐT phụ huynh | Đăng nhập | Mã hóa; tra cứu bằng HMAC | Tới khi xóa tài khoản | Không |
 | Biệt danh, năm sinh | Gọi bé; biết có cần bé tự đồng ý | Bản rõ | Tới khi xóa | Biệt danh gửi cho LLM. Giọng Bơ đọc ngay trên máy chủ |
 | Giọng nói | Chuyển thành chữ | **Không lưu**, chỉ ở RAM vài giây | — | Không. Nghe ngay trên máy chủ (`VOICE_PROVIDER=local`), chỉ khi có `voice_stt` |
-| Lời bé (đã che thông tin riêng) | Bơ trả lời, trích trong Sổ tay và báo cáo | Bản rõ trong DB | 12 tháng, hoặc kết thúc pilot + 3 tháng nếu sớm hơn | LLM |
+| Lời bé (đã che thông tin riêng) | Bơ trả lời, trích trong Sổ tay và báo cáo | Bản rõ trong DB | 12 tháng, hoặc kết thúc pilot + 3 tháng nếu sớm hơn; buổi có tín hiệu nguy cấp thì giữ tới khi người phụ trách đóng mục | LLM |
 | Tín hiệu luyện tập, báo cáo | Cho phụ huynh, giáo viên | Bản rõ | Tới khi xóa | CSV cho đúng giáo viên được đồng ý |
 | Sự kiện an toàn | Bảo vệ trẻ | Chỉ mã luật | Tới khi xóa | Không |
 
@@ -50,7 +50,7 @@ Xem, tắt từng mục, xóa toàn bộ ngay trong mục "Dữ liệu của con
 
 ## Phải xong trước khi có trẻ thật
 - [ ] Điền bên kiểm soát dữ liệu và đầu mối.
-- [ ] Đối chiếu bản gốc: Luật 91/2025/QH15, NĐ 356/2025, NĐ 330/2026, Luật AI 134/2025/QH15 (plan §15.1).
+- [ ] Đối chiếu bản gốc: Luật 91/2025/QH15, NĐ 356/2025, NĐ 330/2026, Luật AI 134/2025/QH15, Luật Trẻ em 102/2016/QH13 và NĐ 56/2017 (plan §15.1).
 - [ ] Hỏi cố vấn: có phải nộp hồ sơ đánh giá tác động, hồ sơ chuyển dữ liệu ra nước ngoài không; sản phẩm có thuộc nhóm AI rủi ro cao trong giáo dục không.
 - [ ] Lưu điều khoản của từng nhà cung cấp vào `docs/`.
 - [ ] Voice Spike và Wizard-of-Oz: phiếu đồng ý giấy riêng (`research_voice_spike`, `wizard_of_oz`), xóa mẫu sau khi chốt cổng.

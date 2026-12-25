@@ -3,8 +3,8 @@
 import { vi } from "@/copy/vi";
 import { speak, stopSpeaking } from "@/lib/audio";
 import type { TruthCardData } from "@/lib/schemas";
-import { Button, focusHere, Frac, fractionsIn, MathText } from "../ui/ui";
-import { StaticBar } from "./FractionBar";
+import { Button, focusHere, fractionsIn, MathText } from "../ui/ui";
+import { Bars } from "./FractionBar";
 
 const t = vi.card;
 
@@ -22,14 +22,7 @@ export function TruthCard({ card }: { card: TruthCardData }) {
           <MathText>{card.rule_text}</MathText>
         </p>
         {shown.length > 0 && (
-          <div className="flex flex-col gap-2">
-            {shown.map(([n, d]) => (
-              <div key={`${n}/${d}`} className="grid grid-cols-[2.5rem_1fr] items-center gap-3 text-xl">
-                <Frac n={n} d={d} />
-                <StaticBar n={n} d={d} />
-              </div>
-            ))}
-          </div>
+          <Bars list={shown} />
         )}
         <p>
           <MathText>{card.example_text}</MathText>

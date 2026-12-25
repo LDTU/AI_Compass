@@ -7,7 +7,8 @@ import { MAX_MS, MIN_MS, startRecording, type Clip, type Recording } from "@/lib
 import { Icon } from "../ui/Icon";
 import { cx } from "../ui/ui";
 
-export type PttState = "ready" | "recording" | "too_short" | "waiting" | "bo_speaking" | "disabled";
+const GUARD_MS = 300; // Bơ vừa bị ngắt lời: chờ đuôi tiếng ở loa tắt hẳn rồi mới mở micro (§11.6.2)
+export type PttState = "ready" | "opening" | "recording" | "too_short" | "waiting" | "bo_speaking" | "disabled";
 
 /** Phần hình của nút, tách riêng để xem đủ 6 trạng thái trong Storybook. */
 export function PttFace({ state, level = 0, progress = 0 }: { state: PttState; level?: number; progress?: number }) {
@@ -25,7 +26,7 @@ export function PttFace({ state, level = 0, progress = 0 }: { state: PttState; l
           className={cx(
             "grid size-ptt place-items-center rounded-full text-white transition-transform",
             state === "disabled" ? "bg-todo" : "bg-bo-600 shadow-press",
-            recording && "scale-110",
+            (recording || state === "opening") && "scale-110",
             state === "waiting" && "opacity-60",
             state === "too_short" && "animate-nudge",
           )}
@@ -42,7 +43,7 @@ export function PttButton({ waiting, speaking, disabled, onClip, onActive, onDen
   waiting: boolean; speaking: boolean; disabled?: boolean;
   onClip: (clip: Clip) => void; onActive: (active: boolean) => void; onDenied: () => void;
 }) {
-  const [phase, setPhase] = useState<"off" | "on" | "short">("off");
+  const [phase, setPhase] = useState<"off" | "opening" | "on" | "short">("off");
   const [meter, setMeter] = useState({ level: 0, progress: 0 });
   const held = useRef(false);
   const presses = useRef(0);
@@ -50,15 +51,17 @@ export function PttButton({ waiting, speaking, disabled, onClip, onActive, onDen
   const since = useRef(0);
 
   useEffect(() => () => { held.current = false; recording.current?.cancel(); }, []);
+  const letGo = useRef(release);
+  useEffect(() => { letGo.current = release; });
   useEffect(() => {
     if (phase !== "on") return;
     const timer = setInterval(() => {
       const elapsed = performance.now() - since.current;
       setMeter({ level: recording.current?.level() ?? 0, progress: Math.min(1, elapsed / MAX_MS) });
-      if (elapsed >= MAX_MS) void release();
+      if (elapsed >= MAX_MS) void letGo.current();
     }, 50);
     return () => clearInterval(timer);
-  });
+  }, [phase]);
   useEffect(() => {
     if (phase !== "short") return;
     const timer = setTimeout(() => setPhase("off"), 1800);
@@ -70,15 +73,18 @@ export function PttButton({ waiting, speaking, disabled, onClip, onActive, onDen
     held.current = true;
     const mine = ++presses.current;
     stopSpeaking();
-    since.current = performance.now();
     setMeter({ level: 0, progress: 0 });
-    setPhase("on");
+    setPhase("opening");
     onActive(true);
     try {
+      if (speaking) await new Promise((r) => setTimeout(r, GUARD_MS));
+      if (!held.current || mine !== presses.current) return;
       const started = await startRecording();
       // Bé đã thả tay (hoặc thả rồi bấm lại) trong lúc máy còn mở micro
-      if (held.current && mine === presses.current) recording.current = started;
-      else started.cancel();
+      if (!held.current || mine !== presses.current) return started.cancel();
+      recording.current = started;
+      since.current = performance.now(); // micro mở xong mới tính giờ và mới báo Bơ đang nghe, để bé không mất chữ đầu
+      setPhase("on");
     } catch {
       if (mine !== presses.current) return;
       held.current = false;
@@ -105,7 +111,7 @@ export function PttButton({ waiting, speaking, disabled, onClip, onActive, onDen
     onClip(clip);
   }
 
-  const state: PttState = disabled ? "disabled" : waiting ? "waiting" : phase === "on" ? "recording" : phase === "short" ? "too_short" : speaking ? "bo_speaking" : "ready";
+  const state: PttState = disabled ? "disabled" : waiting ? "waiting" : phase === "on" ? "recording" : phase === "opening" ? "opening" : phase === "short" ? "too_short" : speaking ? "bo_speaking" : "ready";
   return (
     <button
       type="button"

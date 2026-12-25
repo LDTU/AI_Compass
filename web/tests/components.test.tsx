@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi as mock } from "vitest";
-import { FractionBar } from "@/components/learn/FractionBar";
+import { Bars, FractionBar } from "@/components/learn/FractionBar";
 import { QuizSheet } from "@/components/learn/QuizPanel";
 import { ReportView } from "@/components/parent/ReportView";
 import { Button, fractionsIn, MathText } from "@/components/ui/ui";
@@ -38,6 +38,27 @@ it("thanh phân số gửi đúng số phần đã tô, kể cả khi bớt ph�
   await user.click(screen.getByRole("button", { name: "Bớt một phần" }));
   await user.click(screen.getByRole("button", { name: "Cho Bơ xem hình" }));
   expect(send).toHaveBeenCalledWith({ parts: 3, shaded: 2 });
+});
+
+it("cắt đôi mỗi miếng: phần đã tô vẫn là phần đã tô", async () => {
+  const send = mock.fn();
+  render(<FractionBar parts={3} onSend={send} />);
+  await userEvent.click(screen.getByRole("button", { name: "Phần 2, chưa tô" }));
+  const cut = screen.getByRole("button", { name: "Cắt đôi mỗi miếng" });
+  await userEvent.click(cut);
+  expect(screen.getAllByRole("button", { name: /đã tô$/ }).map((b) => b.getAttribute("aria-label"))).toEqual(["Phần 3, đã tô", "Phần 4, đã tô"]);
+  await userEvent.click(cut);
+  expect(cut).toHaveProperty("disabled", true); // 12 phần là hết cỡ
+  await userEvent.click(screen.getByRole("button", { name: "Cho Bơ xem hình" }));
+  expect(send).toHaveBeenCalledWith({ parts: 12, shaded: 4 });
+});
+
+it("gióng mép phần tô khi so hai độ dài, nhiều hơn thì thôi cho đỡ rối", () => {
+  const ends = (list: [number, number][]) => [...render(<Bars list={list} />).container.querySelectorAll<HTMLElement>("[aria-hidden] > .border-dashed")].map((e) => Math.round(parseFloat(e.style.left)));
+  expect(ends([[1, 3], [1, 2]])).toEqual([33, 50]);
+  expect(ends([[1, 2], [2, 4]])).toEqual([50]); // bằng nhau thì một đường là đủ
+  expect(ends([[1, 4], [2, 4], [3, 4]])).toEqual([]);
+  expect(ends([[3, 4]])).toEqual([]);
 });
 
 it("nút đang gửi: bấm thêm hay nhấn Enter đều không gửi lần hai, và không mất focus", async () => {

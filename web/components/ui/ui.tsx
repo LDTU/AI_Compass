@@ -118,7 +118,7 @@ export function MathText({ children, inline }: { children: string; inline?: bool
 export const focusHere = (el: HTMLElement | null) => el?.focus({ preventScroll: true });
 
 /** Các phân số khác nhau xuất hiện trong câu, để vẽ hình minh họa. */
-export function fractionsIn(text: string, max = 3): [number, number][] {
+export function fractionsIn(text: string, max = 4): [number, number][] {
   const seen = new Map<string, [number, number]>();
   for (const [, n, d] of text.matchAll(FRACTION)) {
     const pair: [number, number] = [Number(n), Number(d)];

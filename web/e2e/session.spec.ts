@@ -104,7 +104,7 @@ test("bé kể chuyện không an toàn: dừng bài, hiện 111, báo cáo khô
   await expect(page.getByText("Đó không phải lỗi của bạn nhỏ")).toBeVisible();
   await expect(page.locator("textarea")).toHaveCount(0);
   await expect
-    .poll(async () => (await call<{ reports: { content: { safety_notice: unknown } }[] }>("GET", `/students/${studentId}/reports`, undefined, parent)).reports.map((r) => r.content.safety_notice))
+    .poll(async () => (await call<{ reports: { content: { safety_notice: unknown } | null }[] }>("GET", `/students/${studentId}/reports`, undefined, parent)).reports.map((r) => r.content?.safety_notice))
     .toEqual([null]);
 });
 
@@ -196,7 +196,7 @@ test("tô 3/4 rồi gửi: hình còn trên màn lúc Bơ hỏi tiếp và lúc 
   await expect(shape).toBeInViewport({ ratio: 0.98 });
   await expect(shape.locator(".bg-bo-600")).toHaveCount(3);
   await expect(shape.locator("..").locator("..")).toHaveText("");
-  const nudged = page.waitForResponse((r) => r.url().endsWith("/turn") && r.request().postDataJSON().kind === "silence");
+  const nudged = page.waitForResponse((r) => r.url().endsWith("/turn") && r.request().postDataJSON().kind === "silence", { timeout: 25_000 }); // Bơ nói hết câu rồi mới bắt đầu đếm
   await expect(async () => { await page.clock.runFor(9000); await expect(page.locator("main[aria-busy=true]")).toHaveCount(1, { timeout: 100 }); }).toPass(); // bé im 35 giây
   await nudged;
   await expect(page.locator("main[aria-busy=true]")).toHaveCount(0);
@@ -345,6 +345,20 @@ test("điện thoại: Bơ hiểu thêm một phần thì icon Sổ tay có dấ
   await page.getByRole("dialog").getByRole("button", { name: "Đóng" }).click();
   await expect(news).toHaveCount(0);
   await expect(button(page, "Sổ tay Bơ")).toBeVisible();
+});
+
+test("hàng ký hiệu: chạm rồi gõ tiếp ngay, con trỏ không nhảy", async ({ page }) => {
+  await startLesson(page, (await family()).kid);
+  const box = page.locator("textarea");
+  await expect(button(page, "mẫu số")).toHaveCount(0); // chưa gõ thì chưa chiếm chỗ
+  await box.fill("1");
+  await button(page, "/").click();
+  await page.keyboard.type("3");
+  await button(page, "<").click();
+  await page.keyboard.type("1/2 ");
+  await button(page, "vì").click();
+  await expect(box).toHaveValue("1/3 < 1/2 vì ");
+  await expect(box).toBeFocused();
 });
 
 test("bé bí trên máy nhỏ: lần đầu có gợi ý, lần sau có thanh phân số, phần cuối lời Bơ luôn trong màn", async ({ page }) => {
