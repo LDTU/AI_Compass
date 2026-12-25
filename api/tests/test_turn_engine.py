@@ -151,8 +151,16 @@ def in_challenge(ss, text, ch, **kw):
     return turn(ss, text, state=State.CHALLENGE, step=Step.CHALLENGE_ACTIVE, challenge=ch, **kw)
 
 
-def test_explained_catch_shows_card_immediately(ss, challenge):
-    d = decide(in_challenge(ss, "sai rồi, 1/3 bé hơn 1/2 vì chia 3 phần thì mỗi phần nhỏ hơn", challenge))
+@pytest.mark.parametrize(
+    "text",
+    [
+        "sai rồi, 1/3 bé hơn 1/2 vì chia 3 phần thì mỗi phần nhỏ hơn",
+        "1/3 bé hơn 1/2 Bơ sai rồi vì chia ba thì miếng nhỏ hơn",
+        "một phần ba lớn hơn một phần hai bơ sai rồi vì chia ba thì miếng nhỏ hơn",
+    ],
+)
+def test_explained_catch_shows_card_immediately(ss, challenge, text):
+    d = decide(in_challenge(ss, text, challenge))
     assert (d.caught_level, d.phase_step, d.truth_card) == (
         "caught_and_explained",
         Step.TRUTH_CARD,

@@ -1,5 +1,6 @@
 """Bảng test chuẩn hóa bắt buộc ở §11.2.5, cộng các cách nói mà bản v2.2 bắt sai hoặc bỏ sót."""
 
+import re
 import time
 
 import pytest
@@ -16,6 +17,7 @@ from app.engine.math_check import (
     parse_vn_int,
     reading_of,
     same_topic,
+    strip_accents,
     verify,
 )
 
@@ -253,6 +255,68 @@ def test_ways_children_correct_or_ask(text, right):
     assert child_is_right(claim) is right
 
 
+def _read_out(text: str) -> str:
+    """Như tiếng nói chuyển thành chữ: số đọc thành lời, không còn dấu câu."""
+    words = {"1": "một", "2": "hai", "3": "ba", "4": "tư", "5": "năm", "10": "mười"}
+    text = re.sub(r"(\d+)/(\d+)", lambda m: f"{words[m[1]]} phần {words[m[2]]}", text)
+    return " ".join(re.sub(r"[^\w\s]", " ", text).split())
+
+
+@pytest.mark.parametrize("form", [str, _read_out, strip_accents, lambda t: strip_accents(_read_out(t))],
+                         ids=["gõ có dấu câu", "nói", "gõ không dấu", "nói, không dấu"])  # fmt: skip
+@pytest.mark.parametrize(
+    ("text", "right"),
+    [
+        # Bác câu sai của Bơ, hoặc nói điều đúng rồi chê Bơ: thiếu dấu phẩy vẫn hiểu
+        ("1/3 bé hơn 1/2, Bơ sai rồi vì chia ba thì miếng nhỏ hơn", True),
+        ("1/3 lớn hơn 1/2, Bơ ơi sai rồi", True),
+        ("1/3 lớn hơn 1/2. Bơ sai rồi!", True),
+        ("1/3 lớn hơn 1/2, như vậy là sai", True),
+        ("1/3 lớn hơn 1/2 cái bánh là sai", True),
+        ("1/4 cộng 2/4 bằng 3/4, Bơ sai rồi", True),
+        ("1/5 cộng 2/5 bằng 3/10, Bơ sai rồi", True),
+        # Gõ tắt, giọng miền Nam
+        ("1/3 lớn hơn 1/2 là hông đúng", True),
+        ("1/3 lớn hơn 1/2 là ko đúng", True),
+        ("1/3 ko lớn hơn 1/2", True),
+        ("1/3 hong lớn hơn 1/2", True),
+        ("1/5 cộng 2/5 ko bằng 3/10", True),
+        ("1/3 không thể lớn hơn 1/2", True),
+        # Phủ định đứng sau
+        ("1/3 có lớn hơn 1/2 đâu", True),
+        ("1/3 không lớn hơn 1/2 đâu Bơ", True),
+        ("1/3 lớn hơn 1/2 hồi nào", True),
+        ("1/5 cộng 2/5 bằng 3/10 đâu", True),
+        # "đâu", "nhầm" mà không phải là bác
+        ("1/2 lớn hơn 1/3 đâu có sai", True),
+        ("1/2 lớn hơn 1/3 đâu phải nhỏ hơn", True),
+        ("1/2 lớn hơn 1/3 nhầm sao được", True),
+        ("1/2 lớn hơn 1/3 sai ở đâu", True),
+        ("1/3 cái bánh ít hơn 1/2 cái bánh", True),
+        # Bé hiểu sai thật
+        ("1/3 lớn hơn 1/2", False),
+        ("1/3 bé hơn 1/2 là sai", False),
+        ("1/3 không bé hơn 1/2 đâu", False),
+        ("1/3 lớn hơn 1/2, Bơ đúng rồi", False),
+        ("1/3 lớn hơn 1/2 chứ sao", False),
+        ("1/3 lớn hơn 1/2, sai đâu mà sai", False),
+        ("sai rồi Bơ, 1/3 lớn hơn 1/2", False),
+        ("1/2 cái bánh nhỏ hơn 1/3 cái bánh", False),
+        # Câu hỏi
+        ("1/3 lớn hơn 1/2 đúng ko", None),
+        ("1/3 lớn hơn hay bé hơn 1/2", None),
+        ("1/3 lớn hơn 1/2 hay bé hơn", None),
+        ("1/2 hay 1/3 lớn hơn", None),
+        # Hai vật khác cỡ, khác loại: không phải so sánh hai phân số
+        ("1/2 cái bánh nhỏ bé hơn 1/3 cái bánh to", None),
+        ("1/3 quả dưa lớn hơn 1/2 quả cam", None),
+    ],
+)  # fmt: skip
+def test_same_meaning_however_it_is_typed_or_heard(text, right, form):
+    judged = {child_is_right(c) for c in extract_claims(form(text))} - {None}
+    assert judged == ({right} if right is not None else set())
+
+
 def test_right_statement_then_rejecting_the_opposite():
     claims = extract_claims("1/2 lớn hơn 1/3, không phải 1/3 lớn hơn 1/2")
     assert [child_is_right(c) for c in claims] == [True, True]
@@ -261,7 +325,7 @@ def test_right_statement_then_rejecting_the_opposite():
 @pytest.mark.parametrize(
     ("text", "target"),
     [("4/3", "4/3"), ("hình này là 3/4 đó Bơ", "3/4"), ("không phải 4/3 đâu", None), ("là 4/3 hả Bơ?", None),
-     ("4/3 là sai", None), ("3/4 chứ không phải 4/3", None)],
+     ("4/3 là sai", None), ("4/3 đâu Bơ", None), ("3/4 chứ không phải 4/3", None)],
 )  # fmt: skip
 def test_reading_of_a_shaded_shape(text, target):
     claim = reading_of((3, 4), text)
@@ -397,3 +461,14 @@ def test_repeated_words_do_not_stall_the_reader(word):
     start = time.perf_counter()
     extract_claims(f"1/2 {f'{word} ' * 60}1/3 {f'{word} ' * 40}1/4")
     assert time.perf_counter() - start < 0.5
+
+
+@pytest.mark.parametrize(
+    "phrase", ["1/3 lớn hơn 1/2 đâu có", "1/2 cái bánh hay", "không phải Bơ sai rồi", "có lớn hơn hay bé hơn"]
+)
+def test_a_long_repeated_sentence_is_read_quickly(phrase):
+    text = f"1/3 {f'{phrase} ' * 50}"[:500]
+    extract_claims(text)
+    start = time.perf_counter()
+    extract_claims(text)
+    assert time.perf_counter() - start < 0.02
