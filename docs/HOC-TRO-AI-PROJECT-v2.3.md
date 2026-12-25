@@ -3399,7 +3399,7 @@ AI_Compass/
 
 **(b) Trình duyệt trong app Zalo/Facebook/Messenger.** Giáo viên Việt Nam thường gửi link qua nhóm Zalo → link mở trong WebView của Zalo, nơi quyền mic và audio có thể khác trình duyệt chuẩn. *(Giả định cần kiểm thử, chưa xác nhận.)*
 - Nhận diện user-agent của các trình duyệt trong app; nếu mic không khả dụng → màn hướng dẫn có hình "Mở bằng Chrome/Safari" (2 bước, có ảnh chụp) + vẫn cho học bằng text/Widget ngay tại chỗ.
-- Tin nhắn soạn sẵn cho giáo viên ghi ngay ở bước đầu: *"Nếu mở trong Zalo: bấm ⋯ rồi chọn “Mở bằng trình duyệt” để con nói được với Bơ"*. Chuyển từ trang đầu thì link còn nguyên mã bài. Chưa thử trên Zalo thật.
+- Tin nhắn soạn sẵn cho giáo viên ghi ngay ở bước đầu, trước bước tạo tài khoản: *"Nếu trang hiện ra trong Zalo: bấm ⋯ rồi chọn “Mở bằng trình duyệt” để con nói được với Bơ"*. Chuyển từ trang đầu thì link còn nguyên mã bài; tạo tài khoản xong mới chuyển thì mất mã và phải đăng nhập lại. Chưa thử trên Zalo thật.
 
 **(c) Chính sách tự phát âm thanh.** Trình duyệt di động chặn phát audio trước khi người dùng chạm. Màn bắt đầu có nút lớn **"Gặp Bơ!"** — cú chạm này mở khóa `AudioContext` cho cả phiên.
 

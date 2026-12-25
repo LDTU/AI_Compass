@@ -167,8 +167,8 @@ export const adult = {
 
 ${o.lesson ? `Mời các con học bài “${o.lesson}”, bài lớp vừa học, bằng cách dạy lại cho Bơ,` : "Mời các con dạy phân số cho Bơ,"} một học trò AI hay nói nhầm. Con giảng bài cho Bơ, tìm chỗ Bơ nói sai rồi chấm bài cho Bơ. Mỗi buổi 5 đến 8 phút.
 
-1. Bố mẹ mở ${o.link} và tạo tài khoản. Nếu mở trong Zalo: bấm ⋯ rồi chọn “Mở bằng trình duyệt” để con nói được với Bơ.
-2. Thêm hồ sơ cho con bằng một biệt danh, không cần tên thật.
+1. Bố mẹ mở ${o.link} trên máy con sẽ học. Nếu trang hiện ra trong Zalo: bấm ⋯ rồi chọn “Mở bằng trình duyệt” để con nói được với Bơ.
+2. Tạo tài khoản và thêm hồ sơ cho con bằng một biệt danh, không cần tên thật. Đã có rồi thì chỉ cần đăng nhập.
 3. Bố mẹ và con cùng xem phần đồng ý, rồi đưa máy cho con.
 
 Nếu muốn cho giáo viên xem tiến độ của con, chọn mục “Chia sẻ tiến độ với giáo viên” và nhập mã lớp ${o.code}. Tên người nhận hiện ra phải là ${o.teacher}. Không chia sẻ thì con vẫn học bình thường.
