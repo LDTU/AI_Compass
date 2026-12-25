@@ -15,7 +15,7 @@ from datetime import timedelta
 from typing import Any
 from uuid import UUID, uuid4
 
-from sqlalchemy import or_, select, update
+from sqlalchemy import func, or_, select, update
 
 from app.core import logging as log
 from app.core.cost_logger import Budget, family_spent, llm_row, voice_row
@@ -28,7 +28,7 @@ from app.engine.contexts import SpeakerContext
 from app.engine.evidence import analyzer_updates, apply_updates, math_updates, quote_of
 from app.engine.math_check import Claim, extract_claims, normalize, reading_of
 from app.engine.safety_guard import GuardResult, SessionSecrets, redact
-from app.engine.types import Decision, Line, RepairView, State, Step, taught_this_session
+from app.engine.types import CORRECT, Decision, Line, RepairView, State, Step, taught_this_session
 from app.models import Challenge, Family, LearningSession, LlmUsage, SafetyEvent, Turn, User
 from app.services import analyzer_worker as worker
 from app.services import views
@@ -54,8 +54,9 @@ MAX_AUDIO_BYTES = 1_000_000
 MIN_AUDIO_MS, MAX_AUDIO_MS = 400, 15_500
 STT_TIMEOUT_S = 6.0
 SPEAKER_TIMEOUT_S = 4.0
-SPEAKER_ACTIONS = {"ASK_NAIVE", "ASK_EXAMPLE", "ECHO_CHECK"}
+SPEAKER_ACTIONS = {"ASK_NAIVE", "ASK_EXAMPLE"}
 _CAUGHT_ORDER = ["na", "missed", "suspected_only", "caught_and_explained"]
+_RESTATING = {Step.REINFORCE: "reinforce", Step.QUIZ_REPAIR: "quiz_repair"}
 
 
 @dataclass
@@ -191,6 +192,9 @@ class _Processor:
         quote = quote_of(guard.masked_text)
         updates = [] if kid.blocked or not kid.heard else math_updates(snap.active_concept, claims, quote, seq)
         updates += analyzer_updates(analysis, quote, seq)
+        # Bé nói lại sau khi xem thẻ: ghi đúng nguồn để câu ngắn này không thay lời giảng (`evidence.merge`)
+        if source := _RESTATING.get(snap.session.phase_step):
+            updates = [replace(u, updated_by=source) if u.status == CORRECT else u for u in updates]
         if analysis and analysis.safety:  # lời kể chuyện buồn không vào Sổ tay, vì báo cáo phụ huynh trích Sổ tay
             updates, quote = [], None
         memory = apply_updates(snap.memory, updates, self.session_id)
@@ -206,6 +210,7 @@ class _Processor:
             repair=_repair_view(snap),
             used_misconceptions=history.used_misconceptions,
             last_asked_ku=history.last_asked_ku,
+            help_streak=history.help_streak,
             last_echo_seq=history.last_echo_seq,
             quote=quote,
         )
@@ -314,7 +319,8 @@ class _Processor:
         if line.source == "template" and line.text:
             await self._say(line.text, "template", audio_ref=line.audio_ref, action=d.action)
             return
-        stock = self.app.stock.pick(line.category or "", history.next_seq, history.recent_stock)
+        seed = history.next_seq + history.past_sessions  # mỗi buổi mở đầu bằng một câu khác
+        stock = self.app.stock.pick(line.category or "", seed, history.recent_stock)
         await self._say(
             stock.text, "stock", audio_ref=self.app.stock.audio_ref(stock), action=d.action, stock_line_id=stock.id
         )
@@ -478,7 +484,8 @@ class _Processor:
             kid_turn.reply_json = {
                 "events": [*self.events, ("done", done)],
                 "asked_ku": str(asked) if asked else None,
-                "echo": bool(d.extra.get("echo")),
+                "echo": d.extra.get("echo"),
+                "help": d.extra.get("help"),
             }
         if s.cost_vnd_accum > app.settings.session_cost_warn_vnd:
             log.warning("session_cost_high", session_id=s.id, cost_vnd=float(s.cost_vnd_accum))
@@ -576,31 +583,38 @@ class _History:
     next_seq: int
     last_widget: tuple[int, int] | None
     last_asked_ku: UUID | None
+    help_streak: int
     last_echo_seq: int
     recent_stock: set[str]
-    used_misconceptions: set[UUID]
+    past_sessions: int
+    used_misconceptions: list[UUID]  # buổi gần nhất trước
 
 
 async def _history(db, s: LearningSession) -> _History:
     turns = list(await db.scalars(select(Turn).where(Turn.session_id == s.id).order_by(Turn.seq.desc()).limit(40)))
     kid = [t for t in turns if t.speaker == "kid"]
-    replies = [(t.seq, t.reply_json or {}) for t in kid]
+    replies = [t.reply_json or {} for t in kid]
     # Bé im lặng hay Bơ nghe chưa rõ thì chưa có lời mới: hình tô trước đó vẫn là chuyện đang nói
     no_answer = {t.reply_to_turn_id for t in turns if t.action in ("NUDGE", "ASK_REPEAT")}
     widget = next((t.widget_payload_json for t in kid if t.widget_payload_json or t.id not in no_answer), None)
-    asked = next((r["asked_ku"] for _, r in replies if r.get("asked_ku")), None)
+    asked = next((r["asked_ku"] for r in replies if r.get("asked_ku")), None)
+    others = (LearningSession.student_id == s.student_id, LearningSession.id != s.id, LearningSession.is_demo.is_(False))
+    past = 0 if s.is_demo else await db.scalar(select(func.count()).select_from(LearningSession).where(*others))
     used = await db.scalars(
         select(Challenge.misconception_id)
         .join(LearningSession, LearningSession.id == Challenge.session_id)
-        .where(LearningSession.student_id == s.student_id, Challenge.misconception_id.is_not(None))
+        .where(*others, Challenge.misconception_id.is_not(None))
+        .order_by(LearningSession.started_at.desc())
     )
     return _History(
         next_seq=turns[0].seq + 1 if turns else 1,
         last_widget=(widget["shaded"], widget["parts"]) if widget else None,
         last_asked_ku=UUID(asked) if asked else None,
-        last_echo_seq=max((seq for seq, r in replies if r.get("echo")), default=0),
+        help_streak=next((r.get("help") or 0 for t, r in zip(kid, replies, strict=True) if t.input_mode != "silence"), 0),
+        last_echo_seq=max((r["echo"] for r in replies if r.get("echo")), default=0),
         recent_stock={t.stock_line_id for t in turns[:8] if t.stock_line_id},
-        used_misconceptions=set(used),
+        past_sessions=past,
+        used_misconceptions=list(used),
     )
 
 

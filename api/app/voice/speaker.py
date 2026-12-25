@@ -16,7 +16,7 @@ from app.voice.spoken import spoken
 
 VERSION = 1  # tăng khi đổi model hay cách đọc trong spoken.py, để build_stock_tts.py dựng lại tiếng
 # (nâng cao độ, tốc độ nói). Bơ là quả bơ nhỏ tuổi; Thẻ Sự Thật trầm và chậm hơn để nghe ra là người khác
-VOICES = {"bo_v1": (1.22, 0.95), "narrator_v1": (0.94, 0.92)}
+VOICES = {"bo_v1": (1.12, 0.95), "narrator_v1": (0.94, 0.92)}
 _MP3_RATE, _MP3_BITRATE = 24_000, 32_000
 _SENTENCE = re.compile(r"[^.!?…]+[.!?…]*")
 _TOKEN = re.compile(r"[^\W\d_]+|[,.!?:;]")

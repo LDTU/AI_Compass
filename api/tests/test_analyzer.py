@@ -17,7 +17,7 @@ from app.engine.analyzer import (
 )
 from app.engine.evidence import analyzer_updates, apply_updates, math_updates
 from app.engine.math_check import extract_claims
-from app.engine.types import CORRECT, UNCLEAR, WRONG, MemoryUpdate
+from app.engine.types import CORRECT, UNCLEAR, WRONG, MemoryItem, MemoryUpdate
 from tests.helpers import SID, ku, mc, memory
 
 SAME_DEN = {"compare_same_den", "add_same_den", "sub_same_den"}
@@ -221,6 +221,25 @@ def test_merge_is_monotonic(ss, first, second, expected):
     mem = apply_updates(apply_updates({}, [upd(first)], SID), [upd(second)], SID)
     assert mem[k.id].status == expected
     assert (mem[k.id].misconception_id is not None) == (expected == WRONG)
+
+
+@pytest.mark.parametrize(
+    ("before", "quote", "source", "session", "kept"),
+    [
+        (CORRECT, "lời giảng", "reinforce", SID, "lời giảng"),
+        (CORRECT, "lời giảng", "quiz_repair", SID, "lời giảng"),
+        (CORRECT, None, "reinforce", SID, "nói lại"),
+        (CORRECT, "lời giảng", "analyzer", SID, "nói lại"),  # vẫn đang dạy: lời mới thay lời cũ
+        (CORRECT, "lời giảng", "reinforce", UUID(int=2), "nói lại"),  # lời của buổi trước
+        (UNCLEAR, "lời giảng", "reinforce", SID, "nói lại"),
+        (WRONG, "lời giảng", "quiz_repair", SID, "nói lại"),
+    ],
+)
+def test_restating_does_not_replace_the_explanation(ss, before, quote, source, session, kept):
+    k = ku(ss, "ku_ss_cung_tu_quy_tac").id
+    old = {k: MemoryItem(k, before, None, quote, SID, 3)}
+    new = apply_updates(old, [MemoryUpdate(k, CORRECT, None, "nói lại", source, 9)], session)[k]
+    assert (new.status, new.evidence_quote, new.source_turn_seq) == (CORRECT, kept, 9)
 
 
 def test_new_session_overrides_old_turn_numbers(ss):

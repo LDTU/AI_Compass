@@ -20,7 +20,7 @@ class SpeakerContext(_Strict):
     nickname: str
     concept_title: str
     anchor_problem: str
-    action: Literal["ASK_NAIVE", "ASK_EXAMPLE", "ECHO_CHECK", "UNDERSTOOD"]
+    action: Literal["ASK_NAIVE", "ASK_EXAMPLE", "UNDERSTOOD"]
     kid_said_summary: list[str] = Field(default_factory=list, max_length=5)
     last_kid_utterance: str | None = None
     naive_prompt: str | None = None

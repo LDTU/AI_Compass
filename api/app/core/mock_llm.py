@@ -65,14 +65,9 @@ def _judge(ctx: dict, turn: dict) -> dict:
 
 
 def _speak(ctx: dict) -> str:
-    said = (ctx.get("last_kid_utterance") or "").strip().rstrip(".!?")
-    match ctx["action"]:
-        case "ECHO_CHECK":
-            return f"Bơ ghi vào vở là: {said}. Bơ nhớ vậy đúng ý bạn nhỏ chưa?"
-        case "UNDERSTOOD":
-            return "Ồ, Bơ hiểu rồi! Bơ ghi y lời bạn nhỏ vào vở nha!"
-        case _:
-            return f"Ồ, Bơ ghi lại rồi nha! {ctx.get('naive_prompt') or 'Bạn nhỏ kể thêm cho Bơ nghe với!'}"
+    if ctx["action"] == "UNDERSTOOD":
+        return "Ồ, Bơ hiểu rồi! Bơ ghi y lời bạn nhỏ vào vở nha!"
+    return f"Ồ, Bơ ghi lại rồi nha! {ctx.get('naive_prompt') or 'Bạn nhỏ kể thêm cho Bơ nghe với!'}"
 
 
 def _usage(model: str, prompt: str, reply: str) -> LLMUsage:

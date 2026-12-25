@@ -4,8 +4,8 @@ Kịch bản đầy đủ: §21 của [plan](./HOC-TRO-AI-PROJECT-v2.3.md). Tran
 
 ## Trước giờ diễn
 - [ ] `.env`: `DEMO_MODE=true`. Build lại web để nút phiên trình diễn hiện ra (`docker compose up --build`).
-- [ ] Tạo sẵn 1 tài khoản phụ huynh, 1 hồ sơ bé với tên hư cấu **chỉ dùng để diễn**, đồng ý đủ `app_use` và `voice_stt`. Mỗi lần diễn ghi đè những gì Bơ nhớ về bài So sánh phân số của hồ sơ đó.
-- [ ] Học trọn một buổi thường để có báo cáo cho phần cuối. Phiên trình diễn không vào CSV, và báo cáo đem chiếu không lấy từ phiên trình diễn.
+- [ ] Tạo sẵn 1 tài khoản phụ huynh, 1 hồ sơ bé với tên hư cấu, đồng ý đủ `app_use` và `voice_stt`. Chỉ dùng hồ sơ này để trình diễn: mỗi lần bấm, ký ức của Bơ về bài So sánh phân số bị đặt lại từ đầu.
+- [ ] Học trọn một buổi thường để có báo cáo thật cho phần cuối. Phiên trình diễn không sinh báo cáo và không vào CSV, nên tập bao nhiêu lần thì báo cáo này vẫn nằm trên cùng.
 - [ ] Mở sẵn hai tab: tab 1 là hồ sơ bé ở màn chọn bài, tab 2 đăng nhập phụ huynh và để ở đúng báo cáo đó. Mỗi tab đăng nhập riêng; hồ sơ bé hết giờ sau 3 tiếng nên đưa máy cho bé sát giờ diễn.
 - [ ] Mở trang đầu một lần khi còn mạng, để lúc mất mạng vẫn xem được báo cáo mẫu.
 - [ ] Xuất sẵn ảnh CSV ẩn danh.
@@ -40,4 +40,4 @@ Chỉ có tác dụng khi đang ở trong phiên trình diễn. Máy Mac dùng O
 | Mất tiếng | Đọc phụ đề, mọi câu đều có chữ | "Phần lời vẫn hiện trên màn hình." |
 
 ## Diễn lại từ đầu
-Bấm **Alt+2**. Đã sang màn tổng kết cuối buổi hay màn chọn bài thì bấm lại nút phiên trình diễn. Phiên cũ tự đóng, phiên mới mở, không cần xóa dữ liệu.
+Bấm **Alt+2**. Đã sang màn tổng kết cuối buổi hay màn chọn bài thì bấm lại nút phiên trình diễn. Phiên cũ tự đóng, phiên mới mở, không cần xóa dữ liệu. Các câu Bơ làm bài không đổi giữa các lần tập; lời giải thích trích đúng điều vừa nói với Bơ.

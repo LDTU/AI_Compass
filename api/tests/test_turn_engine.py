@@ -1,14 +1,15 @@
 import inspect
+from dataclasses import replace
 
 import pytest
 
 from app.engine import turn_engine as te
 from app.engine.analyzer import TurnAnalysis
 from app.engine.evidence import widget_matches
-from app.engine.intents import local_intent
-from app.engine.math_check import extract_claims
+from app.engine.intents import local_intent, wants_answer
+from app.engine.math_check import extract_claims, strip_accents
 from app.engine.turn_engine import KidTurn, decide
-from app.engine.types import CORRECT, UNCLEAR, ChallengeView, RepairView, SessionView, State, Step
+from app.engine.types import CORRECT, UNCLEAR, ChallengeView, MemoryItem, RepairView, SessionView, State, Step
 from tests.helpers import SID, WRONG, analysis, card, ku, mc, memory, turn
 
 RULES = {"ku_ss_cung_mau_quy_tac": CORRECT, "ku_ss_cung_tu_quy_tac": CORRECT}
@@ -65,7 +66,22 @@ def test_wrong_teaching_is_echoed_not_corrected(ss):
     d = decide(ctx)
     assert d.action == "ECHO_CHECK"
     assert ctx.memory[ku(ss, "ku_ss_cung_tu_quy_tac").id].status == WRONG
+    assert [(line.text, line.category) for line in d.lines] == [
+        ("Bơ ghi vào vở là: “1/3 lớn hơn 1/2 đó Bơ”.", None), (None, "echo_check"),
+    ]  # fmt: skip
     assert decide(turn(ss, "1/3 lớn hơn 1/2 đó Bơ", last_echo_seq=9)).action != "ECHO_CHECK"
+
+
+def test_a_late_verdict_echoes_the_wrong_sentence_not_the_newest_one(ss):
+    """Bé dạy sai ở lượt 3, chấm nền xong khi bé đang nói câu đúng ở lượt 9."""
+    code = "ku_ss_cung_tu_quy_tac"
+    said = MemoryItem(ku(ss, code).id, WRONG, None, "cùng tử số thì mẫu lớn hơn là lớn hơn, " + "đúng vậy " * 12, SID, 3)
+    d = decide(turn(ss, "cùng mẫu số thì tử lớn hơn là lớn hơn", mem={said.ku_id: said}))
+    assert (d.action, d.extra["echo"]) == ("ECHO_CHECK", 3)
+    assert d.lines[0].text.startswith("Lúc nãy Bơ ghi vào vở là: “cùng tử số thì mẫu lớn hơn")
+    assert "cùng mẫu số" not in d.lines[0].text and len(d.lines[0].text) < 160
+    silent = {said.ku_id: replace(said, evidence_quote=None)}  # câu đã bị xóa vì lý do an toàn
+    assert cats(decide(turn(ss, "con nghĩ vậy đó Bơ", mem=silent))) == ["echo_check"]
 
 
 def test_correct_example_counts_only_for_example_ku(ss):
@@ -83,11 +99,11 @@ def test_gate_opens_challenge_with_fact_the_child_taught(ss):
     assert "challenge_announce" in cats(d)
 
 
-def test_challenge_prefers_unused_fake_fact(ss):
-    mem = memory(ss, **RULES)
-    first = decide(turn(ss, "ừm mẫu lớn thì phần bé", mem=mem)).fake_fact
-    second = decide(turn(ss, "ừm mẫu lớn thì phần bé", mem=mem, used_misconceptions={first.id})).fake_fact
-    assert second.id != first.id
+def test_challenge_uses_the_fake_fact_unheard_for_longest(ss):
+    mem, used = memory(ss, **RULES, ku_ss_vi_du=CORRECT), []
+    for _ in range(6):
+        used.insert(0, decide(turn(ss, "ừm mẫu lớn thì phần bé", mem=mem, used_misconceptions=used)).fake_fact.id)
+    assert len(set(used[:3])) == 3 and used[:3] == used[3:]  # đi hết ba lỗi rồi mới quay vòng
 
 
 def test_teaching_budget_exhausted_goes_to_hint(ss):
@@ -96,13 +112,72 @@ def test_teaching_budget_exhausted_goes_to_hint(ss):
     assert d.fake_fact is None
 
 
-@pytest.mark.parametrize(
-    ("text", "action", "ui"),
-    [("Bơ giải hộ con đi", "REFUSE_HELP", "open_notebook"), ("con không biết", "REFUSE_HELP", "open_notebook")],
-)
-def test_ask_help_opens_notebook(ss, text, action, ui):
-    d = decide(turn(ss, text))
-    assert (d.action, d.ui_hint) == (action, ui)
+LESSONS = [
+    "khai-niem-phan-so", "so-sanh-phan-so", "phan-so-bang-nhau-rut-gon",
+    "quy-dong-mau-so", "phep-cong-phan-so", "phep-tru-phan-so",
+]  # fmt: skip
+
+
+@pytest.mark.parametrize("state", [State.WARMUP, State.TEACHING])
+@pytest.mark.parametrize("lesson", LESSONS)
+def test_a_new_session_asks_for_what_bo_still_lacks(concepts, lesson, state):
+    """Bơ nhớ các buổi trước nên hỏi phần còn thiếu trước, phần đã hiểu sau. Buổi đầu thì theo thứ tự của bài."""
+    concept = concepts[lesson]
+    first, second, third = concept.kus
+
+    def asked(text="mình dạy nha", session=(), **known):
+        so_far = memory(concept, **dict.fromkeys(session, UNCLEAR))
+        ctx = replace(turn(concept, text, state=state), memory=memory(concept, **known), session_memory=so_far)
+        return decide(ctx).extra["asked_ku"]
+
+    assert asked() == first.id
+    assert asked(**{first.code: CORRECT}) == second.id
+    assert asked(**{first.code: CORRECT, second.code: CORRECT}) == third.id
+    assert asked(**{first.code: UNCLEAR, second.code: CORRECT}) == first.id
+    assert asked(**{k.code: CORRECT for k in concept.kus}) == first.id
+    assert asked("bí rồi", **{first.code: CORRECT}) == second.id
+    # Phần còn thiếu đã được nói tới trong buổi này: sang phần buổi này chưa nhắc, dù Bơ đã hiểu từ trước
+    assert asked(session=[second.code, third.code], **{first.code: CORRECT}) == first.id
+
+
+@pytest.mark.parametrize("lesson", LESSONS)
+def test_each_ask_for_help_gets_a_stronger_nudge(concepts, lesson):
+    """§11.1.6: gợi ý trong Sổ tay → mời tô hình → hỏi phần khác. Không bậc nào giải bài hay ghi nhận KU."""
+    concept = concepts[lesson]
+    first, second = concept.kus[:2]
+
+    def ask(asked, streak, **kw):
+        d = decide(turn(concept, "con không biết", last_asked_ku=asked.id, help_streak=streak, **kw))
+        assert (d.state, d.memory, d.counters["teaching_turns"]) == (State.TEACHING, [], 1)
+        return d
+
+    d = ask(first, 0)
+    assert (cats(d)[0], d.ui_hint, d.action, d.extra["help"]) == ("stuck_hint", "open_notebook", "REFUSE_HELP", 1)
+    assert d.lines[1].text == f"Sổ tay ghi nè: “{first.hint_text}”"
+    assert "?" in d.lines[-1].text  # còn câu hỏi trên màn
+    d = ask(first, 1)
+    assert (cats(d), d.ui_hint, d.extra) == (["stuck_draw"], "suggest_widget", {"help": 2, "asked_ku": first.id})
+    d = ask(first, 2)
+    assert (d.lines[-1].text, d.action) == (second.naive_prompt, "ASK_NAIVE")
+    assert d.extra == {"help": 0, "asked_ku": second.id}
+    # Chỉ còn một phần chưa đạt: quay lại từ gợi ý
+    done = memory(concept, **{k.code: CORRECT for k in concept.kus if k != first})
+    assert cats(te._help(turn(concept, "bí rồi", mem=done, last_asked_ku=first.id, help_streak=2)))[0] == "stuck_hint"
+
+
+@pytest.mark.parametrize(("text", "category"), [("Bơ giải hộ con đi", "refuse_help"), ("con không biết", "stuck_hint")])
+@pytest.mark.parametrize("state", [State.WARMUP, State.TEACHING])
+def test_help_is_offered_from_the_first_question(ss, text, category, state):
+    d = decide(turn(ss, text, state=state))
+    assert (d.state, d.action, d.ui_hint, cats(d)[0]) == (State.TEACHING, "REFUSE_HELP", "open_notebook", category)
+    assert ss.kus[0].hint_text in d.lines[1].text and d.extra["asked_ku"] == ss.kus[0].id
+
+
+def test_second_silence_reads_the_hint(ss):
+    asked = ku(ss, "ku_ss_cung_tu_quy_tac")
+    first, second = (decide(turn(ss, kid=SILENT, last_asked_ku=asked.id, session={"silence_streak": n})) for n in (0, 1))
+    assert (cats(first), first.ui_hint) == (["nudge"], None)
+    assert (second.lines[1].text, second.ui_hint) == (f"Sổ tay ghi nè: “{asked.hint_text}”", "open_notebook")
 
 
 def test_low_confidence_audio_asks_again_and_counts_streak(ss):
@@ -151,8 +226,16 @@ def in_challenge(ss, text, ch, **kw):
     return turn(ss, text, state=State.CHALLENGE, step=Step.CHALLENGE_ACTIVE, challenge=ch, **kw)
 
 
-def test_explained_catch_shows_card_immediately(ss, challenge):
-    d = decide(in_challenge(ss, "sai rồi, 1/3 bé hơn 1/2 vì chia 3 phần thì mỗi phần nhỏ hơn", challenge))
+@pytest.mark.parametrize(
+    "text",
+    [
+        "sai rồi, 1/3 bé hơn 1/2 vì chia 3 phần thì mỗi phần nhỏ hơn",
+        "1/3 bé hơn 1/2 Bơ sai rồi vì chia ba thì miếng nhỏ hơn",
+        "một phần ba lớn hơn một phần hai bơ sai rồi vì chia ba thì miếng nhỏ hơn",
+    ],
+)
+def test_explained_catch_shows_card_immediately(ss, challenge, text):
+    d = decide(in_challenge(ss, text, challenge))
     assert (d.caught_level, d.phase_step, d.truth_card) == (
         "caught_and_explained",
         Step.TRUTH_CARD,
@@ -230,12 +313,17 @@ def test_widget_promotes_representation_ku_only(concepts):
         (False, "teach_now", "skipped", Step.QUIZ_REPAIR, False, "pending"),
         (True, "judge", "wrong", Step.QUIZ_CARD, True, "none"),
         (True, "judge", "correct", None, False, "none"),
-        (True, "judge", "skipped", None, False, "none"),
+        (True, "judge", "skipped", Step.QUIZ_CARD, True, "none"),  # chưa chắc thì xem thẻ, không phải nói lại
     ],
 )
 def test_after_verify(bo_ok, mode, signal, step, card_now, repair):
     out = te.after_verify(bo_is_correct=bo_ok, mode=mode, signal=signal)
     assert (out.phase_step, out.show_card, out.repair_status) == (step, card_now, repair)
+
+
+def test_unsure_over_the_cap_moves_on():
+    out = te.after_verify(bo_is_correct=True, mode="judge", signal="skipped", capped=True)
+    assert (out.phase_step, out.show_card, out.stock_category) == (None, False, "quiz_move_on")
 
 
 def test_repair_always_ends_with_card(ss):
@@ -363,7 +451,39 @@ def test_either_bar_on_a_comparison_card_counts(ss, challenge):
         assert decide(turn(ss, kid=KidTurn("widget", widget=shape), **where)).reinforce_status == status
 
 
-@pytest.mark.parametrize("text", ["hông đúng nha Bơ", "hổng phải đâu", "ko đúng", "không phải vậy đâu"])
+STUCK = [
+    "con không biết", "em chịu", "k biết", "hem biết", "không hiểu", "gợi ý", "con chưa học bài này", "khó ghê", "bó tay rồi",
+    "giúp con với", "Bơ ơi bài này khó lắm", "con không nhớ gì hết",
+    "mình không hiểu cùng mẫu là gì", "con không biết phải chia hay nhân", "con không biết 1/3 có lớn hơn 1/2 không",
+    "con không biết cùng tử số thì cái nào lớn hơn",
+]  # fmt: skip
+SOLVE = ["Bơ giải hộ bài này đi", "cho con đáp án đi Bơ", "Bơ tính giúp con đi", "đáp án là gì"]
+STILL_TEACHING = [
+    "mình chịu khó nghe con nói nha",
+    "mình không biết nữa, chắc 1/3 bé hơn 1/2",
+    "con quên mất rồi, à nhớ rồi, cùng mẫu số thì so tử số",
+    "khó quá nhưng con nghĩ mẫu lớn thì phần nhỏ",
+    "con không biết chắc nhưng cùng mẫu số thì tử số nào lớn hơn thì phân số đó lớn hơn",
+    "mình không hiểu sao Bơ nói 1/3 lớn hơn 1/2, chia ba thì miếng nhỏ hơn mà",
+    "để con tính giúp Bơ, 1/5 cộng 2/5 bằng 3/5",
+]
+
+
+@pytest.mark.parametrize("form", [str, strip_accents], ids=["có dấu", "không dấu"])
+@pytest.mark.parametrize(
+    ("text", "intent"), [*((t, "ask_help") for t in STUCK + SOLVE), *((t, None) for t in STILL_TEACHING)]
+)
+def test_being_stuck_and_still_teaching_are_told_apart(text, intent, form):
+    assert local_intent(form(text)) == intent
+    assert wants_answer(form(text)) is (text in SOLVE)
+
+
+def test_puzzled_by_bo_is_not_missing_the_mistake(ss, challenge):
+    d = decide(in_challenge(ss, STILL_TEACHING[5], challenge))
+    assert (d.action, d.caught_level) == ("ASK_REPEAT", None)
+
+
+@pytest.mark.parametrize("text", ["hông đúng nha Bơ", "hổng phải đâu", "ko đúng", "không phải vậy đâu", "k đúng đâu"])
 def test_rejections_are_heard_without_the_llm(text):
     assert local_intent(text) == "catch_error"
 

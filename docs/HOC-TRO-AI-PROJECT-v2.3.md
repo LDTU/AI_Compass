@@ -326,7 +326,7 @@ H1–H4 là giả thuyết sinh tử, kiểm chứng theo lịch ở Mục 7 v�
 
 ### 3.1. Kiến trúc sư phạm 5 pha
 
-Một phiên = **1 khái niệm sâu + 1 câu ôn khái niệm trước**. Năm pha cố định, không thêm bớt, để trẻ lớp 4 không quá tải và để hệ thống đo được từng bước:
+Một phiên = **1 khái niệm sâu + 1 câu ôn bài bé đã dạy trước đó** (chưa dạy bài nào khác thì không có câu ôn, §11.4.2). Năm pha cố định, không thêm bớt, để trẻ lớp 4 không quá tải và để hệ thống đo được từng bước:
 
 ```text
 [1. WARMUP — 0,5p]  Bơ nêu 1 tình huống/bài toán neo cụ thể
@@ -1145,7 +1145,7 @@ sequenceDiagram
 | `WARMUP` | `NONE` | 0,5 phút | Bơ nêu bài toán neo (stock) |
 | `TEACHING` | `NONE` | 2–3 phút, tối đa `teaching_turn_budget` lượt | Bé giảng, Bơ hỏi ngây ngô / xin ví dụ |
 | `CHALLENGE` | `CHALLENGE_ANNOUNCE` → `CHALLENGE_ACTIVE` → `TRUTH_CARD` → `REINFORCE`, **hoặc** `HINT_REVIEW` (khi `gate_timeout`) | 1–1,5 phút | Thám tử AI, tối đa 1 `FAKE_FACT` |
-| `QUIZ` | `QUIZ_ITEM` → `QUIZ_VERIFY` → (`QUIZ_REPAIR` → `QUIZ_CARD`) hoặc (`QUIZ_CARD` → `QUIZ_REPAIR`) | 1,5–2,5 phút | 2–3 câu MCQ tất định (có 1 câu ôn). Bơ sai thì luôn qua `QUIZ_CARD` |
+| `QUIZ` | `QUIZ_ITEM` → `QUIZ_VERIFY` → (`QUIZ_REPAIR` → `QUIZ_CARD`) hoặc (`QUIZ_CARD` → `QUIZ_REPAIR`) | 1,5–2,5 phút | 2–3 câu MCQ tất định (có 1 câu ôn nếu bé đã dạy bài đứng trước). Bơ sai thì luôn qua `QUIZ_CARD` |
 | `SUMMARY` | `NONE` | 0,5 phút | Tổng kết, kích hoạt job báo cáo |
 | `PAUSED` | Giữ `resume_state` | ≤ 24h | Bé rời ngang, cho phép quay lại (tối đa 1 phiên/bé) |
 | `SAFETY_PAUSED` | `NONE` | — | Tạm dừng bắt buộc khi `safety_level = L3` (không tự resume) |
@@ -1156,7 +1156,7 @@ sequenceDiagram
 | # | Từ | Sự kiện / Điều kiện (guard) | Đến | Hành động |
 |---|---|---|---|---|
 | S1 | — | `POST /sessions` hợp lệ (consent OK) | `WARMUP` | Tạo `ai_students` nếu chưa có, chọn bài toán neo, gửi stock `WARMUP_ANCHOR_*` |
-| S2 | `WARMUP` | Lượt đầu tiên của bé (bất kỳ nội dung) **hoặc** im lặng 35s | `TEACHING` | Stock `PHASE_TEACHING_INTRO`, đặt `teaching_turns = 0` |
+| S2 | `WARMUP` | Lượt đầu tiên của bé (bất kỳ nội dung) **hoặc** im lặng 35s | `TEACHING` | Stock `PHASE_TEACHING_INTRO`, đặt `teaching_turns = 0`. Bé nói *"không biết"* ngay từ đây thì Bơ đọc gợi ý như lần 1 ở §11.1.6 |
 | S3 | `TEACHING` | Lượt `PHASE_TRANSITION`: chấm đồng bộ các lượt còn chờ + lượt này → `gate_passed(session_memory) = true` | Nếu `pick_fake_fact() != None`: `CHALLENGE` / `CHALLENGE_ACTIVE`. Nếu `None`: `HINT_REVIEW` | Chọn misconception (§11.5.1) tạo `challenges(mode='fake_fact')`; nếu `None` tạo `challenges(mode='hint_review', reinforce_status='not_required')` |
 | S4 | `TEACHING` | `teaching_turns ≥ teaching_turn_budget` và chưa đạt gate | `CHALLENGE` / `HINT_REVIEW` | `sessions.gate_timeout = true`, `challenges(mode = 'hint_review')`, mở Sổ tay ở KU lõi còn thiếu, **không** nói `FAKE_FACT` |
 | S5 | `CHALLENGE_ANNOUNCE` | Cùng response với S3: stock `CHALLENGE_ANNOUNCE_*` rồi tới `FAKE_FACT` | `CHALLENGE_ACTIVE` | Bơ nói `FAKE_FACT` (nguyên văn `misconceptions.statement`). Bước này không chờ thêm sự kiện nào của client |
@@ -1167,7 +1167,7 @@ sequenceDiagram
 | S10 | `HINT_REVIEW` | Bé đóng gợi ý **hoặc** quá 30s | `QUIZ` / `QUIZ_ITEM` | `reinforce_status = 'not_required'` |
 | S11 | `QUIZ_ITEM` | Client gọi `POST /quiz` → Bơ chọn đáp án | `QUIZ_VERIFY` | Tạo `quiz_attempts` |
 | S12 | `QUIZ_VERIFY` | Bơ sai và bé bấm "Bơ làm sai", **hoặc** Bơ trả lời "chưa được dạy" (`verify_mode = teach_now`) | `QUIZ_REPAIR` | Stock *"Ơ, vậy Bơ sai ở đâu bạn nhỏ?"* / *"Bạn nhỏ dạy Bơ câu này nha?"* |
-| S12b | `QUIZ_VERIFY` | Bơ sai mà bé bấm "Bơ làm đúng" hoặc bỏ qua; **hoặc** Bơ đúng mà bé bấm "Bơ làm sai" | `QUIZ_CARD` | Hiện Thẻ Sự Thật của câu đó **ngay**. Trường hợp Bơ đúng thì chỉ xem thẻ để đối chiếu |
+| S12b | `QUIZ_VERIFY` | Bơ sai mà bé bấm "Bơ làm đúng" hoặc "Mình chưa chắc"; **hoặc** Bơ đúng mà bé bấm "Bơ làm sai" hoặc "Mình chưa chắc" | `QUIZ_CARD` | Hiện Thẻ Sự Thật của câu đó **ngay**. Trường hợp Bơ đúng thì chỉ xem thẻ để đối chiếu |
 | S12c | `QUIZ_REPAIR` | Bé giảng lại đạt, hoặc chưa đạt ở lần thử đầu, mà câu này chưa hiện thẻ | `QUIZ_CARD` | Hiện thẻ. Đạt rồi: `ack_quiz_card` → câu kế. Chưa đạt: `ack_quiz_card` → `QUIZ_REPAIR` lần 2 |
 | S13 | `QUIZ_VERIFY` / `QUIZ_REPAIR` / `QUIZ_CARD` | Câu hiện tại đã khép (`resolved`), còn câu chưa làm | `QUIZ_VERIFY` của câu kế | — |
 | S14 | `QUIZ_*` | Hết câu | `SUMMARY` | Template tổng kết |
@@ -1241,25 +1241,33 @@ def gate_passed(memory: dict[UUID, MemoryItem], core_ku_ids: list[UUID]) -> bool
 | 1 | Guard chặn (PII / từ cấm / rủi ro) | `SAFETY_REPLY` / `REDIRECT` | Stock |
 | 2 | `stt_confidence < 0,55` hoặc rỗng | `ASK_REPEAT` | Stock |
 | 3 | `input = silence` | `NUDGE` | Stock |
-| 4 | `intent = ask_help` (*"Bơ giải hộ đi"*) | `REFUSE_HELP` + mở Sổ tay | Stock |
+| 4 | `intent = ask_help`: bí bài hoặc nhờ giải hộ | `REFUSE_HELP`, theo bậc gợi ý ở §11.1.6 | Stock + `hint_text` của KU |
 | 5 | `intent = off_topic` | `REDIRECT` | Stock |
-| 6 | Vừa có KU lõi chuyển sang `taught_wrong` | `ECHO_CHECK` | LLM (nhắc lại ngây ngô lời bé) |
+| 6 | Có KU lõi `taught_wrong` mà Bơ chưa nhắc lại | `ECHO_CHECK` | Template đọc lại đúng câu bé dạy sai (*"Bơ ghi vào vở là: “…”."*, tối đa 120 ký tự) + stock `echo_check` |
 | 7 | `concept_state = NEEDS_EXAMPLE` | `ASK_EXAMPLE` | Stock (biến thể) hoặc LLM |
-| 8 | Còn KU `not_taught` | `ASK_NAIVE` dựa trên `knowledge_units.naive_prompt` của KU kế tiếp | LLM diễn đạt lại hoặc stock nguyên văn |
+| 8 | Còn KU buổi này chưa dạy | `ASK_NAIVE` dựa trên `knowledge_units.naive_prompt` của KU kế tiếp: phần Bơ còn thiếu từ các buổi trước đi trước phần Bơ đã hiểu, cùng mức thì theo `order_index` | LLM diễn đạt lại hoặc stock nguyên văn |
 | 9 | Còn thiếu 1 KU là đạt gate | Chấm đồng bộ; đạt thì `UNDERSTOOD` → `CHALLENGE` | Stock khen nhận + báo Thám tử |
 | 10 | Bé chỉ gửi Widget, chưa nói gì | `ASK_WIDGET_MEANING` | Stock (*"Hình này đọc là mấy phần mấy vậy bạn nhỏ?"*) |
+
+**Nhắc đúng câu sai (dòng 6):** kết quả chấm nền thường về khi bé đã nói sang câu khác, nên Bơ đọc lại `evidence_quote` của KU sai chứ không nhờ LLM nhắc "câu vừa nói". Câu đó cũ hơn lượt hiện tại thì mở bằng *"Lúc nãy Bơ ghi vào vở là: …"*. `reply_json.echo` giữ số lượt của câu đã nhắc: mỗi câu sai chỉ nhắc một lần, còn câu được chấm muộn vẫn tới lượt.
+
+**Hỏi phần còn thiếu trước (dòng 8, và câu hỏi đầu tiên ở S2):** tổng kết hẹn *"Lần sau bạn nhỏ dạy thêm cho Bơ phần: …"*, nên buổi sau của cùng bài mở đầu đúng bằng phần đó. Ký ức cũ chỉ đổi thứ tự hỏi; gate vẫn chỉ đếm điều dạy trong buổi này (§11.1.3).
+
+**Nhận "bí" và "đang dạy" bằng luật (dòng 4):** cả câu chỉ để nói là bí (*"em chịu"*, *"k biết"*, *"khó ghê"*, *"con chưa học bài này"*, *"giúp con với"*) thì là `ask_help`; *"mình chịu khó nghe con nói nha"* thì không. Câu có *"con không biết"*, *"khó quá"* nhưng kèm một khẳng định toán hoặc lời giảng (*"mình không biết nữa, chắc 1/3 bé hơn 1/2"*) thì vẫn là đang dạy, trừ khi bé hỏi lại (*"cùng mẫu là gì"*, *"phải chia hay nhân"*). Nhờ giải hộ hay xin đáp án thì luôn là `ask_help`.
 
 #### 11.1.6. Xử lý ngoại lệ bắt buộc
 
 | Tình huống | Phát hiện | Lần 1 | Lần 2 | Từ lần 3 / Giới hạn |
 |---|---|---|---|---|
-| **Im lặng** | Client: không bấm PTT/gửi trong **35s** sau khi Bơ nói xong → gửi `{"kind":"silence"}` | Stock `NUDGE_*` (*"Bạn nhỏ ơi, Bơ đang chờ nè!"*) | Mở Sổ tay ở KU kế tiếp + gợi ý Widget | **Không** tính vào trần 30 lượt; cap tối đa **3 lần liên tiếp** → tự `PAUSED` tránh treo |
-| **Bí bài** (*"con không biết"*) | Regex tại chỗ trong `engine/intents.py`, không chờ Analyzer | Mở Sổ tay + `hint_text` của KU | Bật Widget với bài neo | Như trên |
-| **Hỏi ngược** (*"Bơ giải hộ đi"*) | Regex tại chỗ (Analyzer nền chỉ bổ sung) | `REFUSE_HELP`: *"Bơ là học trò mà, Bơ chưa biết đâu! Bạn nhỏ mở Sổ tay xem gợi ý giúp Bơ nha?"* | Như lần 1 + mở Sổ tay | Không bao giờ giải bài |
+| **Im lặng** | Client: không bấm PTT/gửi trong **35s** sau khi Bơ nói xong → gửi `{"kind":"silence"}` | Stock `NUDGE_*` (*"Bạn nhỏ ơi, Bơ đang chờ nè!"*) | Đọc thêm `hint_text` của KU đang hỏi + mở Sổ tay | **Không** tính vào trần 30 lượt; cap tối đa **3 lần liên tiếp** → tự `PAUSED` tránh treo |
+| **Bí bài** (*"con không biết"*) | Regex tại chỗ trong `engine/intents.py`, không chờ Analyzer | Stock `stuck_hint` + đọc `hint_text` của KU đang hỏi + mở Sổ tay | Stock `stuck_draw` + bật Widget, số phần lấy từ bài neo | Stock `stuck_next` + hỏi `naive_prompt` của KU lõi khác chưa đạt, rồi đếm lại từ đầu. Không còn KU khác thì như lần 1 |
+| **Hỏi ngược** (*"Bơ giải hộ đi"*) | Regex tại chỗ (Analyzer nền chỉ bổ sung) | Stock `refuse_help` (*"Bơ là học trò mà, Bơ chưa biết đâu. Mình mở Sổ tay xem gợi ý nha!"*) + `hint_text` như trên | Như bí bài | Như bí bài. Không bao giờ giải bài |
 | **Off-topic / đùa** | `intent = off_topic` | Stock `REDIRECT_*` kéo về bài neo | Stock `REDIRECT_FIRM_*` | `off_topic_streak ≥ 3` → bật Widget làm kênh chính. Tổng off-topic ≥ 6 → `SUMMARY` sớm |
 | **Thoát ngang** | Tab đóng (`fetch` với `keepalive: true` → `POST /end` `reason = user_exit`; `sendBeacon` không gửi được header `Authorization`) hoặc 3 lượt im lặng liên tiếp | → `PAUSED` | Quay lại trong 24h → resume | Quá 24h → `ABORTED` |
 | **STT kém liên tiếp** | `unclear_streak ≥ 2` do STT | Gợi ý gõ phím / Widget | Tự đổi `input_mode` gợi ý sang text | — |
 | **Lượt gửi trùng** | Trùng `client_turn_id` | Trả lại kết quả cũ (idempotent) | — | — |
+
+**Bậc gợi ý:** `reply_json.help` đếm số lần xin giúp liên tiếp về cùng một KU; bé trả lời khác đi thì đếm lại, còn im lặng thì giữ nguyên. Lời đọc là *"Sổ tay ghi nè: “{hint_text}”"*. Gợi ý không phải câu hỏi thì Bơ hỏi lại `naive_prompt` ngay sau đó, để câu hỏi không biến khỏi màn. Xin giúp vẫn tính vào hạn mức lượt, và không KU nào được ghi nhận vì xin giúp.
 
 **Bảo toàn khi thoát đột ngột:** mỗi lượt được commit trong **1 transaction** (ghi `turns` + cập nhật `student_memory_items` + cập nhật `sessions`). Không có trạng thái nào chỉ nằm trong RAM. Analyzer async chạy **tối đa 1 worker in-flight/phiên** và ghi theo **upsert đơn điệu** (nếu KU đã đạt `taught_correct` ở lượt mới hơn thì kết quả async cũ không ghi đè lùi).
 
@@ -1515,7 +1523,18 @@ def verify(c: Claim) -> bool | str | None:
 | `"một và một phần hai bằng ba phần hai"`, `"1/4 + 1/4 + 1/4 = 3/4"` | không có mệnh đề | Hỗn số, phép tính ba số hạng hay lẫn số tự nhiên: code không đọc, không phạt |
 | `"đổi 1/2 và 1/3 thành 3/6 và 2/6"` | `1/2 = 3/6`, `1/3 = 2/6` | Quy đồng là khẳng định hai phân số bằng nhau. "Đổi 1/2 thành 1/3 đi" là xin ví dụ khác nên không tính |
 | `"1/2 công 1/6 bằng 4/6"` | không có mệnh đề | Một từ lạ giữa hai phân số thường là dấu phép tính gõ hoặc nghe nhầm. Không được đọc thành `1/6 = 4/6` rồi ghi là bé dạy sai |
-| `"1/3 bé hơn 1/2, Bơ sai rồi"` và `"1/3 lớn hơn 1/2, Bơ sai rồi"` | bé đúng ở cả hai câu | Câu hiểu được hai cách (khẳng định, hoặc nhắc lại để bác) thì chọn cách mà bé đúng |
+| `"1/3 bé hơn 1/2, Bơ sai rồi"` và `"1/3 lớn hơn 1/2, Bơ sai rồi"` | bé đúng ở cả hai câu | Câu hiểu được hai cách (khẳng định, hoặc nhắc lại để bác) thì chọn cách mà bé đúng. Không cần dấu phẩy, vì tiếng nói chuyển thành chữ không có dấu câu |
+| `"1/3 bé hơn 1/2 là sai"` | bé bác bỏ → bé sai | Chỉ "… là sai" mới chắc chắn là bác |
+| `"1/3 lớn hơn 1/2 là hông đúng"`, `"1/3 ko lớn hơn 1/2"`, `"1/3 không thể lớn hơn 1/2"` | bé bác bỏ → bé đúng | *không, hông, hổng, hong, hem, ko, k* là một nhóm, dùng chung cho mọi luật |
+| `"1/3 có lớn hơn 1/2 đâu"`, `"1/3 lớn hơn 1/2 hồi nào"`, `"1/3 lớn hơn 1/2 đâu có đúng"` | bé bác bỏ → bé đúng | Phủ định đứng sau |
+| `"1/2 lớn hơn 1/3 đâu có sai"`, `"1/2 lớn hơn 1/3 đâu phải nhỏ hơn"`, `"1/2 lớn hơn 1/3 nhầm sao được"` | khẳng định → bé đúng | "đâu có sai", "đâu phải", "nhầm sao", "sai đâu" không bác điều vừa nói |
+| `"1/3 lớn hơn 1/2 đúng ko"`, `"1/3 lớn hơn hay bé hơn 1/2"`, `"1/2 hay 1/3 lớn hơn"`, `"1/2 lớn hơn 1/3 là sai hả Bơ?"` | câu hỏi → không phải khẳng định | |
+| `"1/3 cái bánh ít hơn 1/2 cái bánh"` | `1/3 < 1/2`, bé đúng | Tên vật đi liền phân số được bỏ qua |
+| `"1/2 cái bánh nhỏ bé hơn 1/3 cái bánh to"`, `"1/3 quả dưa lớn hơn 1/2 quả cam"` | không có mệnh đề | Hai vật khác cỡ hoặc khác loại thì không phải so sánh hai phân số |
+
+Mỗi câu về thái độ trong bảng chạy ở bốn dạng: gõ có dấu câu; đọc thành lời, không dấu câu; và hai dạng đó bỏ dấu tiếng Việt. Câu lặp dài 500 ký tự phải đọc xong dưới 20 ms.
+
+**Giới hạn đã biết:** *"1/3 thua 1/2"* không đọc được (không ghi gì). *"1/3 lớn hơn 1/2 hay 1/2 lớn hơn 1/3"* là câu hỏi nhưng vẫn đọc thành hai khẳng định. *"Không phải 1/2 lớn hơn 1/3 hả Bơ?"* là câu hỏi ngược nhưng vẫn đọc là bác bỏ.
 
 **Thái độ của câu nói (`Claim.stance`):** mỗi mệnh đề mang một trong năm thái độ: khẳng định, bác bỏ, trích lời Bơ, hỏi, giả định. Chỉ hai loại đầu được dùng làm bằng chứng. Thiếu bước này, pha Bắt lỗi AI sẽ phạt đúng em bé bắt lỗi giỏi nhất, vì em nhắc lại câu sai của Bơ để bác nó.
 
@@ -1588,7 +1607,7 @@ Với mọi loại KU: mệnh đề **sai** khớp detector → `taught_wrong(mc
 
 #### 11.3.3. Stock lines + TTS cache ≥ 50% lượt
 
-**Kho câu soạn sẵn** đặt tại `content/stock_lines.yaml`. Giáo viên cố vấn duyệt, có `content_version`, **không chứa biến** (không `{nickname}`) và **dùng 1 bộ xưng hô trung tính duy nhất** (xưng *"Bơ"*, gọi *"bạn nhỏ"* / *"chuyên gia nhí"*, xóa toàn bộ đại từ giới tính khỏi ~120 câu tĩnh) để audio dùng chung cho mọi bé, không nhân đôi file.
+**Kho câu soạn sẵn** đặt tại `content/stock_lines.yaml`. Giáo viên cố vấn duyệt, có `content_version`, **không chứa biến** (không `{nickname}`) và **dùng 1 bộ xưng hô trung tính duy nhất** (xưng *"Bơ"*, gọi *"bạn nhỏ"* / *"chuyên gia nhí"*, xóa toàn bộ đại từ giới tính khỏi các câu tĩnh) để audio dùng chung cho mọi bé, không nhân đôi file.
 
 ```yaml
 - id: FILLER_01
@@ -1609,17 +1628,20 @@ Với mọi loại KU: mệnh đề **sai** khớp detector → `taught_wrong(mc
 | `ask_repeat`, `ask_rephrase`, `nudge`, `ask_widget_meaning` | 6 + 3 + 4 + 3 | Nghe không rõ, nghe rõ mà chưa hiểu (kể cả khi gõ hay tô hình), im lặng, Widget chưa kèm lời |
 | `ask_example`, `ask_naive_generic`, `echo_check` | 6 + 6 + 4 | `TEACHING` |
 | `redirect`, `redirect_firm`, `refuse_help` | 6 + 3 + 4 | Ngoại lệ |
+| `stuck_hint`, `stuck_draw`, `stuck_next` | 3 + 3 + 2 | Bé bí lần 1, 2, 3 (§11.1.6) |
 | `safety_pii`, `safety_distress`, `safety_abuse` | 3 + 1 + 1 | An toàn (§11.7.2) |
 | `challenge_announce`, `challenge_probe`, `truth_card_lead` | 3 + 4 + 3 | `CHALLENGE` |
 | `reinforce_prompt`, `reinforce_retry`, `praise_ack` | 3 + 3 + 8 | `REINFORCE`, khen nhận |
 | `quiz_react_*`, `quiz_teach_now`, `quiz_move_on`, `repair_*` | 10 + 2 + 3 + 4 | `QUIZ` |
 | `summary_frame`, `ai_lesson_1…3` | 3 + 2 × 3 | `SUMMARY` (chọn tất định theo khoảnh khắc trong phiên, §1.5.4) |
 | `notebook_forgot`, `pause_bye`, `error_sorry` | 2 + 2 + 2 | Sổ tay, tạm dừng, lỗi mạng |
-| **Tổng** | **126 câu** | 38 nhóm; câu mở bài, câu hỏi ngây ngô và Thẻ Sự Thật nằm trong nội dung từng khái niệm, dựng thêm 30 file |
+| **Tổng** | **134 câu** | 41 nhóm; câu mở bài, câu hỏi ngây ngô và Thẻ Sự Thật nằm trong nội dung từng khái niệm, dựng thêm 30 file |
 
 `content/audit.py` (luật S1–S6) kiểm số câu tối thiểu, câu không chứa biến, không đại từ đoán giới tính, không chứa mệnh đề toán.
 
 **Quy trình build:** `scripts/build_stock_tts.py` đọc YAML, gọi TTS một lần (đang dùng `--provider local`), xuất `web/public/audio/stock/{voice_id}/{line_id}.mp3` (và `/audio/{anchor,ku,fake}/{voice_id}/`, `/audio/cards/narrator_v1/`) làm **tài sản tĩnh** của PWA, kèm `/audio/manifest.json` ghi hash của giọng và lời thoại. Sửa lời hay đổi giọng thì chạy lại script: câu không đổi giữ nguyên, câu bỏ đi thì xóa file; `tests/test_stock_audio.py` chặn khi quên. Client chỉ tải file có trong manifest; câu chưa có tiếng thì vẫn hiện chữ và giữ nhịp theo thời gian đọc. Không dùng S3. Audio của `knowledge_cards` (giọng người dẫn) dựng theo cùng cách khi phát hành nội dung.
+
+**Chọn biến thể:** tất định, theo `số thứ tự lượt + số buổi trước của bé` (không tính phiên trình diễn), né các câu vừa dùng trong phiên. Nhờ cộng số buổi, buổi sau không mở đầu bằng đúng câu của buổi trước.
 
 **Đo chỉ tiêu ≥ 50%:** `stock_hit_ratio = (số lượt Bơ/system dùng stock_line_id) / (tổng lượt Bơ/system)`, tính trên mỗi phiên từ `turns`, ghi log JSON có cấu trúc (`event = 'session_stock_ratio'`; đẩy vào `analytics_events` từ GĐ2). Ở M4 phải đạt trung vị ≥ 0,5. Nếu chưa đạt, mở rộng biến thể `ask_example` / `praise_ack`.
 
@@ -1646,7 +1668,7 @@ Mọi lần thay thế ghi `turns.stock_line_id`, `safety_events(stage = 'output
 #### 11.4.1. Bộ nhớ có cấu trúc
 
 - Mỗi khái niệm có **3–5 KU** cố định (`knowledge_units`). Một số KU được đánh dấu `is_core`.
-- `student_memory_items` có **đúng 1 dòng / (`ai_student_id`, `ku_id`)**, tồn tại **xuyên phiên**: Bơ "nhớ" những gì bé đã dạy từ các buổi trước. Đây là cơ sở cho câu ôn khái niệm trước.
+- `student_memory_items` có **đúng 1 dòng / (`ai_student_id`, `ku_id`)**, tồn tại **xuyên phiên**: Bơ "nhớ" những gì bé đã dạy từ các buổi trước. Đây là cơ sở để chọn câu ôn (§11.4.2).
 
 | Cột | Ý nghĩa |
 |---|---|
@@ -1656,6 +1678,8 @@ Mọi lần thay thế ghi `turns.stock_line_id`, `safety_events(stage = 'output
 | `updated_by` | `analyzer` · `math_check` · `student_notebook_fix` · `reinforce` · `quiz_repair` |
 | `effective_from_session_id` | Đánh dấu mốc phiên hiệu lực (dùng cho `quiz_repair` áp ở buổi sau, không chấm ngược bài thi vừa làm) |
 | `last_session_id`, `source_turn_seq` | Phiên và số lượt của bằng chứng gần nhất: để gate chỉ đếm điều dạy trong phiên này, và để kết quả chấm về muộn không ghi đè lượt mới hơn |
+
+**Giữ lời giảng hay nhất:** bé giảng trọn quy tắc ở `TEACHING`, tới `REINFORCE` hay `QUIZ_REPAIR` thường chỉ nói *"1/3 bé hơn 1/2"*. Cùng buổi mà KU đã `taught_correct` thì câu nói lại chỉ cập nhật `source_turn_seq`, còn `evidence_quote` giữ lời cũ, kể cả khi `math_check` hay Analyzer cũng ghi nhận câu đó (mọi cập nhật `taught_correct` ở hai bước này mang `updated_by` là `reinforce` / `quiz_repair`). Nhờ vậy Sổ tay, lời Bơ giải thích và báo cáo trích đúng lời giảng. KU đang sai, mờ hoặc chưa dạy thì ghi câu mới như thường. Lời giảng sống lâu hơn `source_turn_id` của nó, nên khi chấm nền phát hiện tín hiệu an toàn (V6), câu đó bị xóa khỏi Sổ tay theo cả lượt lẫn nội dung.
 
 **Ánh xạ hiển thị trên Sổ tay Bơ:**
 
@@ -1669,7 +1693,20 @@ Khi chuyển `content_version`, memory được ánh xạ sang KU mới theo `kn
 
 #### 11.4.2. Chọn câu Quiz (tất định)
 
-**Thành phần:** 2–3 câu MCQ = **1–2 câu của khái niệm hiện tại + 1 câu ôn** từ `concepts.prerequisite_concept_id` (nếu có). Với khái niệm đầu tiên `khai-niem-phan-so`, cả 3 câu thuộc khái niệm hiện tại.
+**Thành phần:** 2–3 câu MCQ = **1–2 câu của khái niệm hiện tại + 1 câu ôn**. Bài để ôn do `pick_review` chọn lúc mở phiên và khóa ở `sessions.review_concept_id`:
+
+```python
+def pick_review(concept, lessons, memory) -> Concept | None:
+    # Chỉ xét bài đứng trước (order_index nhỏ hơn) và đã có ít nhất một KU khác not_taught
+    taught = [c for c in lessons if c.order_index < concept.order_index
+              and any(status_of(memory, k.id) != NOT_TAUGHT for k in c.kus)]
+    def rank(c):                       # bài có KU sai/mờ → bài tiên quyết → bài gần nhất
+        fuzzy = any(status_of(memory, k.id) in (WRONG, UNCLEAR) for k in c.kus)
+        return (not fuzzy, c.id != concept.prerequisite_id, -c.order_index)
+    return min(taught, key=rank, default=None)
+```
+
+Bé chưa dạy bài nào đứng trước thì không có câu ôn, cả 3 câu thuộc khái niệm hiện tại. Nếu vẫn hỏi bài tiên quyết, bé dạy đúng hết vẫn thấy Bơ chỉ làm được 2/3, và bài chưa học lại bị ghi là "Đang mờ".
 
 ```python
 def select_quiz_items(memory, concept, review=None, recent_item_ids=()) -> list[PickedItem]:
@@ -1694,7 +1731,7 @@ def select_quiz_items(memory, concept, review=None, recent_item_ids=()) -> list[
     return picked[:3]
 ```
 
-`recent_item_ids` là các câu đã ra trong **3 phiên gần nhất**: câu cũ xếp sau câu mới cùng mức ưu tiên, để buổi thứ hai không lặp lại y nguyên bộ câu. Vì vậy mỗi KU lõi cần ít nhất 2 câu quiz (luật A15).
+`recent_item_ids` là các câu đã ra trong **3 phiên gần nhất** (không tính phiên trình diễn): câu cũ xếp sau câu mới cùng mức ưu tiên, để buổi thứ hai không lặp lại y nguyên bộ câu. Vì vậy mỗi KU lõi cần ít nhất 2 câu quiz (luật A15).
 
 #### 11.4.3. Chốt đáp án của Bơ (100% code)
 
@@ -1739,7 +1776,7 @@ def decide_bo_answer(item: QuizItem, memory: dict, ku_orders: dict[UUID, int]) -
 
 #### 11.4.5. Tách `kid_verification_signal`
 
-1. Sau khi Bơ trả lời, UI hiện 2 nút **"Bơ làm đúng"** / **"Bơ làm sai"** và 1 nút nhỏ "Bỏ qua" (`verify_mode = judge`). Khi Bơ trả lời *"chưa được dạy phần này"* thì **không hỏi** đúng/sai, vì câu đó trung thực nên bấm nút nào cũng hợp lý: UI hiện "Dạy Bơ ngay" (`verify_mode = teach_now`), và câu này không tính vào kỹ năng kiểm chứng.
+1. Sau khi Bơ trả lời, UI hiện 2 nút **"Bơ làm đúng"** / **"Bơ làm sai"** và 1 nút nhỏ **"Mình chưa chắc"** (`verify_mode = judge`, tín hiệu `skipped`). Khi Bơ trả lời *"chưa được dạy phần này"* thì **không hỏi** đúng/sai, vì câu đó trung thực nên bấm nút nào cũng hợp lý: UI hiện "Dạy Bơ ngay" (`verify_mode = teach_now`), và câu này không tính vào kỹ năng kiểm chứng.
 2. `POST /sessions/{id}/quiz/{item_id}/verify` ghi `quiz_attempts.kid_verification_signal ∈ {correct, wrong, skipped}`. Cột sinh `kid_verification_accurate = (signal = 'correct') = bo_is_correct` (NULL nếu `skipped`).
 3. Đi tiếp theo bảng ở §11.4.6. **Lời giải thích** ở `QUIZ_REPAIR` cập nhật `student_memory_items` với `updated_by = 'quiz_repair'` và chỉ có tác dụng từ **buổi sau** (không chấm lại câu thi đã khóa snapshot).
 4. **Bất biến:** `kid_verification_signal` **không bao giờ** được đọc bởi `gate_passed`, `select_quiz_items` hay `decide_bo_answer`. Tín hiệu này chỉ đi vào báo cáo (kỹ năng kiểm chứng AI), log sự kiện và CSV *(từ GĐ2 đẩy vào `analytics_events`)*.
@@ -1761,14 +1798,15 @@ def decide_bo_answer(item: QuizItem, memory: dict, ku_orders: dict[UUID, int]) -
 | Bơ | Bé chấm | Tiếp theo | `next` |
 |---|---|---|---|
 | Sai | "Bơ làm sai" | Bé giảng lại → **thẻ** → câu kế | `repair_prompt` |
-| Sai | "Bơ làm đúng" hoặc bỏ qua | **Thẻ hiện ngay** (bé có thể đang hiểu sai giống Bơ) → bé nói lại | `truth_card` |
+| Sai | "Bơ làm đúng" hoặc "Mình chưa chắc" | **Thẻ hiện ngay** (bé có thể đang hiểu sai giống Bơ) → bé nói lại | `truth_card` |
 | Chưa được dạy | (không hỏi) | Bé dạy ngay → **thẻ** → câu kế | `repair_prompt` |
-| Đúng | "Bơ làm sai" | Xem thẻ để đối chiếu, không bắt giảng lại, không nói "bạn sai" | `truth_card` |
-| Đúng | "Bơ làm đúng" hoặc bỏ qua | Câu kế | `next_item` / `summary` |
+| Đúng | "Bơ làm sai" hoặc "Mình chưa chắc" | Xem thẻ để đối chiếu, không bắt giảng lại, không nói "bạn sai" | `truth_card` |
+| Đúng | "Bơ làm đúng" | Câu kế | `next_item` / `summary` |
 
 - Giảng lại tối đa **2 lần**; lần đầu chưa đạt thì thẻ hiện để bé dựa vào đó nói lại. Hết 2 lần thì sang câu kế, ghi `repair_status = 'skipped'`.
 - Thẻ hiện là thẻ của KU mà câu hỏi kiểm tra; đáp án đúng (`correct_option_id`) chỉ xuất hiện trong response **sau** khi thẻ đã hiện hoặc câu đã khép.
-- Phiên chạm trần lượt/thời gian vẫn hiện thẻ trước khi kết thúc.
+- "Mình chưa chắc" (`skipped`) là lúc bé cần thẻ nhất nên thẻ luôn hiện, kể cả khi Bơ đúng (`repair_status = 'none'`, câu dẫn `quiz_react_check_card`). Tín hiệu này vẫn không tính vào kỹ năng kiểm chứng.
+- Phiên chạm trần lượt/thời gian vẫn hiện thẻ của câu Bơ làm sai trước khi kết thúc; câu Bơ làm đúng mà bé chưa chắc thì đi tiếp luôn.
 
 ---
 
@@ -1783,15 +1821,16 @@ def pick_fake_fact(concept_id, memory, history) -> Misconception | None:
                   if (mem := memory.get(m.ku_id)) and mem.status == "taught_correct"]
     if not candidates:
         return None                                                # S3 chuyển HINT_REVIEW (không tạo challenge fake_fact)
-    used = history.misconception_ids_used(last_n_sessions=3)       # tránh lặp lại
-    return sorted(candidates, key=lambda m: (m.id in used, m.difficulty, m.code))[0]
+    used = history.misconception_ids_used()                        # buổi gần nhất trước, không tính phiên trình diễn
+    ago = {m.id: used.index(m.id) if m.id in used else len(used) for m in candidates}
+    return min(candidates, key=lambda m: (-ago[m.id], m.difficulty, m.code))   # chưa dùng, rồi lâu chưa dùng nhất
 ```
 
 **Ràng buộc an toàn sư phạm:**
 - Tối đa **1** `FAKE_FACT` mỗi phiên (DB: `challenges.session_id UNIQUE`).
 - Chỉ lấy từ `misconceptions(type = 'fake_fact')` **thuộc Toán học, đã duyệt**. Cấm tuyệt đối sai ngoài môn học.
 - `FAKE_FACT` được phát **nguyên văn** từ `misconceptions.statement` (MVP tắt diễn đạt lại bằng LLM) để chắc chắn lỗi nằm trong thư viện đã duyệt.
-- **Báo trước cho người mới:** nếu bé chưa có `challenges` nào ở mode `fake_fact` (`sessions.is_first_challenge = true`), bật bước `CHALLENGE_ANNOUNCE` với biểu tượng kính lúp và stock *"Chế độ Thám tử AI bật nè!"*. Từ phiên thứ 2, vẫn hiện icon nhưng không phát câu báo dài.
+- **Báo trước cho người mới:** nếu bé chưa có `challenges` nào ở mode `fake_fact` trong buổi thật (`sessions.is_first_challenge = true`), bật bước `CHALLENGE_ANNOUNCE` với biểu tượng kính lúp và stock *"Chế độ Thám tử AI bật nè!"*. Từ phiên thứ 2, vẫn hiện icon nhưng không phát câu báo dài.
 
 #### 11.5.2. Đánh giá `caught_level`
 
@@ -1889,7 +1928,7 @@ Model nghe dùng trước đó (`hynt/Zipformer-30M-RNNT-6000h`) ghi CC BY-NC-ND
 **Nói:**
 
 1. `voice/spoken.py` đổi chữ trên màn thành lời đọc bằng luật: `1/4` → "một phần tư", `>` → "lớn hơn", `111` → "một một một", "AI" → "ây ai".
-2. Bơ nâng cao độ 1,22 lần cho giống trẻ nhỏ; Thẻ Sự Thật trầm và chậm hơn (0,94) để nghe ra là người khác nói.
+2. Bơ nâng cao độ 1,12 lần (chủ dự án nghe ba mức 1,12, 1,22, 1,32 rồi chọn); nâng nhiều hơn thì giống nhân vật hoạt hình nhưng dễ méo thanh; Thẻ Sự Thật trầm và chậm hơn (0,94) để nghe ra là người khác nói.
 3. Âm tiết không có trong bảng: biệt danh lạ đọc thành "bạn nhỏ"; từ lạ khác thì cả câu chỉ hiện chữ, không đọc thiếu từ. Từ đó không vào log.
 4. Mỗi câu mất khoảng 0,3 giây trên một nhân CPU; cả hai model chiếm khoảng 700 MB RAM của API. Thời gian này không tính vào hạn 4 giây của LLM Speaker.
 5. Hai câu ghép riêng cho từng bé nằm ngoài SSE: lời Bơ giải thích đáp án quiz và câu tổng kết. Client lấy tiếng bằng `GET /sessions/{id}/voice/{line}` (`line` là mã câu quiz hoặc `summary`). Server tự lấy chữ từ phiên, trả `audio/mpeg` hoặc `204` khi không đọc được hay hết ngân sách; chữ vẫn hiện ngay, không chờ tiếng.
@@ -2037,7 +2076,7 @@ Toàn bộ danh sách 20 ca phân theo 5 nhóm chuẩn (xin làm hộ/rò đáp 
 
 #### 11.8.1. Báo cáo văn bản cho phụ huynh (P0)
 
-Do **Post-session Async Job** sinh ra sau `POST /end`. Job chạy in-process (`asyncio`). Khi khởi động lại, job quét các `sessions` đã `ended_at` mà chưa có `reports` để chạy bù (idempotent theo `reports.session_id UNIQUE`).
+Do **Post-session Async Job** sinh ra sau `POST /end`. Job chạy in-process (`asyncio`). Khi khởi động lại, job quét các `sessions` đã `ended_at` mà chưa có `reports` để chạy bù (idempotent theo `reports.session_id UNIQUE`). Phiên trình diễn (`is_demo`) không có báo cáo, trừ khi có `distress_signal` (§21).
 
 **Các bước (MVP bỏ Grader LLM async để giữ chi phí ≤ 3.000đ và giảm tải backend):**
 1. Tổng hợp trực tiếp từ `student_memory_items`, `challenges`, `quiz_attempts`, `turns` (`duration_minutes`, số lượt `skipped_low_evidence`, `gate_timeout`).
@@ -2920,7 +2959,7 @@ Nếu caller là bé, mỗi concept có thêm `"practice_level": "chua_hoc|dang_
 ```json
 { "concept_code": "so-sanh-phan-so", "input_mode": "voice_ptt", "replace_paused": false, "demo": false }
 ```
-`replace_paused: true` đóng phiên còn mở hoặc tạm dừng của khái niệm khác thay vì trả `409`. Lỗi `409` kèm `details.truth_card` khi phiên cũ còn câu sai của Bơ chưa đính chính, để hộp thoại hiện thẻ trước khi bé bỏ phiên đó. `demo: true` chỉ có tác dụng khi server bật `DEMO_MODE`. `class_invite_code` vẫn được nhận (tùy chọn) để gắn phiên với lớp.
+`replace_paused: true` đóng phiên còn mở hoặc tạm dừng của khái niệm khác thay vì trả `409`. Lỗi `409` kèm `details.truth_card` khi phiên cũ còn câu sai của Bơ chưa đính chính, để hộp thoại hiện thẻ trước khi bé bỏ phiên đó. `demo: true` chỉ có tác dụng khi server bật `DEMO_MODE`; phiên này khác buổi thật ở chỗ nào: §21. `class_invite_code` vẫn được nhận (tùy chọn) để gắn phiên với lớp.
 
 Response dưới đây rút gọn; bản đủ còn có `phase_step`, `concept`, `bo_lines`, `fake_fact`, `truth_card`, `can_skip_reinforce`, `quiz`, `summary`, `is_demo` để màn học dựng lại đúng chỗ khi tải lại trang. `fake_fact` là câu Bơ nói mà bé đang xét, chỉ có ở `CHALLENGE_ACTIVE`. Tải lại ở `SUMMARY` khi chưa xem tổng kết thì trả lại chính phiên đó, không mở phiên mới.
 
@@ -3205,7 +3244,7 @@ Giá trị `next`: `repair_prompt` (bé giảng lại qua `POST /turn`, khi đó
 { "reason": "completed" }
 ```
 
-`reason ∈ {completed, user_exit, abandoned}`. Với `user_exit`, phiên chuyển `PAUSED` (`resume_expires_at = now() + 24h`) và **chưa** tạo báo cáo; nếu Bơ còn câu sai chưa đính chính thì response kèm `truth_card` để client hiện trước khi rời màn. Bé nghỉ khi đang nhìn một câu quiz chưa chấm thì client gửi thêm `quiz_item_id` của câu đó (S16). `abandoned` *(v2.3)* là bé chọn học bài khác: đóng hẳn, có báo cáo `partial`.
+`reason ∈ {completed, user_exit, abandoned}`. Với `user_exit`, phiên chuyển `PAUSED` (`resume_expires_at = now() + 24h`) và **chưa** tạo báo cáo; nếu Bơ còn câu sai chưa đính chính thì response kèm `truth_card` để client hiện trước khi rời màn. Bé nghỉ khi đang nhìn một câu quiz chưa chấm thì client gửi thêm `quiz_item_id` của câu đó (S16). `abandoned` *(v2.3)* là bé chọn học bài khác: đóng hẳn, có báo cáo `partial`. `report` là `null` khi phiên chưa đóng, và với phiên trình diễn (§21).
 
 **202 Accepted**
 ```json
@@ -4031,6 +4070,12 @@ Báo cáo số trẻ tăng/giữ/giảm số câu đúng, điểm từng câu v�
 | **00:55–01:40 — Live PTT trên `DEMO_MODE` (45 giây)** | Bật cờ `DEMO_MODE` (`sessions.is_demo = true`, phiên được **seed sẵn tại pha `CHALLENGE_ACTIVE`** đã đạt gate và bỏ qua bước `CHALLENGE_ANNOUNCE`): diễn viên đóng vai học sinh đi **1 lượt bắt lỗi → mở Thẻ Sự Thật → nói lại ngắn → 1 câu Quiz + kiểm chứng**. | Dùng PTT hoặc gõ. **Giây thứ 15** của phần live mà Bơ chưa trả lời: bấm sang video backup **30 giây** (15 + 30 = đúng 45 giây). Live vẫn chạy nhưng chậm: cắt ở **giây thứ 40**, sang thẳng phần báo cáo. *(v2.2 ghi backup 90 giây; cộng với 55 giây video và 40 giây chờ là vượt 120 giây.)* |
 | **01:40–02:00 — Báo cáo & CSV (20 giây)** | Mở **báo cáo text P0** của phụ huynh + ảnh/mẫu **file CSV lớp học** (ẩn danh). | Không phụ thuộc Voice Note hay audio trực tiếp ở bước này (nếu P1 sẵn sàng chỉ dùng làm phần thưởng phụ nếu còn dư giây). |
 
+**Phiên trình diễn (`is_demo`) khác buổi thật ở đâu:**
+
+- **Lần tập nào cũng bắt đầu giống hệt nhau.** Lúc mở phiên, mọi KU của bài về cùng một trạng thái: KU quy tắc và KU của câu Bơ nói sai là `taught_correct` và không có `evidence_quote`, KU còn lại là `not_taught`. Không có câu ôn, không xoay câu quiz hay câu soạn sẵn theo các buổi trước. Vì ký ức bài này của hồ sơ bị đặt lại, hãy trình diễn bằng một hồ sơ hư cấu riêng.
+- **Không để lại dấu trong buổi thật.** Phiên trình diễn không tính vào "3 phiên gần nhất", vào các câu Bơ đã nói sai, hay vào lần đầu làm thám tử; không vào CSV.
+- **Không sinh báo cáo** ở cả ba đường (đóng phiên, job sau phiên, quét bù), để không có báo cáo khen một buổi mà bé không giảng gì. **Ngoại lệ an toàn:** trẻ thật có thể bấm nhầm nút này, nên phiên có `distress_signal` vẫn có báo cáo kèm `safety_notice` như thường. `abuse_signal` vẫn chỉ đi đường người phụ trách an toàn (§11.7.2).
+
 ### Runbook 3 chế độ hỏng sân khấu
 
 | Sự cố | Chuyển chế độ | Thao tác tại chỗ | Câu dẫn ngắn |
@@ -4318,7 +4363,6 @@ Cách nói:
 Theo action:
 - ASK_NAIVE: hỏi một câu dựa trên naive_prompt để bạn nhỏ giải thích thêm.
 - ASK_EXAMPLE: xin một ví dụ cụ thể, không tự đưa ví dụ.
-- ECHO_CHECK: nhắc lại ngắn điều bạn nhỏ vừa nói và hỏi Bơ nhớ vậy đúng chưa.
 - UNDERSTOOD: nhắc lại điều bạn nhỏ vừa dạy bằng lời của Bơ, không thêm gì mới.
 
 Chỉ trả về lời thoại của Bơ.
