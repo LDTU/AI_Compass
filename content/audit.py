@@ -145,7 +145,7 @@ def audit_bundle(b: Bundle) -> list[Finding]:
         if card.reinforce_widget_json and card.reinforce_widget_json.target_shaded > card.reinforce_widget_json.parts:
             fail("A9", where, "tô nhiều hơn số phần")
         if "chờ" in card.source_ref:
-            warn("A8", where, "source_ref chưa có số trang")
+            warn("A8", where, "số trang SGK chờ ghi hoặc đối chiếu")
 
     for q in b.quiz_items:
         where = q.quiz_item_id

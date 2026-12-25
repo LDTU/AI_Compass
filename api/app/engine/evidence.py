@@ -7,7 +7,7 @@ from fractions import Fraction
 from uuid import UUID
 
 from app.engine.analyzer import TurnAnalysis, claims_for_ku, detect_misconception
-from app.engine.math_check import Claim, child_is_right, normalize
+from app.engine.math_check import Claim, child_is_right, extract_claims
 from app.engine.types import (
     CORRECT,
     NOT_TAUGHT,
@@ -85,9 +85,11 @@ def merge(current: MemoryItem, u: MemoryUpdate, session_id: UUID) -> MemoryItem:
 
 
 def widget_matches(shaded: int, parts: int, card: KnowledgeCard | None) -> bool:
-    """Bé tô lại một phân số có trên thẻ. Thẻ so sánh vẽ hai thanh nên thanh nào cũng được."""
+    """Bé tô lại phân số của thẻ. Thẻ so sánh vẽ hai thanh nên thanh nào cũng được; thẻ cộng, trừ thì phải là kết quả."""
     if card is None or not card.reinforce_widget:
         return False
     target = card.reinforce_widget
-    shown = [f.value for f in normalize(card.example_text)[1] if f.valid]
-    return Fraction(shaded, parts) in (Fraction(target["target_shaded"], target["parts"]), *shown)
+    claims = extract_claims(card.example_text)
+    sums = any(c.kind in ("add", "sub") for c in claims)
+    sides = [f.value for c in claims if c.op in ("<", ">") and not sums for f in (c.left, c.right) if f]
+    return Fraction(shaded, parts) in (Fraction(target["target_shaded"], target["parts"]), *sides)

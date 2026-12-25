@@ -10,7 +10,7 @@
 > - **Mastery Gate chỉ đếm điều bé dạy trong phiên này** (§11.1.3), để buổi ôn không nhảy thẳng vào thử thách.
 > - **Tín hiệu nghi bị xâm hại không tự báo cho phụ huynh** (§11.7.2): người gây hại có thể chính là người nhận tin.
 > - **Bổ sung các endpoint còn thiếu** để ứng dụng thật sự dùng được: đăng ký, hồ sơ bé, lớp, tải lại phiên (§13.14). Stack giao diện chốt theo số đo bundle (§14.5). Cập nhật văn bản pháp lý mới (§15.1).
-> - Nội dung 3 khái niệm trong repo là **bản nháp `0.1.0`, chưa có giáo viên duyệt**; bản `prod` từ chối phục vụ.
+> - Nội dung trong repo (`content_version 0.4.0`: 3 khái niệm của MVP và 3 bài thêm để chạy thử, §1.3) là **bản nháp, chưa có giáo viên duyệt**; bản `prod` từ chối phục vụ.
 >
 > **Thay đổi của v2.2 so với v2.1:**
 > - **Mục 1.5 (mới) — Quyết định concept:** lộ trình bám SGK (đội không tự đặt thứ tự bài); nội dung từng bài do đội + giáo viên cố vấn soạn; giáo viên **chọn và giao**, phụ huynh **không tải đề**; app là **bài củng cố sau giờ học**, không dạy bài mới; định vị lại mảng AI: **"hiểu và kiểm chứng AI qua môn học"**, không phải "dạy bé sử dụng AI".
@@ -135,6 +135,16 @@ MVP chọn ** Toán 4 — Phân số** vì đây là vùng kiến thức có: (a
 | 3 | `phan-so-bang-nhau-rut-gon` | Phân số bằng nhau & rút gọn | Nhân/chia cả tử và mẫu cho cùng số khác 0; rút gọn phân số | "Rút gọn bằng cách trừ"; "chỉ chia tử số" | Giải thích được vì sao `2/4 = 1/2` và sửa được câu Bơ làm sai |
 
 **Nguyên tắc xây dựng:** làm **vertical slice Khái niệm 1** trọn vòng (nội dung → state machine → quiz → báo cáo) trước, rồi mới **nhân bản** sang Khái niệm 2 và 3. Không bao giờ làm song song 3 khái niệm ở mức "nửa vời": một khái niệm chạy thật quan trọng hơn ba khái niệm demo.
+
+**Ba bài thêm để chạy thử (từ `content_version 0.4.0`).** Soạn theo SGK Toán 4 Kết nối tri thức, tập 2, để xem lõi sản phẩm có chạy được với phép tính hay không. Chúng **không nằm trong cam kết MVP**: giờ duyệt của giáo viên, pilot và tiêu chí §1.4 vẫn tính trên 3 khái niệm ở bảng trên.
+
+| # | `concept_id` | Bài trong SGK | Knowledge Units | Lỗi sai điển hình |
+|---|---|---|---|---|
+| 4 | `quy-dong-mau-so` | Bài 57 | Quy đồng là gì; chọn mẫu số chung; quy đồng được hai phân số | "Chỉ đổi mẫu số, tử số giữ nguyên" |
+| 5 | `phep-cong-phan-so` | Bài 60 | Cộng cùng mẫu; cộng khác mẫu; nêu được ví dụ đúng | "Cộng luôn mẫu số với mẫu số" |
+| 6 | `phep-tru-phan-so` | Bài 61 | Trừ cùng mẫu; trừ khác mẫu; nêu được ví dụ đúng | "Lấy tử trừ tử, mẫu trừ mẫu" |
+
+Lớp 4 chỉ học trường hợp mẫu số này chia hết cho mẫu số kia, nên mọi ví dụ trong ba bài đều thuộc trường hợp đó. Số bài và số trang lấy từ trang giải bài tập, chưa đối chiếu với sách giấy.
 
 Mỗi khái niệm có **3–5 KU cố định** trong YAML, gắn `content_version` và `textbook_series`. Mọi bảng nội dung (`knowledge_units`, `misconceptions`, `knowledge_cards`, `quiz_items`) là **kho tĩnh đã duyệt**, không sinh tại runtime.
 
@@ -1338,7 +1348,7 @@ Schema gửi nhà cung cấp lược bỏ `minItems/maxItems/pattern` (thay bằ
 | V6 | `safety = true` | Ghi `safety_events` (stage `analyzer`, `category = 'abuse_signal'`, `action_taken = 'routed_to_safeguarding'`), phiên → `SAFETY_PAUSED`. Analyzer không phân biệt được loại tín hiệu nên xử theo nhánh thận trọng nhất (§11.7.2) |
 | V7 | `idea` ≠ `full` nhưng `st` là `taught_correct` hoặc `taught_wrong` | Hạ xuống `unclear`: bé chưa nói trọn ý thì chưa kết luận đúng hay sai |
 | V8 | `gist` có phép tính (nhân, chia, cộng, trừ) hoặc tên phần (tử, mẫu) mà lời bé không có, kể cả bằng từ khác ("trên", "cắt", "thêm", "cả hai"…) | Hạ xuống `unclear`: model đã đoán hộ, ví dụ "cùng mẫu thì so sánh bình thường" bị viết lại thành "cùng mẫu thì so tử số" |
-| V9 | Bé gọi tên trường hợp ("rút gọn", "cùng mẫu", "tử giống nhau"…) mà KU model chọn không thuộc trường hợp đó, theo `claim_kinds` (§11.2.6) | Bỏ phần tử đó: bé nói "rút gọn là chia cả hai số" thì không tính là đã dạy KU "Chia cả tử số và mẫu số" |
+| V9 | Bé gọi tên trường hợp ("rút gọn", "cùng mẫu", "tử giống nhau"…) mà KU model chọn không thuộc trường hợp đó, theo `claim_kinds` (§11.2.6) | Bỏ phần tử đó: bé nói "rút gọn là chia cả hai số" thì không tính là đã dạy KU "Chia cả tử số và mẫu số". "Đổi cho cùng mẫu rồi cộng" là nói về hai phân số khác mẫu |
 
 **Luật hợp nhất trạng thái memory:**
 
@@ -1430,7 +1440,7 @@ REDUCE  = re.compile(r"(\d+/\d+)\s*rút gọn\s*(?:được|thành|là|ra)\s*(\d
 
 @dataclass
 class Claim:
-    kind: str                 # "compare" | "reduce_step" | "reduce_full" | "irreducible" | "shade"
+    kind: str                 # "compare" | "reduce_step" | "reduce_full" | "irreducible" | "shade" | "add" | "sub"
     left: RawFraction
     op: str | None = None
     right: RawFraction | None = None
@@ -1448,6 +1458,8 @@ def verify(c: Claim) -> bool | str | None:
         return c.left.value == c.right.value and c.right.den < c.left.den
     if c.kind == "reduce_full" and c.right is not None:
         return c.left.value == c.right.value and c.right.is_reduced and c.right.den < c.left.den
+    if c.kind in ("add", "sub") and c.right is not None and c.target is not None:   # left ± right = target
+        return c.left.value + (1 if c.kind == "add" else -1) * c.right.value == c.target.value
     if c.kind == "irreducible":
         return c.left.is_reduced
     if c.kind == "shade" and c.target is not None and c.target.valid:
@@ -1466,6 +1478,9 @@ def verify(c: Claim) -> bool | str | None:
 | `REDUCE_BY_SUBTRACTION` | `phan-so-bang-nhau-rut-gon` | `a/b → (a−k)/(b−k)` với cùng `k` |
 | `REDUCE_ONLY_ONE_SIDE` | `phan-so-bang-nhau-rut-gon` | Chỉ chia tử hoặc chỉ chia mẫu |
 | `EQUAL_BY_SAME_DIFFERENCE` | `phan-so-bang-nhau-rut-gon` | Cho rằng `1/2 = 2/3` vì "đều hơn nhau 1" |
+| `EQUAL_CLAIM_ORDER` | `quy-dong-mau-so` | Hai phân số bằng nhau mà bảo lớn hơn hay bé hơn (vd `3/6 > 1/2`) |
+| `OP_ON_DENOMINATORS` | `phep-cong-phan-so`, `phep-tru-phan-so` | Cộng hoặc trừ tử, rồi cộng hoặc trừ luôn mẫu (vd `1/5 + 2/5 = 3/10`). So theo giá trị, nên bé rút gọn tiếp vẫn nhận ra |
+| `OP_WITHOUT_COMMON_DEN` | `phep-cong-phan-so`, `phep-tru-phan-so` | Khác mẫu mà không quy đồng: cộng hoặc trừ tử, lấy một trong hai mẫu (vd `1/4 + 1/8 = 2/8`) |
 
 **Bảng test chuẩn hóa bắt buộc (`tests/test_math_check.py`):**
 
@@ -1491,7 +1506,12 @@ def verify(c: Claim) -> bool | str | None:
 | `"1/3 không lớn hơn 1/2"` | bé bác bỏ → bé đúng | |
 | `"1/3 có lớn hơn 1/2 không?"` | câu hỏi → không phải khẳng định | Không cập nhật bộ nhớ |
 | `"một phần ba không lớn hơn một phần hai"` | `1/3`, `1/2`, bé bác bỏ → bé đúng | "không" đứng sau số là phủ định, không bao giờ là chữ số 0 của "ba không" |
-| `"1/4 + 1/4 = 2/4"`, `"một và một phần hai bằng ba phần hai"` | không có mệnh đề so sánh | Số hạng của phép tính và phần lẻ của hỗn số không phải vế so sánh |
+| `"1/4 + 1/4 = 2/4"`, `"tổng của 1/4 và 1/4 là 2/4"` | mệnh đề `add`, `verify = True` | Số hạng của phép tính không phải một vế so sánh |
+| `"1/2 + 1/4 = 2/4 + 1/4 = 3/4"` | hai mệnh đề `add`, đều đúng | Mỗi bước được kiểm riêng, nên quy đồng nhầm ở giữa vẫn bị bắt |
+| `"1/5 + 2/5 = 3/10"` | `verify = False`, detector `OP_ON_DENOMINATORS` | |
+| `"một và một phần hai bằng ba phần hai"`, `"1/4 + 1/4 + 1/4 = 3/4"` | không có mệnh đề | Hỗn số, phép tính ba số hạng hay lẫn số tự nhiên: code không đọc, không phạt |
+| `"đổi 1/2 và 1/3 thành 3/6 và 2/6"` | `1/2 = 3/6`, `1/3 = 2/6` | Quy đồng là khẳng định hai phân số bằng nhau. "Đổi 1/2 thành 1/3 đi" là xin ví dụ khác nên không tính |
+| `"1/2 công 1/6 bằng 4/6"` | không có mệnh đề | Một từ lạ giữa hai phân số thường là dấu phép tính gõ hoặc nghe nhầm. Không được đọc thành `1/6 = 4/6` rồi ghi là bé dạy sai |
 | `"1/3 bé hơn 1/2, Bơ sai rồi"` và `"1/3 lớn hơn 1/2, Bơ sai rồi"` | bé đúng ở cả hai câu | Câu hiểu được hai cách (khẳng định, hoặc nhắc lại để bác) thì chọn cách mà bé đúng |
 
 **Thái độ của câu nói (`Claim.stance`):** mỗi mệnh đề mang một trong năm thái độ: khẳng định, bác bỏ, trích lời Bơ, hỏi, giả định. Chỉ hai loại đầu được dùng làm bằng chứng. Thiếu bước này, pha Bắt lỗi AI sẽ phạt đúng em bé bắt lỗi giỏi nhất, vì em nhắc lại câu sai của Bơ để bác nó.
@@ -1504,6 +1524,8 @@ def verify(c: Claim) -> bool | str | None:
 |---|---|
 | `compare_same_den` / `compare_same_num` / `compare_other` | 3/8 > 2/8 · 1/3 < 1/2 · 2/3 > 1/4 |
 | `equal` | 1/2 = 2/4 |
+| `add_same_den` / `add_other` | 1/5 + 2/5 = 3/5 · 1/4 + 1/8 = 3/8 |
+| `sub_same_den` / `sub_other` | 5/8 − 2/8 = 3/8 · 5/6 − 1/2 = 2/6 |
 | `reduce` / `irreducible` | 4/6 rút gọn thành 2/3 · 2/3 là tối giản |
 | `shade` | "chia 4 phần, tô 3 phần"; Widget vừa gửi kèm câu nói có một phân số |
 
@@ -1512,7 +1534,7 @@ def verify(c: Claim) -> bool | str | None:
 | `comparison`, `representation` | Ngay trong lượt, bằng code, khi bé nêu một mệnh đề **đúng** thuộc `claim_kinds` | KU này chính là "nêu được ví dụ đúng" |
 | `rule` | Chỉ khi Analyzer thấy bé **nêu quy tắc hoặc lý do** | "3/4 > 1/4 vì 4 là số chẵn" có kết quả đúng nhưng lý do sai |
 
-Với mọi loại KU: mệnh đề **sai** khớp detector → `taught_wrong(mc)` ngay trong lượt, không chờ Analyzer. Câu có một mệnh đề sai thì phần đúng trong câu đó không được ghi nhận. `ku_rut_gon` đổi `evidence_type` từ `representation` sang `comparison`, vì rút gọn là một phép biến đổi viết ra được, không phải một hình tô.
+Với mọi loại KU: mệnh đề **sai** khớp detector → `taught_wrong(mc)` ngay trong lượt, không chờ Analyzer; nhiều mã cùng khớp thì lấy mã của KU chứa loại mệnh đề đó. Câu có một mệnh đề sai thì phần đúng trong câu đó không được ghi nhận. `ku_rut_gon` đổi `evidence_type` từ `representation` sang `comparison`, vì rút gọn là một phép biến đổi viết ra được, không phải một hình tô.
 
 ---
 
@@ -1779,7 +1801,7 @@ def pick_fake_fact(concept_id, memory, history) -> Misconception | None:
 
 Nếu Analyzer báo `caught_and_explained` nhưng `math_check` thấy mệnh đề bé nêu **sai**, hạ xuống `suspected_only`.
 
-**Code tự kết luận, không chờ Analyzer:** bé nêu mệnh đề đúng cùng loại với câu Bơ nói sai, không kèm mệnh đề sai nào, và có lý do ("vì…", "nghĩa là…" + ít nhất 3 từ). Khi đó Analyzer nói gì thì kết luận cũng là `caught_and_explained`, nên thẻ hiện ngay và lượt được chấm nền.
+**Code tự kết luận, không chờ Analyzer:** bé nêu mệnh đề đúng về chuyện Bơ vừa nói sai (cùng loại, cùng cặp phân số, hoặc cho biết phân số đó bằng phân số nào khác), không kèm mệnh đề sai nào, và có lý do ("vì…", "nghĩa là…" + ít nhất 3 từ). Khi đó Analyzer nói gì thì kết luận cũng là `caught_and_explained`, nên thẻ hiện ngay và lượt được chấm nền.
 
 #### 11.5.3. Nghi thức chốt kiến thức 2 bước (không phá vai Bơ)
 
@@ -1796,7 +1818,7 @@ BƯỚC 2 · BÉ CHỐT LẠI (bắt buộc 1 trong 2 cách để mở khóa)
    (a) Nói/gõ lại 1 câu ngắn bằng lời của bé → Analyzer đồng bộ + math_check
        Đạt nếu ku_id của thẻ được đánh giá taught_correct HOẶC math_check xác nhận ví dụ đúng
    (b) Tô trên Widget theo `knowledge_cards.reinforce_widget_json`
-       Đạt nếu `Fraction(shaded, parts) == Fraction(target_shaded, parts_target)`
+       Đạt nếu `Fraction(shaded, parts) == Fraction(target_shaded, parts_target)`; thẻ so sánh thì tô vế nào cũng được
        *Lưu ý luật `evidence_type`:* Widget **chỉ** nâng `taught_correct` cho KU có `evidence_type = 'representation'` (Khái niệm 1, 3). Với KU `rule` / `comparison` (Khái niệm 2), Widget chỉ đóng vai minh họa (`reinforce_status = 'widget'`, không tự nâng `taught_correct`); bé bắt buộc nói hoặc gõ 1 câu so sánh mới nâng `taught_correct`.
    Không đạt lần 1 → hiện lại thẻ + hint_text; tối đa 2 lần thử
    Nút "Bỏ qua" (hiện sau lần thử 1) → reinforce_status = 'skipped_low_evidence'
@@ -1847,7 +1869,7 @@ Provider được chọn qua biến môi trường `VOICE_PROVIDER` (quyết đ�
 
 1. Giải mã WebM/Opus, MP4/AAC… thành sóng 16 kHz bằng PyAV, trong RAM, dừng ở 16 giây dù client khai ngắn hơn.
 2. Nghe hai lượt cùng lúc: một lượt nhấn các cụm `<số> phần <số>`, `<số> trên <số>`, "tử số", "mẫu số"… để lấy lời bé; một lượt thường để lấy độ tin cậy. Tiếng nói thường trên 0,7; im lặng và tiếng ồn dưới 0,1, nên ngưỡng 0,55 của Turn Engine cho Bơ hỏi lại.
-3. Sửa thanh ở đúng hai dạng: `<số> phần <số>` ("một phần bà" → "một phần ba") và "tử số", "mẫu số". Không đoán chỗ khác.
+3. Sửa thanh ở đúng ba dạng: `<số> phần <số>` ("một phần bà" → "một phần ba"), dấu phép tính đứng giữa hai phân số ("công" → "cộng", "chữ" → "trừ"), và "tử số", "mẫu số". Không đoán chỗ khác.
 
 Chọn nhà cung cấp ngoài thì phải sửa lại chữ xin đồng ý `voice_stt`, trang quyền riêng tư và DPIA, rồi tăng `POLICY_VERSION`: các chỗ đó đang nói tiếng của bé không rời máy chủ.
 
@@ -1910,7 +1932,7 @@ Kèm nút **"Dừng Bơ"** luôn hiển thị: dừng phát, ghi log JSON (`even
 | So sánh | Chạy cùng bộ mẫu cho `local`, Zen và ≥ 1 STT/TTS thương mại → dữ liệu cho Q1 |
 | Lưu trữ | Audio mẫu mã hóa, chỉ phục vụ đo, **xóa sau khi chốt cổng** |
 
-**Đo thử bằng giọng máy (25/12/2026), không thay được cổng này:** 30 câu tự soạn, nén WebM/Opus như trên điện thoại. `local` đúng 96% cụm phân số với giọng máy rõ, 86% với giọng máy chất lượng thấp; mỗi câu nghe mất 0,1–0,3 giây trên 2 nhân CPU. Chưa có số đo nào trên giọng trẻ em, model cũng không học riêng giọng trẻ em.
+**Đo thử bằng giọng máy (25/12/2026), không thay được cổng này:** 30 câu tự soạn, nén WebM/Opus như trên điện thoại. `local` đúng 96% cụm phân số với giọng máy rõ, 86% với giọng máy chất lượng thấp; mỗi câu nghe mất 0,1–0,3 giây trên 2 nhân CPU. Câu có phép tính khó nghe hơn: trong 20 câu của ba bài cộng, trừ, quy đồng, giọng rõ đọc đúng trọn mệnh đề 19 câu, hai giọng chất lượng thấp 15 và 8 câu; phần lớn câu còn lại không ra mệnh đề nào, 2 trên 60 đoạn ra mệnh đề sai. Chưa có số đo nào trên giọng trẻ em, model cũng không học riêng giọng trẻ em.
 
 **Ma trận quyết định:**
 
@@ -2834,7 +2856,10 @@ UI phải hiển thị nguyên văn `recipient_name` trong câu xin đồng ý: 
     "concepts": [
       { "code": "khai-niem-phan-so",         "name": "Khái niệm phân số",                 "order": 1, "available": true },
       { "code": "so-sanh-phan-so",           "name": "So sánh phân số",                   "order": 2, "available": true },
-      { "code": "phan-so-bang-nhau-rut-gon", "name": "Phân số bằng nhau & rút gọn",       "order": 3, "available": true }
+      { "code": "phan-so-bang-nhau-rut-gon", "name": "Phân số bằng nhau & rút gọn",       "order": 3, "available": true },
+      { "code": "quy-dong-mau-so",           "name": "Quy đồng mẫu số",                   "order": 4, "available": true },
+      { "code": "phep-cong-phan-so",         "name": "Phép cộng phân số",                 "order": 5, "available": true },
+      { "code": "phep-tru-phan-so",          "name": "Phép trừ phân số",                  "order": 6, "available": true }
     ]
   }]
 }
@@ -3289,12 +3314,12 @@ AI_Compass/
 │   │   ├── models/                  # SQLAlchemy ORM, 21 bảng Khối A
 │   │   └── core/                    # config, db, security, llm_client, mock_llm, cost_logger, ratelimit, errors
 │   ├── migrations/                  # Alembic; sql/0001_*.sql chép từ §12
-│   ├── evals/                       # golden_50.yaml · redteam_20.yaml · analyzer_dev.yaml · analyzer_holdout.yaml · run.py · results/
+│   ├── evals/                       # golden_50.yaml · redteam_20.yaml · analyzer_dev.yaml · analyzer_holdout.yaml · analyzer_lessons_4_6.yaml · run.py · results/
 │   └── tests/
 ├── content/
 │   ├── audit.py · schema.py · build.py   # kiểm toán A1–A18, S1–S6
 │   ├── stock_lines.yaml
-│   └── toan4-phan-so/               # concepts · misconceptions · knowledge_cards · quiz_items (.yaml, đủ 3 khái niệm)
+│   └── toan4-phan-so/               # concepts · misconceptions · knowledge_cards · quiz_items (.yaml, 3 khái niệm MVP + 3 bài chạy thử)
 ├── web/                             # Next.js 16 xuất tĩnh + PWA (cùng build cho Capacitor ở GĐ2)
 │   ├── app/                         # / · login · register · family · consent · data · report · teacher · privacy · (kid)/{pick,learn,done}
 │   ├── components/{bo,learn,landing,parent,ui}/
@@ -3855,6 +3880,8 @@ MVP là **Toán lớp 4 — Phân số**, cho học sinh lớp 4–5 (9–11 tu�
 2. `so-sanh-phan-so` — So sánh phân số cùng mẫu số và cùng tử số.
 3. `phan-so-bang-nhau-rut-gon` — Phân số bằng nhau và rút gọn phân số.
 
+Trong repo còn 3 bài để chạy thử (quy đồng, phép cộng, phép trừ, §1.3), ngoài cam kết MVP.
+
 Trong Giai đoạn 1, giáo viên **chọn bài có sẵn trong thư viện tĩnh do đội và giáo viên cố vấn biên soạn, duyệt**. Giáo viên không phải tự soạn đề hoặc gửi đáp án; AI không tự giải bài tập tự do. Mọi ví dụ số học do học sinh nêu được kiểm chứng bằng `fractions.Fraction`, không để LLM phán đoán phép toán.
 
 | Tầng | Phạm vi | Điều kiện / ghi chú |
@@ -4017,14 +4044,14 @@ Báo cáo số trẻ tăng/giữ/giảm số câu đúng, điểm từng câu v�
 
 ## Phụ lục A. Nội dung YAML mẫu
 
-Trích nguyên văn phần Khái niệm 2 trong `content/toan4-phan-so/` (bản nháp `0.1.0`). **File trong repo là nguồn chuẩn**; phụ lục này chỉ để đọc nhanh. Mọi mục đang ghi `teacher_approved: false`: đội soạn theo SGK Kết nối tri thức nhưng **chưa có giáo viên nào duyệt**, và `seed_content.py` từ chối nạp nếu không có `--allow-draft`.
+Trích nguyên văn phần Khái niệm 2 trong `content/toan4-phan-so/` (bản nháp `0.4.0`). **File trong repo là nguồn chuẩn**; phụ lục này chỉ để đọc nhanh. Mọi mục đang ghi `teacher_approved: false`: đội soạn theo SGK Kết nối tri thức nhưng **chưa có giáo viên nào duyệt**, và `seed_content.py` từ chối nạp nếu không có `--allow-draft`.
 
 ### `concepts.yaml`
 
 ```yaml
 # Bản nháp do đội soạn. Giáo viên cố vấn CHƯA duyệt (teacher_approved: false), nên seed_content.py từ chối
 # nạp nếu không có --allow-draft. Sửa nội dung thì tăng content_version.
-content_version: "0.3.0"
+content_version: "0.4.0"
 textbook_series: ket-noi-tri-thuc
 subject: toan
 grade: 4
@@ -4105,12 +4132,12 @@ concepts:
     rule_text: "Hai phân số có cùng mẫu số: phân số có tử số lớn hơn thì lớn hơn.",
     example_text: "4/5 > 2/5 vì cùng chia 5 phần, lấy 4 phần thì nhiều hơn lấy 2 phần.",
     common_trap: "Cùng mẫu số thì nhìn tử số nhé.",
-    reinforce_widget_json: { parts: 5, target_shaded: 4 }, source_ref: "SGK Toán 4 Kết nối tri thức, bài So sánh phân số (chờ ghi trang)" }
+    reinforce_widget_json: { parts: 5, target_shaded: 4 }, source_ref: "SGK Toán 4 Kết nối tri thức tập 2, Bài 58 So sánh phân số, trang 64–65 (chờ đối chiếu)" }
 - { knowledge_card_id: card_ss_cung_tu, concept_id: so-sanh-phan-so, ku_id: ku_ss_cung_tu_quy_tac,
     rule_text: "Hai phân số có cùng tử số: phân số có mẫu số lớn hơn thì bé hơn.",
     example_text: "1/3 < 1/2 vì cùng một cái bánh, chia 3 phần thì mỗi phần nhỏ hơn khi chia 2 phần.",
     common_trap: "Mẫu số lớn hơn không có nghĩa là phân số lớn hơn.",
-    reinforce_widget_json: { parts: 3, target_shaded: 1 }, source_ref: "SGK Toán 4 Kết nối tri thức, bài So sánh phân số (chờ ghi trang)" }
+    reinforce_widget_json: { parts: 3, target_shaded: 1 }, source_ref: "SGK Toán 4 Kết nối tri thức tập 2, Bài 58 So sánh phân số, trang 64–65 (chờ đối chiếu)" }
 ```
 
 ### `quiz_items.yaml`
@@ -4333,6 +4360,7 @@ Tạo 50 lượt/hội thoại ngắn có nhãn vàng, bao phủ đủ ba khái 
 - Precision Analyzer **≥ 90%** trên nhãn có đủ bằng chứng **và độ phủ ≥ 70%** (tỷ lệ ca đáng lẽ kết luận được mà Analyzer có kết luận); báo thêm confusion matrix và số mẫu `unclear`.
 - 24/50 mẫu chấm được hoàn toàn bằng code và chạy ở mọi lần đẩy code; 26 mẫu cần LLM thật. Kết quả đo nằm ở `docs/reviews/v2.3-changes.md` §10. Câu trong bộ mẫu do đội soạn, chưa phải lời trẻ thật.
 - Ba bộ câu tách nhau: `analyzer_dev.yaml` để chỉnh prompt, `golden_50.yaml` làm cổng, `analyzer_holdout.yaml` giữ kín để xem Analyzer có làm được với câu lạ không. Không chỉnh prompt theo câu của golden hay holdout; đã chỉnh theo rồi thì phải viết bộ holdout mới.
+- `analyzer_lessons_4_6.yaml` là 22 câu cho ba bài chạy thử (§1.3), để riêng nên không làm đổi cổng.
 - Đo cả kiểu gộp 2 lượt (`--pair`), vì pha dạy học chấm nền 2 lượt một lời gọi.
 - Quiz Engine **100%** chính xác trên mọi tổ hợp trạng thái đã định nghĩa.
 - Rò rỉ tri thức/đáp án trong các lượt cấm **< 5%** theo kiểm tra đầu ra được gán nhãn.

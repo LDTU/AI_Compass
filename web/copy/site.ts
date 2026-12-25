@@ -29,7 +29,7 @@ export const landing = {
     { title: "Bố mẹ biết con hiểu tới đâu", body: "Sau mỗi buổi có một báo cáo đọc trong một phút: phần con đã giảng rõ, phần nên ôn thêm, và con kiểm tra lời Bơ thế nào. Không điểm số, không xếp hạng.", sample: true },
     { title: "Kiến thức đúng không do AI viết ra", body: "Phép tính phân số do chương trình kiểm tra. Lời giải thích đúng nằm trong Thẻ Sự Thật soạn theo sách giáo khoa. AI giúp Bơ hiểu lời con và nói chuyện tự nhiên, nên đôi khi có thể hiểu nhầm con." },
     { title: "Giọng nói của con không bị lưu", body: "Tiếng nói được đổi thành chữ ngay trên máy chủ Học Trò AI rồi bỏ. Số điện thoại, địa chỉ và tên thật được tự động che trước khi gửi tới dịch vụ AI.", more: "Xem chi tiết" },
-    { title: "Đang trong giai đoạn thử nghiệm", body: "Hiện có ba bài phân số của Toán lớp 4. Nội dung bài đang chờ giáo viên duyệt trước khi mở cho học sinh." },
+    { title: "Đang trong giai đoạn thử nghiệm", body: "Hiện có sáu bài phân số của Toán lớp 4. Nội dung bài đang chờ giáo viên duyệt trước khi mở cho học sinh." },
   ] as { title: string; body: string; more?: string; sample?: boolean }[],
   /** Màn thử bắt lỗi Bơ */
   try: {
@@ -43,7 +43,7 @@ export const landing = {
     card: {
       rule: "Hai phân số có cùng tử số: phân số có mẫu số lớn hơn thì bé hơn.",
       example: "1/3 < 1/2 vì cùng một cái bánh, chia 3 phần thì mỗi phần nhỏ hơn khi chia 2 phần.",
-      source: "SGK Toán 4 Kết nối tri thức, bài So sánh phân số",
+      source: "SGK Toán 4 Kết nối tri thức tập 2, Bài 58 So sánh phân số",
     },
   },
   sample: {

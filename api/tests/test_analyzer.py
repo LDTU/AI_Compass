@@ -6,11 +6,22 @@ import pytest
 
 from app.core.llm_client import LLMError, LLMResult, LLMUsage
 from app.core.mock_llm import MockLLMClient
-from app.engine.analyzer import OUTPUT_SCHEMA, TurnAnalysis, TurnToAnalyze, analyze, general_form, named_kinds
+from app.engine.analyzer import (
+    OUTPUT_SCHEMA,
+    TurnAnalysis,
+    TurnToAnalyze,
+    analyze,
+    detect_misconception,
+    general_form,
+    named_kinds,
+)
 from app.engine.evidence import analyzer_updates, apply_updates, math_updates
 from app.engine.math_check import extract_claims
 from app.engine.types import CORRECT, UNCLEAR, WRONG, MemoryUpdate
 from tests.helpers import SID, ku, mc, memory
+
+SAME_DEN = {"compare_same_den", "add_same_den", "sub_same_den"}
+OTHER_DEN = {"add_other", "sub_other"}
 
 
 class Scripted(MockLLMClient):
@@ -97,11 +108,16 @@ async def test_words_the_child_never_said_are_not_judged(ss, say, gist, status):
     ("say", "kinds"),
     [
         ("rút gọn là chia cả hai số cho ước chung", {"reduce"}),
-        ("mẫu giống nhau thì tử to hơn là lớn hơn", {"compare_same_den"}),
-        ("số ở dưới bằng nhau thì so số ở trên", {"compare_same_den"}),
+        ("mẫu giống nhau thì tử to hơn là lớn hơn", SAME_DEN),
+        ("số ở dưới bằng nhau thì so số ở trên", SAME_DEN),
         ("cùng số trên thì mẫu to là bé", {"compare_same_num"}),
         ("cung tu so thi mau to la be", {"compare_same_num"}),
-        ("cùng mẫu thì nhìn tử, cùng tử thì nhìn mẫu", {"compare_same_den", "compare_same_num"}),
+        ("cùng mẫu thì nhìn tử, cùng tử thì nhìn mẫu", SAME_DEN | {"compare_same_num"}),
+        ("cùng mẫu thì cộng tử giữ nguyên mẫu", SAME_DEN),
+        ("khác mẫu thì quy đồng rồi cộng", OTHER_DEN),
+        ("không cùng mẫu thì phải làm cho giống nhau", OTHER_DEN),
+        ("đổi cho cùng mẫu rồi mới cộng", OTHER_DEN),
+        ("đổi hai cái cho giống mẫu rồi trừ", OTHER_DEN),
         ("tử số bằng số phần mình lấy", set()),
         ("chia nhiều người thì miếng nhỏ", set()),
     ],
@@ -119,6 +135,34 @@ async def test_evidence_goes_to_the_unit_the_child_named(ss, concepts):
     # Ví dụ so sánh hợp với cả hai trường hợp; câu không gọi tên trường hợp nào thì giữ kết quả của model
     (r,) = await run(ss, [out(1, [("K3", CORRECT, None)])], "cùng tử thì mẫu to là phân số bé")
     assert len(r.verdicts) == 1
+
+
+async def test_adding_like_and_unlike_fractions_are_told_apart(concepts):
+    add = concepts["phep-cong-phan-so"]
+    same, other = ku(add, "ku_cong_cung_mau"), ku(add, "ku_cong_khac_mau")
+    both = [out(1, [("K1", CORRECT, None), ("K2", CORRECT, None)])]
+    (r,) = await run(add, both, "khác mẫu thì quy đồng rồi mới cộng")
+    assert [v.ku_id for v in r.verdicts] == [other.id]
+    (r,) = await run(add, both, "cùng mẫu thì cộng tử thôi")
+    assert [v.ku_id for v in r.verdicts] == [same.id]
+
+
+@pytest.mark.parametrize(
+    ("lesson", "say", "code"),
+    [
+        ("phep-cong-phan-so", "1/5 + 2/5 = 3/10", "misc_cong_ca_mau"),
+        ("phep-cong-phan-so", "1/2 + 1/6 = 2/8", "misc_cong_khac_mau_ca_mau"),
+        ("phep-cong-phan-so", "1/2 + 1/6 = 2/6", "misc_cong_khong_quy_dong"),
+        ("phep-tru-phan-so", "5/8 trừ 2/8 bằng 3/16", "misc_tru_ca_mau"),
+        ("phep-tru-phan-so", "5/6 trừ 1/2 bằng 4/4", "misc_tru_khac_mau_ca_mau"),
+        ("phep-tru-phan-so", "3/4 − 1/2 = 2/4", "misc_tru_khong_quy_dong"),
+        ("quy-dong-mau-so", "1/2 quy đồng thành 1/6", "misc_qd_giu_tu"),
+        ("quy-dong-mau-so", "3/6 lớn hơn 1/2", "misc_qd_doi_gia_tri"),
+    ],
+)
+def test_a_wrong_answer_is_filed_under_the_right_mistake(concepts, lesson, say, code):
+    (claim,) = extract_claims(say)
+    assert detect_misconception(concepts[lesson], claim).code == code
 
 
 async def test_code_beats_llm(ss):

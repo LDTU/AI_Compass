@@ -20,7 +20,7 @@ const SESSIONS = {
   quiz: { ...base, state: "QUIZ", phase_step: "QUIZ_VERIFY", quiz: { items: [item, { ...item, item_id: "q2", position: 2 }] }, bo_lines: [{ text: item.bo_answer.explanation }] },
 };
 const done = { concept: "So sánh phân số", nickname: "Mèo Mun", summary: { text: "Hôm nay Bơ học được 1 điều bạn nhỏ dạy!", closing: { text: "Hẹn gặp lại!" }, notebook, ai_lesson: { code: "AI-1", text: "AI có thể nói sai mà nghe rất chắc chắn. Mình luôn kiểm tra lại nhé!" }, quiz: { bo_correct: 1, total: 2 } } };
-const topics = { topics: [{ code: "t", name: "Phân số", is_draft: true, concepts: [["khai-niem-phan-so", "Khái niệm phân số", "bo_da_hieu"], ["so-sanh-phan-so", "So sánh phân số", "dang_mo"], ["phan-so-bang-nhau-rut-gon", "Phân số bằng nhau và rút gọn", "chua_hoc"]].map(([code, name, practice_level], order) => ({ code, name, practice_level, order, available: true })) }] };
+const topics = { topics: [{ code: "t", name: "Phân số", is_draft: true, concepts: [["khai-niem-phan-so", "Khái niệm phân số", "bo_da_hieu"], ["so-sanh-phan-so", "So sánh phân số", "dang_mo"], ["phan-so-bang-nhau-rut-gon", "Phân số bằng nhau và rút gọn", "chua_hoc"], ["quy-dong-mau-so", "Quy đồng mẫu số", "chua_hoc"], ["phep-cong-phan-so", "Phép cộng phân số", "chua_hoc"], ["phep-tru-phan-so", "Phép trừ phân số", "chua_hoc"]].map(([code, name, practice_level], order) => ({ code, name, practice_level, order, available: true })) }] };
 
 async function show(page: Page, name: string): Promise<void> {
   const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*" };

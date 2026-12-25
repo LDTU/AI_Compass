@@ -251,7 +251,10 @@ async def test_all_concepts_can_be_opened(api):
     kid = await api.kid()
     topics = await kid.call("GET", "/topics?grade=4")
     codes = [c["code"] for c in topics["topics"][0]["concepts"]]
-    assert codes == ["khai-niem-phan-so", SS, "phan-so-bang-nhau-rut-gon"]
+    assert codes == [
+        "khai-niem-phan-so", SS, "phan-so-bang-nhau-rut-gon",
+        "quy-dong-mau-so", "phep-cong-phan-so", "phep-tru-phan-so",
+    ]  # fmt: skip
     assert topics["topics"][0]["is_draft"] is True
 
 
@@ -443,3 +446,51 @@ async def test_reloading_before_the_summary_does_not_start_over(api):
     assert (again["session_id"], again["state"], again["resumed"]) == (sid, "SUMMARY", True)
     assert (await kid.end())["summary"]
     assert (await kid.start("so-sanh-phan-so"))["session_id"] != sid
+
+
+LESSONS_4_TO_6 = [
+    (
+        "quy-dong-mau-so",
+        ["quy đồng là đổi cho cùng mẫu số mà phân số vẫn bằng cũ", "lấy mẫu số lớn làm mẫu chung", "1/2 quy đồng thành 3/6"],
+        ["quy đồng xong phân số to hơn", "lấy mẫu số bé hơn làm mẫu chung", "quy đồng 1/2 thành 1/6"],
+    ),
+    (
+        "phep-cong-phan-so",
+        ["cùng mẫu thì cộng tử số, giữ nguyên mẫu số", "khác mẫu thì quy đồng rồi mới cộng", "1/5 cộng 3/5 bằng 4/5"],
+        ["1/5 + 3/5 = 4/10", "1/2 + 1/6 = 2/6", "1/5 cộng 3/5 bằng 4/10"],
+    ),
+    (
+        "phep-tru-phan-so",
+        ["cùng mẫu thì trừ tử số, giữ nguyên mẫu số", "khác mẫu thì quy đồng rồi mới trừ", "4/5 trừ 1/5 bằng 3/5"],
+        ["4/5 - 1/5 = 3/10", "3/4 - 1/2 = 2/4", "4/5 trừ 1/5 bằng 3/10"],
+    ),
+]
+
+
+async def teach_until_quiz(kid: Kid, says: list[str]) -> list[dict]:
+    t = await kid.turn("chào Bơ")
+    for i in range(14):
+        step = t.done["phase_step"]
+        if t.done["state"] == "QUIZ":
+            break
+        if step == "TRUTH_CARD":
+            step = (await kid.event("ack_truth_card"))["phase_step"]
+        if step == "HINT_REVIEW":
+            await kid.event("close_hint")
+            break
+        t = await kid.turn("đúng rồi" if step == "CHALLENGE_ACTIVE" else says[i % len(says)])
+    return await kid.quiz()
+
+
+@pytest.mark.parametrize(("lesson", "good", "bad"), LESSONS_4_TO_6)
+async def test_bo_answers_the_way_the_new_lessons_were_taught(api, lesson, good, bad):
+    """Dạy đúng cả bài thì Bơ làm đúng; dạy sai thì Bơ làm sai và câu nào sai cũng kèm Thẻ Sự Thật."""
+    for says, right in ((good, True), (bad, False)):
+        kid = await api.kid()
+        await kid.start(lesson)
+        items = await teach_until_quiz(kid, says)
+        outs = await finish_quiz(kid, items)
+        judged = [o for i, o in zip(items, outs, strict=True) if i["verify_mode"] == "judge"]
+        assert judged and all(o["bo_was_correct"] is right for o in judged), (lesson, right, judged)
+        assert right or all(o["truth_card"] for o in judged)
+        assert (await kid.snapshot())["state"] == "SUMMARY"

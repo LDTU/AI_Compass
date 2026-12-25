@@ -54,7 +54,11 @@ def recorded(container: str, codec: str) -> bytes:
         ("hai phần năm cộng một phân nằm", "hai phần năm cộng một phần năm"),
         ("mười một phần mười hai", "mười một phần mười hai"),
         ("từ số ở trên mâu số ở dưới", "tử số ở trên mẫu số ở dưới"),
+        ("một phần hai công một phần sáu bằng bốn phần sáu", "một phần hai cộng một phần sáu bằng bốn phần sáu"),
+        ("bảy phần mười hai trưa đi hai phần mười hai", "bảy phần mười hai trừ đi hai phần mười hai"),
         # Lời không phải phân số thì giữ nguyên
+        ("ăn hai phần ba cung điện", "ăn hai phần ba cung điện"),
+        ("chữ này là một phần ba", "chữ này là một phần ba"),
         ("bà ăn hai phần bánh", "bà ăn hai phần bánh"),
         ("chia thành hai phần bằng nhau", "chia thành hai phần bằng nhau"),
         ("bà phần sau", "bà phần sau"),

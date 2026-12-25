@@ -24,6 +24,9 @@ const PICTURE: Record<string, [number, number][]> = {
   "khai-niem-phan-so": [[3, 4]],
   "so-sanh-phan-so": [[1, 2], [1, 3]],
   "phan-so-bang-nhau-rut-gon": [[1, 2], [2, 4]],
+  "quy-dong-mau-so": [[2, 3], [4, 6]],
+  "phep-cong-phan-so": [[2, 5], [3, 5]],
+  "phep-tru-phan-so": [[5, 6], [3, 6]],
 };
 
 export function PickScreen() {

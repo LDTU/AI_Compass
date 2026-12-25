@@ -4,6 +4,7 @@ import pytest
 
 from app.engine import turn_engine as te
 from app.engine.analyzer import TurnAnalysis
+from app.engine.evidence import widget_matches
 from app.engine.intents import local_intent
 from app.engine.math_check import extract_claims
 from app.engine.turn_engine import KidTurn, decide
@@ -365,3 +366,20 @@ def test_either_bar_on_a_comparison_card_counts(ss, challenge):
 @pytest.mark.parametrize("text", ["hông đúng nha Bơ", "hổng phải đâu", "ko đúng", "không phải vậy đâu"])
 def test_rejections_are_heard_without_the_llm(text):
     assert local_intent(text) == "catch_error"
+
+
+@pytest.mark.parametrize(
+    ("lesson", "code", "shaded", "parts", "ok"),
+    [
+        ("phep-cong-phan-so", "card_cong_cung_mau", 3, 5, True),
+        ("phep-cong-phan-so", "card_cong_cung_mau", 1, 5, False),  # số hạng, không phải kết quả
+        ("phep-cong-phan-so", "card_cong_vi_du", 4, 9, False),
+        ("phep-tru-phan-so", "card_tru_khac_mau", 1, 3, True),  # 2/6 = 1/3
+        ("phep-tru-phan-so", "card_tru_khac_mau", 5, 6, False),
+        ("quy-dong-mau-so", "card_qd_y_nghia", 1, 6, False),
+        ("so-sanh-phan-so", "card_ss_cung_tu", 1, 2, True),  # thẻ so sánh vẽ cả hai thanh
+        ("khai-niem-phan-so", "card_ps_tu_mau", 1, 4, False),
+    ],
+)
+def test_the_child_shades_what_was_asked(concepts, lesson, code, shaded, parts, ok):
+    assert widget_matches(shaded, parts, card(concepts[lesson], code)) is ok

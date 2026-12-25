@@ -1,5 +1,7 @@
 """Bảng test chuẩn hóa bắt buộc ở §11.2.5, cộng các cách nói mà bản v2.2 bắt sai hoặc bỏ sót."""
 
+import time
+
 import pytest
 
 from app.engine.math_check import (
@@ -13,6 +15,7 @@ from app.engine.math_check import (
     normalize,
     parse_vn_int,
     reading_of,
+    same_topic,
     verify,
 )
 
@@ -263,3 +266,134 @@ def test_right_statement_then_rejecting_the_opposite():
 def test_reading_of_a_shaded_shape(text, target):
     claim = reading_of((3, 4), text)
     assert (str(claim.target) if claim else None) == target
+
+
+@pytest.mark.parametrize(
+    ("text", "expected", "kind"),
+    [
+        ("1/5 + 2/5 = 3/5", "1/5 + 2/5 = 3/5", "add_same_den"),
+        ("một phần năm cộng hai phần năm bằng ba phần năm", "1/5 + 2/5 = 3/5", "add_same_den"),
+        ("mot phan nam cong hai phan nam bang ba phan nam", "1/5 + 2/5 = 3/5", "add_same_den"),
+        ("cộng 1/5 với 2/5 được 3/5", "1/5 + 2/5 = 3/5", "add_same_den"),
+        ("tổng của 1/5 và 2/5 là 3/5", "1/5 + 2/5 = 3/5", "add_same_den"),
+        ("1/5 với 2/5 cộng lại thì mình được 3/5", "1/5 + 2/5 = 3/5", "add_same_den"),
+        ("3/5 = 1/5 + 2/5", "1/5 + 2/5 = 3/5", "add_same_den"),
+        ("1/2 + 1/6 = 4/6", "1/2 + 1/6 = 4/6", "add_other"),
+        ("lấy 5/8 trừ đi 2/8 thì còn 3/8", "5/8 − 2/8 = 3/8", "sub_same_den"),
+        ("5/8 − 2/8 = 3/8", "5/8 − 2/8 = 3/8", "sub_same_den"),
+        ("5/8 - 2/8 = 3/8", "5/8 − 2/8 = 3/8", "sub_same_den"),
+        ("hiệu của 5/6 và 1/2 là 2/6", "5/6 − 1/2 = 2/6", "sub_other"),
+    ],
+)
+def test_right_sums_and_differences(text, expected, kind):
+    (claim,) = extract_claims(text)
+    assert (str(claim), claim_kind(claim), child_is_right(claim)) == (expected, kind, True)
+
+
+@pytest.mark.parametrize(
+    ("text", "detector"),
+    [
+        ("1/5 + 2/5 = 3/10", "OP_ON_DENOMINATORS"),
+        ("2/9 + 4/9 = 6/18 = 1/3", "OP_ON_DENOMINATORS"),
+        ("1/4 cộng 1/8 bằng 2/12", "OP_ON_DENOMINATORS"),
+        ("5/8 − 2/8 = 3/16", "OP_ON_DENOMINATORS"),
+        ("5/6 trừ 1/2 bằng 4/4", "OP_ON_DENOMINATORS"),
+        ("1/4 + 1/8 = 2/8", "OP_WITHOUT_COMMON_DEN"),
+        ("4/5 trừ 3/10 còn 1/10", "OP_WITHOUT_COMMON_DEN"),
+        ("3/6 lớn hơn 1/2", "EQUAL_CLAIM_ORDER"),
+        ("1/5 + 2/5 = 4/5", None),
+    ],
+)
+def test_wrong_sums_name_the_mistake(text, detector):
+    claim = next(c for c in extract_claims(text) if child_is_right(c) is False)
+    kinds = ("OP_ON_DENOMINATORS", "OP_WITHOUT_COMMON_DEN", "EQUAL_CLAIM_ORDER")
+    assert [k for k in kinds if match_detector(claim, k)] == ([detector] if detector else [])
+
+
+@pytest.mark.parametrize(
+    ("text", "right"),
+    [
+        ("1/5 + 2/5 không bằng 3/10", True),
+        ("Bơ nói 1/5 + 2/5 = 3/10 là sai", True),
+        ("1/5 + 2/5 = 3/10, Bơ sai rồi", True),
+        ("Bơ sai rồi, 1/5 + 2/5 = 3/5 vì giữ nguyên mẫu số", True),
+        ("1/5 cộng 2/5 có bằng 3/10 không?", None),
+        ("1/5 + 2/5 = 3/10 hả Bơ", None),
+    ],
+)
+def test_denied_and_asked_sums(text, right):
+    (claim,) = extract_claims(text)
+    assert child_is_right(claim) is right
+
+
+def test_each_step_of_a_long_sum_is_checked():
+    text = "1/2 + 1/4 = 2/4 + 1/4 = 3/4"
+    assert [(str(c), child_is_right(c)) for c in extract_claims(text)] == [
+        ("1/2 + 1/4 = 3/4", True),
+        ("2/4 + 1/4 = 3/4", True),
+    ]
+    # Quy đồng nhầm ở giữa mà kết quả vẫn đúng: bước giữa bị bắt
+    claims = extract_claims("1/2 + 1/4 = 2/6 + 1/4 = 3/4")
+    assert [child_is_right(c) for c in claims] == [True, False]
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["1/4 + 1/4 + 1/4 = 3/4", "1 + 1/4 + 2/4 = 7/4", "1/5 + 2/5 lớn hơn 2/5", "1/2 cộng 1/2 bằng 1", "1/5 cộng 2/5 dễ lắm"],
+)
+def test_sums_the_code_cannot_read_are_left_alone(text):
+    assert extract_claims(text) == []
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("1/2 quy đồng thành 3/6", [("1/2 = 3/6", True)]),
+        ("quy đồng 1/2 được 3/6", [("1/2 = 3/6", True)]),
+        ("quy đồng 1/2 thành 1/6", [("1/2 = 1/6", False)]),
+        ("đổi 1/2 và 1/3 thành 3/6 và 2/6", [("1/2 = 3/6", True), ("1/3 = 2/6", True)]),
+        ("1/2 và 1/6 quy đồng thành 3/6", []),  # không rõ 3/6 đổi từ phân số nào
+        ("đổi 1/2 thành 1/3 đi", []),  # xin đổi ví dụ, không phải quy đồng
+    ],
+)
+def test_changing_to_a_common_denominator(text, expected):
+    assert [(str(c), child_is_right(c)) for c in extract_claims(text)] == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("1/2 công 1/6 bằng 4/6", []),
+        ("4/5 triệu 3/10 bằng 5/10", []),
+        ("6/7 chỉ đi 2/7 bằng 4/7", []),
+        ("1/2 nhé 1/6 bằng 4/6", ["1/6 = 4/6"]),
+        ("1/3 bé hơn 1/2 vì 1/2 bằng 2/3 mà bạn", ["1/3 < 1/2", "1/2 = 2/3"]),
+        ("1/2 ghép 2/4 bằng 1/2", ["2/4 = 1/2"]),
+    ],
+)
+def test_a_misheard_sign_does_not_make_the_child_wrong(text, expected):
+    """Nghe "cộng" thành "công": bé đúng, chỉ là chưa đọc được phép tính, nên không ghi là bé dạy sai."""
+    assert [str(c) for c in extract_claims(text)] == expected
+
+
+@pytest.mark.parametrize(
+    ("bo", "kid", "answers"),
+    [
+        ("3/6 lớn hơn 1/2", "3/6 bằng 1/2 mà", True),
+        ("2/3 bằng 2/9", "2/3 bằng 6/9 chứ", True),
+        ("2/3 bằng 2/9", "2/3 lớn hơn 2/9", True),
+        ("1/5 + 2/5 = 3/10", "1/5 cộng 2/5 bằng 3/5", True),
+        ("1/4 + 1/8 = 2/8", "1/5 + 2/5 = 3/5", False),
+        ("1/3 lớn hơn 1/2", "1/2 bằng 2/4", False),
+        ("2/3 bằng 2/9", "1/2 bằng 2/4", False),
+    ],
+)
+def test_the_child_answers_what_bo_said(bo, kid, answers):
+    assert bool(same_topic(extract_claims(kid), extract_claims(bo))) is answers
+
+
+@pytest.mark.parametrize("word", ["là", "thì được", "cộng lại", "có không", "quy đồng thành", "và với"])
+def test_repeated_words_do_not_stall_the_reader(word):
+    start = time.perf_counter()
+    extract_claims(f"1/2 {f'{word} ' * 60}1/3 {f'{word} ' * 40}1/4")
+    assert time.perf_counter() - start < 0.5

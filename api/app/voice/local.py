@@ -54,10 +54,18 @@ def _toneless(word: str) -> str:
 _NUMBER = {_toneless(w): w for w in [*_ONES, "tư", "mười", "lăm"]}
 _TERM = {_toneless(w): w for w in ("tử", "mẫu")}
 _PART = {"phần", "phân", "phận", "phẫn", "phấn"}
+_SIGN = {"công": "cộng", "cổng": "cộng", "cống": "cộng", "cung": "cộng"} | {
+    w: "trừ" for w in ("trư", "trữ", "trử", "trứ", "chừ", "chữ", "trưa")
+}
+_SIGN_HEARD = re.compile(
+    rf"(?<=\bphần )({'|'.join(sorted(_BOTTOMS, key=len, reverse=True))}) ({'|'.join(_SIGN)})"
+    rf"(?=(?: (?:đi|với|thêm|cho))? (?:{'|'.join(sorted(_TOPS, key=len, reverse=True))}) phần\b)"
+)
 
 
 def settle_tones(text: str) -> str:
-    """Sửa thanh ở dạng <số> phần <số> và ở "tử số", "mẫu số". Chỗ khác giữ nguyên lời bé."""
+    """Sửa thanh ở dạng <số> phần <số>, ở "cộng", "trừ" giữa hai phân số và ở "tử số", "mẫu số". Chỗ khác giữ nguyên
+    lời bé."""
     words = text.split()
     numbers = [_NUMBER.get(_toneless(w)) for w in words]
     for i in range(1, len(words) - 1):
@@ -72,7 +80,7 @@ def settle_tones(text: str) -> str:
         # "từ số 3 đến số 5" thì đúng là "từ"
         if term and words[i + 1] == "số" and not (i + 2 < len(words) and numbers[i + 2]):
             words[i] = term
-    return " ".join(words)
+    return _SIGN_HEARD.sub(lambda m: f"{m[1]} {_SIGN[m[2]]}", " ".join(words))
 
 
 def decode(audio: bytes, mime: str) -> np.ndarray:

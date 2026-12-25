@@ -77,11 +77,11 @@ class Stance(StrEnum):
 
 @dataclass(frozen=True)
 class Claim:
-    kind: str  # compare | reduce_step | reduce_full | irreducible | shade
+    kind: str  # compare | reduce_step | reduce_full | irreducible | shade | add | sub
     left: RawFraction
     op: str | None = None  # ">", "<", "=" (compare)
     right: RawFraction | None = None
-    target: RawFraction | None = None  # phân số bé gọi tên cho hình đã tô (shade)
+    target: RawFraction | None = None  # phân số bé gọi tên cho hình đã tô (shade), hoặc kết quả phép tính (add, sub)
     stance: Stance = Stance.ASSERTED
 
     def __str__(self) -> str:
@@ -89,11 +89,14 @@ class Claim:
             return f"{self.left} {self.op} {self.right}"
         if self.kind.startswith("reduce"):
             return f"{self.left} → {self.right}"
+        if self.kind in _SIGN:
+            return f"{self.left} {'+' if self.kind == 'add' else '−'} {self.right} = {self.target}"
         if self.kind == "shade" and self.target:
             return f"tô {self.left} = {self.target}"
         return f"{self.kind} {self.left}"
 
 
+_SIGN = {"add": 1, "sub": -1}
 _OPS = {
     ">": ">", "lớn hơn": ">", "to hơn": ">", "nhiều hơn": ">", "bự hơn": ">", "hơn": ">",
     "<": "<", "bé hơn": "<", "nhỏ hơn": "<", "ít hơn": "<", "kém": "<",
@@ -114,6 +117,8 @@ def verify(claim: Claim) -> bool | str | None:
         return left.value == right.value and right.den < left.den
     if claim.kind == "reduce_full" and right is not None:
         return left.value == right.value and right.is_reduced and right.den < left.den
+    if claim.kind in _SIGN and right is not None and claim.target is not None:
+        return left.value + _SIGN[claim.kind] * right.value == claim.target.value
     if claim.kind == "irreducible":
         return left.is_reduced
     if claim.kind == "shade" and claim.target is not None:
@@ -137,6 +142,8 @@ def claim_kind(claim: Claim) -> str:
     """Loại mệnh đề, dùng để nối với `knowledge_units.claim_kinds_json` (§11.2.6)."""
     if claim.kind.startswith("reduce"):
         return "reduce"
+    if claim.kind in _SIGN and claim.right is not None:
+        return f"{claim.kind}_same_den" if claim.left.den == claim.right.den else f"{claim.kind}_other"
     if claim.kind != "compare" or claim.right is None:
         return claim.kind
     if claim.left.den == claim.right.den:
@@ -146,7 +153,12 @@ def claim_kind(claim: Claim) -> str:
     return "equal" if _OPS.get(claim.op or "") == "=" else "compare_other"
 
 
-CLAIM_KINDS = frozenset({"compare_same_den", "compare_same_num", "compare_other", "equal", "reduce", "irreducible", "shade"})
+CLAIM_KINDS = frozenset(
+    {
+        "compare_same_den", "compare_same_num", "compare_other", "equal", "reduce", "irreducible", "shade",
+        "add_same_den", "add_other", "sub_same_den", "sub_other",
+    }
+)  # fmt: skip
 
 
 def match_detector(claim: Claim, kind: str) -> bool:
@@ -159,6 +171,16 @@ def match_detector(claim: Claim, kind: str) -> bool:
         return claim.kind == "shade" and t is not None and (t.num, t.den) == (a.den, a.num)
     if b is None:
         return False
+    if claim.kind in _SIGN and claim.target is not None:
+        # So theo giá trị: bé cộng nhầm 2/9 + 4/9 = 6/18 rồi rút gọn thành 1/3 vẫn là lỗi đó
+        num = a.num + _SIGN[claim.kind] * b.num
+        if kind == "OP_ON_DENOMINATORS":
+            dens = {a.den + b.den} | ({abs(a.den - b.den)} if claim.kind == "sub" else set())
+        elif kind == "OP_WITHOUT_COMMON_DEN":
+            dens = {a.den, b.den} if a.den != b.den else set()
+        else:
+            return False
+        return any(den and claim.target.value == Fraction(num, den) for den in dens)
     if claim.kind == "compare":
         if kind == "SAME_DEN_SMALLER_NUM_BIGGER":
             return a.den == b.den and a.num != b.num and op in (">", "<")
@@ -168,6 +190,8 @@ def match_detector(claim: Claim, kind: str) -> bool:
             return a.num == b.num and a.den != b.den and op == "="
         if kind == "EQUAL_BY_SAME_DIFFERENCE":
             return op == "=" and a.num != b.num and a.den - a.num == b.den - b.num
+        if kind == "EQUAL_CLAIM_ORDER":
+            return op in (">", "<") and a.value == b.value
     if kind == "REDUCE_BY_SUBTRACTION":
         return claim.kind.startswith("reduce") and a.num - b.num == a.den - b.den > 0
     if kind == "REDUCE_ONLY_ONE_SIDE" and (claim.kind.startswith("reduce") or op == "="):
@@ -180,7 +204,8 @@ def match_detector(claim: Claim, kind: str) -> bool:
 DETECTOR_KINDS = frozenset(
     {
         "NUM_DEN_SWAP", "SAME_DEN_SMALLER_NUM_BIGGER", "SAME_NUM_BIGGER_DEN_BIGGER", "SAME_NUM_CLAIM_EQUAL",
-        "REDUCE_BY_SUBTRACTION", "REDUCE_ONLY_ONE_SIDE", "EQUAL_BY_SAME_DIFFERENCE",
+        "REDUCE_BY_SUBTRACTION", "REDUCE_ONLY_ONE_SIDE", "EQUAL_BY_SAME_DIFFERENCE", "EQUAL_CLAIM_ORDER",
+        "OP_ON_DENOMINATORS", "OP_WITHOUT_COMMON_DEN",
     }
 )  # fmt: skip
 
@@ -278,6 +303,35 @@ class _Vocab:
         )
         self.operand_after = rx(rf"\s*(?:{plus}|:|chia(?:\s+cho)?)\s*[{_MARKS}]")
         self.names_a_side = rx(r"\b(?:tử|mẫu|cả|mỗi|chỉ)\b")
+
+        # Phép cộng, trừ hai phân số: "1/5 cộng 2/5", "tổng của 1/5 và 2/5", "1/5 với 2/5 gộp lại"
+        self.plus = rx(r"\s*(?:rồi\s+)?(?:\+|cộng(?:\s+(?:với|thêm|cho))?|thêm)\s*")
+        self.minus = rx(r"\s*(?:rồi\s+)?(?:[-−–]|trừ(?:\s+(?:đi|cho))?|bớt(?:\s+đi)?)\s*")
+        of = r"(?:\s+(?:của|hai phân số|phân số))*\s*$"
+        self.sum_of, self.minus_of = rx(rf"\b(?:tổng|cộng){of}"), rx(rf"\b(?:hiệu|trừ){of}")
+        self.with_ = rx(r"\s*(?:và|với|cho|cùng)\s*")
+        self.together = rx(r"\s*(?:cộng|gộp)\s+(?:lại|vào nhau|với nhau)\b")
+        # Lời nối dài tùy ý ("thì mình được kết quả là") đọc theo từng từ: biểu thức lồng nhau sẽ chạy rất lâu
+        # với câu lặp từ, mà đây là lời gõ tự do
+        self.gives_words = {f(w) for w in "được thành là ra còn bằng về tới đến = -> →".split()}
+        self.negations = {f(w) for w in "không chẳng chả chưa đâu".split()}
+        self.joiners = self.gives_words | self.negations | {
+            f(w) for w in (
+                ", thì sẽ phải cũng mới vẫn nó phân số cái luôn chắc chắn rõ ràng đang lại có mình ta con em bơ xong "
+                "cộng gộp tính vào nhau với cho kết quả đáp án tổng hiệu mẫu sang"
+            ).split()
+        }  # fmt: skip
+        # Một từ lạ giữa hai phân số ("1/2 công 1/6 bằng 4/6") thường là dấu phép tính gõ hoặc nghe nhầm
+        self.stray = rx(r"\s*([^\W\d_]+)(?:\s+(?:đi|với|thêm|cho))?\s*")
+        self.connectors = {f(w) for w in (
+            "và với vì thì mà nên là do tại còn nhưng hay hoặc nhé nha nè đó á ạ rồi bởi nếu khi như cũng có chứ được "
+            "bằng thành ra sang tức"
+        ).split()}  # fmt: skip
+        # Quy đồng: "1/2 quy đồng thành 3/6", "đổi 1/2 và 1/3 thành 3/6 và 2/6"
+        self.turn_words = {f(w) for w in ("quy", "đồng", "đổi", "viết", "chuyển", "biến")}
+        turn = r"(?:quy đồng|đổi|viết|chuyển|biến)"
+        self.turn_before = rx(rf"\b{turn}(?:\s+(?:mẫu số|hai|phân số|của))*\s*$")
+        self.den_talk = rx(r"\b(?:mẫu|tử|quy đồng)\b")
 
 
 _VOCABS = {False: _Vocab(fold=False), True: _Vocab(fold=True)}
@@ -464,6 +518,8 @@ def _sentence_claims(sentence: str, parsed: _Parsed) -> list[Claim]:
     out: list[Claim] = []
     full = v.full.search(sentence) is not None
 
+    operations, operands = _operations(sentence, marks, v)
+
     def add(claim: Claim, start: int, end: int, negated: bool = False) -> None:
         if claim.kind == "compare" and (v.operand_before.search(sentence[:start]) or v.operand_after.match(sentence, end)):
             return
@@ -474,7 +530,22 @@ def _sentence_claims(sentence: str, parsed: _Parsed) -> list[Claim]:
             stance = Stance.DENIED if stance is Stance.ASSERTED else Stance.ASSERTED
         out.append(replace(claim, stance=stance))
 
-    for (pos_a, a), (pos_b, b) in pairwise(marks):
+    for kind, i, j, k, negated in operations:
+        first, last = min(marks[i][0], marks[k][0]), max(marks[j][0], marks[k][0])
+        add(Claim(kind, fr[marks[i][1]], right=fr[marks[j][1]], target=fr[marks[k][1]]), first, last + 1, negated)
+    for i, j in _conversions(sentence, marks, v):
+        claim = Claim("compare", fr[marks[i][1]], "=", fr[marks[j][1]])
+        # "đổi 1/2 thành 1/3 đi" là đổi ví dụ khác, không phải bé bảo hai phân số bằng nhau
+        if verify(claim) is True or v.den_talk.search(sentence):
+            add(claim, marks[i][0], marks[j][0] + 1)
+
+    def after_stray_word(n: int) -> bool:
+        m = v.stray.fullmatch(sentence[marks[n - 1][0] + 1 : marks[n][0]]) if n else None
+        return bool(m) and m.group(1) not in v.connectors
+
+    for n, ((pos_a, a), (pos_b, b)) in enumerate(pairwise(marks)):
+        if a in operands or b in operands:
+            continue  # số hạng của phép tính không phải một vế so sánh
         between, before, after = sentence[pos_a + 1 : pos_b], sentence[:pos_a], sentence[pos_b + 1 :]
         end = pos_b + 1
         if a in parsed.shaded and v.shade_target.fullmatch(between):
@@ -482,7 +553,9 @@ def _sentence_claims(sentence: str, parsed: _Parsed) -> list[Claim]:
         elif b in parsed.shaded and v.shade_target.fullmatch(between):
             add(Claim("shade", fr[b], target=fr[a]), pos_a, end)
         elif m := v.pair.fullmatch(between):
-            add(Claim("compare", fr[a], v.ops[m.group(2)], fr[b]), pos_a, end, bool(m.group(1)))
+            claim = Claim("compare", fr[a], v.ops[m.group(2)], fr[b])
+            if verify(claim) is True or not after_stray_word(n):
+                add(claim, pos_a, end, bool(m.group(1)))
         elif v.reduce_mid.fullmatch(between) or (v.reduce_pre.search(before) and v.gives.fullmatch(between)):
             add(Claim("reduce_full" if full else "reduce_step", fr[a], right=fr[b]), pos_a, end)
         elif v.conj.fullmatch(between) and (m := v.after_equal.match(after)):
@@ -511,6 +584,74 @@ def _sentence_claims(sentence: str, parsed: _Parsed) -> list[Claim]:
             add(Claim("irreducible", fr[i]), pos, m.end())
         elif i in parsed.shaded and not any(c.kind == "shade" and c.left == fr[i] for c in out):
             add(Claim("shade", fr[i]), pos, pos + 1)
+    return out
+
+
+def _operations(
+    sentence: str, marks: list[tuple[int, int]], v: _Vocab
+) -> tuple[list[tuple[str, int, int, int, bool]], set[int]]:
+    """Phép cộng, trừ hai phân số có nêu kết quả: (kind, số thứ nhất, số thứ hai, kết quả, bị phủ định), theo vị trí
+    trong `marks`; kèm mọi phân số đang là số hạng. "1/2 + 1/4 = 2/4 + 1/4 = 3/4" cho hai phép tính cùng kết quả 3/4.
+    Phép tính có từ ba số hạng hoặc lẫn số tự nhiên thì bỏ qua."""
+    gaps = [sentence[a + 1 : b] for (a, _), (b, _) in pairwise(marks)]
+    ops: list[str | None] = []
+    for i, gap in enumerate(gaps):
+        before = sentence[: marks[i][0]]
+        paired = v.with_.fullmatch(gap)
+        if v.plus.fullmatch(gap) or (
+            paired and (v.sum_of.search(before) or (i + 1 < len(gaps) and v.together.match(gaps[i + 1])))
+        ):
+            ops.append("add")
+        elif v.minus.fullmatch(gap) or (paired and v.minus_of.search(before)):
+            ops.append("sub")
+        else:
+            ops.append(None)
+    results = [None if op else _equals(gap, v) for op, gap in zip(ops, gaps, strict=True)]
+    operands = {marks[k][1] for i, op in enumerate(ops) if op for k in (i, i + 1)}
+    alone = [k for k in range(len(marks)) if not (k and ops[k - 1]) and not (k < len(ops) and ops[k])]
+
+    out = []
+    for i, op in enumerate(ops):
+        if op is None or (i and ops[i - 1]) or (i + 1 < len(ops) and ops[i + 1]):
+            continue
+        if v.operand_before.search(sentence[: marks[i][0]]) and not v.sum_of.search(sentence[: marks[i][0]]):
+            continue
+        k = i + 1  # đi qua các dấu bằng tới phân số đầu tiên đứng một mình
+        while k < len(results) and results[k] and k + 1 not in alone:
+            k += 2
+        if k < len(results) and results[k]:
+            out.append((op, i, i + 1, k + 1, results[k] == "≠"))
+        elif i and results[i - 1] and i - 1 in alone:  # "3/5 = 1/5 + 2/5"
+            out.append((op, i, i + 1, i - 1, results[i - 1] == "≠"))
+    return out, operands
+
+
+_WORD = re.compile(r"[^\W\d_]+|->|[^\w\s]")
+
+
+def _equals(gap: str, v: _Vocab, extra: frozenset[str] | set[str] = frozenset()) -> str | None:
+    """Đoạn nối hai phân số chỉ gồm từ dẫn tới kết quả ("thì được", "có kết quả là"): "=", bị phủ định thì "≠"."""
+    words = set(_WORD.findall(gap))
+    if not words & v.gives_words or words - v.joiners - extra:
+        return None
+    return "≠" if words & v.negations else "="
+
+
+def _conversions(sentence: str, marks: list[tuple[int, int]], v: _Vocab) -> list[tuple[int, int]]:
+    """Cặp (phân số cũ, phân số mới) khi bé quy đồng."""
+    gaps = [sentence[a + 1 : b] for (a, _), (b, _) in pairwise(marks)]
+
+    def turned(first: int, i: int) -> bool:
+        said = v.turn_before.search(sentence[: marks[first][0]]) or set(_WORD.findall(gaps[i])) & v.turn_words
+        return bool(said) and _equals(gaps[i], v, v.turn_words) == "="
+
+    out = []
+    for i in range(len(gaps)):
+        if i and v.with_.fullmatch(gaps[i - 1]):  # "1/2 và 1/3 thành 3/6 và 2/6": ghép theo thứ tự
+            if turned(i - 1, i) and i + 1 < len(gaps) and v.with_.fullmatch(gaps[i + 1]):
+                out += [(i - 1, i + 1), (i, i + 2)]
+        elif turned(i, i):
+            out.append((i, i + 1))
     return out
 
 
@@ -553,6 +694,17 @@ def reading_of(shape: tuple[int, int], text: str) -> Claim | None:
 
 
 def same_topic(claims: Iterable[Claim], reference: Iterable[Claim]) -> list[Claim]:
-    """Các mệnh đề của bé cùng loại với mệnh đề tham chiếu (vd câu Bơ cố ý nói sai)."""
+    """Các mệnh đề của bé nói về cùng chuyện với mệnh đề tham chiếu (vd câu Bơ cố ý nói sai): cùng loại; hoặc cùng cặp
+    phân số ("3/6 bằng 1/2" đáp lại "3/6 lớn hơn 1/2"); hoặc cho biết một phân số đó bằng phân số nào khác
+    ("2/3 bằng 6/9" đáp lại "2/3 bằng 2/9")."""
+    reference = list(reference)
     kinds = {claim_kind(c) for c in reference}
-    return [c for c in claims if claim_kind(c) in kinds]
+
+    def pair(claim: Claim) -> set[str]:
+        return {str(claim.left), str(claim.right)} if claim.kind == "compare" else set()
+
+    def related(claim: Claim) -> bool:
+        ours = pair(claim)
+        return any(ours and (ours == pair(c) or (claim.op == c.op == "=" and ours & pair(c))) for c in reference)
+
+    return [c for c in claims if claim_kind(c) in kinds or related(c)]

@@ -3,46 +3,94 @@
     rule_text: "Muốn viết phân số, ta phải chia một vật thành các phần bằng nhau.",
     example_text: "Cái bánh cắt thành 2 miếng bằng nhau thì mỗi miếng là 1/2 cái bánh. Hai miếng to nhỏ khác nhau thì không phải.",
     common_trap: "Có 2 miếng chưa chắc mỗi miếng là một phần hai. Hai miếng phải bằng nhau.",
-    reinforce_widget_json: { parts: 2, target_shaded: 1 }, source_ref: "SGK Toán 4 Kết nối tri thức, bài Khái niệm phân số (chờ ghi trang)" }
+    reinforce_widget_json: { parts: 2, target_shaded: 1 }, source_ref: "SGK Toán 4 Kết nối tri thức tập 2, Bài 53 Khái niệm phân số, trang 49–51 (chờ đối chiếu)" }
 - { knowledge_card_id: card_ps_tu_mau, concept_id: khai-niem-phan-so, ku_id: ku_ps_tu_mau,
     rule_text: "Mẫu số cho biết chia thành bao nhiêu phần bằng nhau. Tử số cho biết lấy bao nhiêu phần.",
     example_text: "Hình chia 4 phần bằng nhau, tô 3 phần thì viết là 3/4.",
     common_trap: "Tổng số phần viết ở dưới, số phần được lấy viết ở trên.",
-    reinforce_widget_json: { parts: 4, target_shaded: 3 }, source_ref: "SGK Toán 4 Kết nối tri thức, bài Khái niệm phân số (chờ ghi trang)" }
+    reinforce_widget_json: { parts: 4, target_shaded: 3 }, source_ref: "SGK Toán 4 Kết nối tri thức tập 2, Bài 53 Khái niệm phân số, trang 49–51 (chờ đối chiếu)" }
 - { knowledge_card_id: card_ps_bieu_dien, concept_id: khai-niem-phan-so, ku_id: ku_ps_bieu_dien,
     rule_text: "Đọc hình vẽ: đếm tất cả các phần để có mẫu số, đếm các phần đã tô để có tử số.",
     example_text: "Hình chia 5 phần bằng nhau, tô 2 phần thì viết là 2/5.",
     common_trap: "Mẫu số đếm cả phần đã tô lẫn phần chưa tô.",
-    reinforce_widget_json: { parts: 5, target_shaded: 2 }, source_ref: "SGK Toán 4 Kết nối tri thức, bài Khái niệm phân số (chờ ghi trang)" }
+    reinforce_widget_json: { parts: 5, target_shaded: 2 }, source_ref: "SGK Toán 4 Kết nối tri thức tập 2, Bài 53 Khái niệm phân số, trang 49–51 (chờ đối chiếu)" }
 
 - { knowledge_card_id: card_ss_cung_mau, concept_id: so-sanh-phan-so, ku_id: ku_ss_cung_mau_quy_tac,
     rule_text: "Hai phân số có cùng mẫu số: phân số có tử số lớn hơn thì lớn hơn.",
     example_text: "4/5 > 2/5 vì cùng chia 5 phần, lấy 4 phần thì nhiều hơn lấy 2 phần.",
     common_trap: "Cùng mẫu số thì nhìn tử số nhé.",
-    reinforce_widget_json: { parts: 5, target_shaded: 4 }, source_ref: "SGK Toán 4 Kết nối tri thức, bài So sánh phân số (chờ ghi trang)" }
+    reinforce_widget_json: { parts: 5, target_shaded: 4 }, source_ref: "SGK Toán 4 Kết nối tri thức tập 2, Bài 58 So sánh phân số, trang 64–65 (chờ đối chiếu)" }
 - { knowledge_card_id: card_ss_cung_tu, concept_id: so-sanh-phan-so, ku_id: ku_ss_cung_tu_quy_tac,
     rule_text: "Hai phân số có cùng tử số: phân số có mẫu số lớn hơn thì bé hơn.",
     example_text: "1/3 < 1/2 vì cùng một cái bánh, chia 3 phần thì mỗi phần nhỏ hơn khi chia 2 phần.",
     common_trap: "Mẫu số lớn hơn không có nghĩa là phân số lớn hơn.",
-    reinforce_widget_json: { parts: 3, target_shaded: 1 }, source_ref: "SGK Toán 4 Kết nối tri thức, bài So sánh phân số (chờ ghi trang)" }
+    reinforce_widget_json: { parts: 3, target_shaded: 1 }, source_ref: "SGK Toán 4 Kết nối tri thức tập 2, Bài 58 So sánh phân số, trang 64–65 (chờ đối chiếu)" }
 - { knowledge_card_id: card_ss_vi_du, concept_id: so-sanh-phan-so, ku_id: ku_ss_vi_du,
     rule_text: "Trước khi so sánh, xem hai phân số cùng mẫu số hay cùng tử số để chọn cách làm.",
     example_text: "3/4 > 3/8 vì cùng lấy 3 phần, mà mỗi phần khi chia 4 to hơn mỗi phần khi chia 8.",
     common_trap: "Đừng chỉ nhìn xem chữ số nào to hơn.",
-    reinforce_widget_json: { parts: 4, target_shaded: 3 }, source_ref: "SGK Toán 4 Kết nối tri thức, bài So sánh phân số (chờ ghi trang)" }
+    reinforce_widget_json: { parts: 4, target_shaded: 3 }, source_ref: "SGK Toán 4 Kết nối tri thức tập 2, Bài 58 So sánh phân số, trang 64–65 (chờ đối chiếu)" }
 
 - { knowledge_card_id: card_bn_nhan, concept_id: phan-so-bang-nhau-rut-gon, ku_id: ku_bang_nhau_nhan,
     rule_text: "Nhân cả tử số và mẫu số với cùng một số khác 0 thì được một phân số bằng phân số đã cho.",
     example_text: "1/4 = 2/8 vì cả 1 và 4 đều nhân với 2.",
     common_trap: "Nhân một số thôi thì phân số bị thay đổi.",
-    reinforce_widget_json: { parts: 8, target_shaded: 2 }, source_ref: "SGK Toán 4 Kết nối tri thức, bài Tính chất cơ bản của phân số (chờ ghi trang)" }
+    reinforce_widget_json: { parts: 8, target_shaded: 2 }, source_ref: "SGK Toán 4 Kết nối tri thức tập 2, Bài 55 Tính chất cơ bản của phân số (chờ ghi trang)" }
 - { knowledge_card_id: card_bn_chia, concept_id: phan-so-bang-nhau-rut-gon, ku_id: ku_bang_nhau_chia,
     rule_text: "Chia cả tử số và mẫu số cho cùng một số khác 0 thì được một phân số bằng phân số đã cho.",
     example_text: "6/8 = 3/4 vì cả 6 và 8 đều chia cho 2.",
     common_trap: "Chia tử số thì phải chia luôn mẫu số.",
-    reinforce_widget_json: { parts: 4, target_shaded: 3 }, source_ref: "SGK Toán 4 Kết nối tri thức, bài Tính chất cơ bản của phân số (chờ ghi trang)" }
+    reinforce_widget_json: { parts: 4, target_shaded: 3 }, source_ref: "SGK Toán 4 Kết nối tri thức tập 2, Bài 55 Tính chất cơ bản của phân số (chờ ghi trang)" }
 - { knowledge_card_id: card_bn_rut_gon, concept_id: phan-so-bang-nhau-rut-gon, ku_id: ku_rut_gon,
     rule_text: "Rút gọn phân số: chia cả tử số và mẫu số cho một số lớn hơn 1 mà cả hai đều chia hết.",
     example_text: "4/6 rút gọn thành 2/3 vì cả 4 và 6 đều chia hết cho 2.",
     common_trap: "Rút gọn là chia, không phải trừ.",
-    reinforce_widget_json: { parts: 3, target_shaded: 2 }, source_ref: "SGK Toán 4 Kết nối tri thức, bài Rút gọn phân số (chờ ghi trang)" }
+    reinforce_widget_json: { parts: 3, target_shaded: 2 }, source_ref: "SGK Toán 4 Kết nối tri thức tập 2, Bài 56 Rút gọn phân số, trang 59–61 (chờ đối chiếu)" }
+
+- { knowledge_card_id: card_qd_y_nghia, concept_id: quy-dong-mau-so, ku_id: ku_qd_y_nghia,
+    rule_text: "Quy đồng mẫu số là đổi các phân số cho cùng mẫu số. Mỗi phân số mới vẫn bằng phân số cũ.",
+    example_text: "1/2 và 1/6 đổi thành 3/6 và 1/6. Chỗ bánh vẫn như cũ vì 1/2 = 3/6.",
+    common_trap: "Cắt nhỏ ra thì nhiều miếng hơn, nhưng mỗi miếng nhỏ hơn, nên chỗ bánh không đổi.",
+    reinforce_widget_json: { parts: 6, target_shaded: 3 }, source_ref: "SGK Toán 4 Kết nối tri thức tập 2, Bài 57 Quy đồng mẫu số các phân số, trang 62 (chờ đối chiếu)" }
+- { knowledge_card_id: card_qd_mau_chung, concept_id: quy-dong-mau-so, ku_id: ku_qd_mau_chung,
+    rule_text: "Nếu mẫu số lớn chia hết cho mẫu số bé thì lấy mẫu số lớn làm mẫu số chung.",
+    example_text: "Với 1/4 và 3/8: 8 chia hết cho 4, nên mẫu số chung là 8. Đổi 1/4 = 2/8, còn 3/8 giữ nguyên.",
+    common_trap: "Miếng to lúc nào cũng cắt nhỏ ra được. Miếng nhỏ thì chưa chắc ghép lại thành miếng to được.",
+    reinforce_widget_json: { parts: 8, target_shaded: 2 }, source_ref: "SGK Toán 4 Kết nối tri thức tập 2, Bài 57 Quy đồng mẫu số các phân số, trang 62 (chờ đối chiếu)" }
+- { knowledge_card_id: card_qd_thuc_hien, concept_id: quy-dong-mau-so, ku_id: ku_qd_thuc_hien,
+    rule_text: "Mẫu số nhân với số nào để được mẫu số chung thì tử số cũng nhân với số đó.",
+    example_text: "2/3 = 6/9 vì cả 2 và 3 đều nhân với 3.",
+    common_trap: "Chỉ đổi mẫu số mà quên tử số thì phân số bị thay đổi.",
+    reinforce_widget_json: { parts: 9, target_shaded: 6 }, source_ref: "SGK Toán 4 Kết nối tri thức tập 2, Bài 57 Quy đồng mẫu số các phân số, trang 62 (chờ đối chiếu)" }
+
+- { knowledge_card_id: card_cong_cung_mau, concept_id: phep-cong-phan-so, ku_id: ku_cong_cung_mau,
+    rule_text: "Hai phân số cùng mẫu số: cộng hai tử số với nhau, mẫu số giữ nguyên.",
+    example_text: "1/5 + 2/5 = 3/5 vì 1 miếng thêm 2 miếng là 3 miếng, miếng nào cũng to như cũ.",
+    common_trap: "Mẫu số cho biết miếng to hay nhỏ. Thêm miếng thì các miếng không nhỏ đi.",
+    reinforce_widget_json: { parts: 5, target_shaded: 3 }, source_ref: "SGK Toán 4 Kết nối tri thức tập 2, Bài 60 Phép cộng phân số, trang 74–79 (chờ đối chiếu)" }
+- { knowledge_card_id: card_cong_khac_mau, concept_id: phep-cong-phan-so, ku_id: ku_cong_khac_mau,
+    rule_text: "Hai phân số khác mẫu số: quy đồng mẫu số trước, rồi cộng như hai phân số cùng mẫu số.",
+    example_text: "1/4 + 1/8 = 2/8 + 1/8 = 3/8.",
+    common_trap: "Miếng to lẫn miếng nhỏ thì chưa đếm chung được.",
+    reinforce_widget_json: { parts: 8, target_shaded: 3 }, source_ref: "SGK Toán 4 Kết nối tri thức tập 2, Bài 60 Phép cộng phân số, trang 74–79 (chờ đối chiếu)" }
+- { knowledge_card_id: card_cong_vi_du, concept_id: phep-cong-phan-so, ku_id: ku_cong_vi_du,
+    rule_text: "Cộng xong thì nhìn lại: kết quả phải lớn hơn từng phân số đem cộng.",
+    example_text: "2/9 + 4/9 = 6/9, và 6/9 > 4/9.",
+    common_trap: "Kết quả bé hơn một phân số ban đầu là đã cộng nhầm.",
+    reinforce_widget_json: { parts: 9, target_shaded: 6 }, source_ref: "SGK Toán 4 Kết nối tri thức tập 2, Bài 60 Phép cộng phân số, trang 74–79 (chờ đối chiếu)" }
+
+- { knowledge_card_id: card_tru_cung_mau, concept_id: phep-tru-phan-so, ku_id: ku_tru_cung_mau,
+    rule_text: "Hai phân số cùng mẫu số: lấy tử số thứ nhất trừ tử số thứ hai, mẫu số giữ nguyên.",
+    example_text: "5/8 − 2/8 = 3/8 vì 5 miếng bớt 2 miếng còn 3 miếng, miếng nào cũng to như cũ.",
+    common_trap: "Bớt miếng thì các miếng còn lại không to lên hay nhỏ đi, nên mẫu số không đổi.",
+    reinforce_widget_json: { parts: 8, target_shaded: 3 }, source_ref: "SGK Toán 4 Kết nối tri thức tập 2, Bài 61 Phép trừ phân số, trang 80–82 (chờ đối chiếu)" }
+- { knowledge_card_id: card_tru_khac_mau, concept_id: phep-tru-phan-so, ku_id: ku_tru_khac_mau,
+    rule_text: "Hai phân số khác mẫu số: quy đồng mẫu số trước, rồi trừ như hai phân số cùng mẫu số.",
+    example_text: "5/6 − 1/2 = 5/6 − 3/6 = 2/6.",
+    common_trap: "Đừng lấy mẫu số trừ mẫu số.",
+    reinforce_widget_json: { parts: 6, target_shaded: 2 }, source_ref: "SGK Toán 4 Kết nối tri thức tập 2, Bài 61 Phép trừ phân số, trang 80–82 (chờ đối chiếu)" }
+- { knowledge_card_id: card_tru_vi_du, concept_id: phep-tru-phan-so, ku_id: ku_tru_vi_du,
+    rule_text: "Trừ xong thì nhìn lại: kết quả phải bé hơn phân số lúc đầu.",
+    example_text: "4/5 − 3/10 = 8/10 − 3/10 = 5/10, và 5/10 < 4/5.",
+    common_trap: "Kết quả lớn hơn phân số lúc đầu là đã trừ nhầm.",
+    reinforce_widget_json: { parts: 10, target_shaded: 5 }, source_ref: "SGK Toán 4 Kết nối tri thức tập 2, Bài 61 Phép trừ phân số, trang 80–82 (chờ đối chiếu)" }

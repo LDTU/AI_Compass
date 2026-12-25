@@ -1,6 +1,6 @@
 # Học Trò AI
 
-Bé 9–11 tuổi hiểu Toán sâu hơn bằng cách **dạy lại cho Bơ**, một học trò AI hình quả bơ. Bơ chỉ làm bài theo đúng những gì bé dạy: dạy sai thì Bơ thi sai, rồi bé tự sửa. MVP là Toán lớp 4, chủ đề Phân số, 3 khái niệm.
+Bé 9–11 tuổi hiểu Toán sâu hơn bằng cách **dạy lại cho Bơ**, một học trò AI hình quả bơ. Bơ chỉ làm bài theo đúng những gì bé dạy: dạy sai thì Bơ thi sai, rồi bé tự sửa. MVP là Toán lớp 4, chủ đề Phân số, 3 khái niệm; trong repo có thêm 3 bài để chạy thử (quy đồng mẫu số, phép cộng, phép trừ).
 
 Nguồn sự thật của dự án: [docs/HOC-TRO-AI-PROJECT-v2.3.md](docs/HOC-TRO-AI-PROJECT-v2.3.md).
 
@@ -112,7 +112,7 @@ uv run --env-file ../.env python ../scripts/purge_old_text.py --apply
 
 ## Trước khi có trẻ thật
 
-- [ ] Giáo viên duyệt nội dung 3 khái niệm và 126 câu soạn sẵn, điền số trang SGK. Từ `api`, chạy `uv run python ../scripts/export_review_sheet.py` để có phiếu duyệt (một file HTML, tick trên máy hoặc in A4). Nhận lại phiếu thì sửa theo ghi chú, đổi `teacher_approved: true`, tăng `content_version`, rồi đặt `SEED_ARGS=--approver <login giáo viên>` trong `.env`.
+- [ ] Giáo viên duyệt nội dung 6 bài và 126 câu soạn sẵn, đối chiếu số trang với sách giấy (số trang đang lấy từ trang giải bài tập; Bài 55 chưa có). Từ `api`, chạy `uv run python ../scripts/export_review_sheet.py` để có phiếu duyệt (một file HTML, tick trên máy hoặc in A4). Nhận lại phiếu thì sửa theo ghi chú, đổi `teacher_approved: true`, tăng `content_version`, rồi đặt `SEED_ARGS=--approver <login giáo viên>` trong `.env`.
 - [ ] `evals.run --live --runs 3` đạt precision ≥ 90%, độ phủ ≥ 70% với model sẽ dùng. Hiện `agnes-3.0-flash` đạt 100% và 96% trên golden_50, nhưng chỉ 78–83% trên bộ câu lạ `analyzer_holdout.yaml` ([số đo](docs/reviews/v2.3-changes.md#10-analyzer-qua-cổng-23122026)). Cần đo lại bằng lời trẻ thật.
 - [ ] Chỉ định người phụ trách an toàn trẻ em và điền vào [safeguarding-runbook](docs/safeguarding-runbook.md).
 - [ ] Hoàn tất [DPIA](docs/privacy-dpia.md), rà bản gốc các văn bản pháp luật ở plan §15.1 cùng cố vấn.
