@@ -155,6 +155,7 @@ async def test_adding_like_and_unlike_fractions_are_told_apart(concepts):
         ("phep-cong-phan-so", "1/2 + 1/6 = 2/8", "misc_cong_khac_mau_ca_mau"),
         ("phep-cong-phan-so", "1/2 + 1/6 = 2/6", "misc_cong_khong_quy_dong"),
         ("phep-tru-phan-so", "5/8 trừ 2/8 bằng 3/16", "misc_tru_ca_mau"),
+        ("phep-tru-phan-so", "5/8 trừ 2/8 bằng 3/0", "misc_tru_ca_mau"),
         ("phep-tru-phan-so", "5/6 trừ 1/2 bằng 4/4", "misc_tru_khac_mau_ca_mau"),
         ("phep-tru-phan-so", "3/4 − 1/2 = 2/4", "misc_tru_khong_quy_dong"),
         ("quy-dong-mau-so", "1/2 quy đồng thành 1/6", "misc_qd_giu_tu"),

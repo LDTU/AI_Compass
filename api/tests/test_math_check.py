@@ -85,6 +85,13 @@ def test_zero_denominator_is_invalid_not_wrong():
     assert child_is_right(claim) is None
 
 
+@pytest.mark.parametrize(
+    "text", ["3/0 bằng 5/8 - 2/0", "5/8 + 2/8 = 7/0", "5/8 - 1/2 = 4/0", "1/2 = 3/0", "5/0 - 2/0 = 3/0"]
+)
+def test_zero_denominator_elsewhere_is_never_blamed(text):
+    assert {child_is_right(c) for c in extract_claims(text)} <= {None}
+
+
 def test_reduce_step_and_full():
     step = Claim("reduce_step", RawFraction(8, 12), right=RawFraction(4, 6))
     assert verify(step) is True
@@ -417,6 +424,8 @@ def test_right_sums_and_differences(text, expected, kind):
         ("2/9 + 4/9 = 6/18 = 1/3", "OP_ON_DENOMINATORS"),
         ("1/4 cộng 1/8 bằng 2/12", "OP_ON_DENOMINATORS"),
         ("5/8 − 2/8 = 3/16", "OP_ON_DENOMINATORS"),
+        ("5/8 - 2/8 = 3/0", "OP_ON_DENOMINATORS"),  # lấy luôn 8 trừ 8
+        ("6/7 trừ 2/7 còn 4 trên 0", "OP_ON_DENOMINATORS"),
         ("5/6 trừ 1/2 bằng 4/4", "OP_ON_DENOMINATORS"),
         ("1/4 + 1/8 = 2/8", "OP_WITHOUT_COMMON_DEN"),
         ("4/5 trừ 3/10 còn 1/10", "OP_WITHOUT_COMMON_DEN"),

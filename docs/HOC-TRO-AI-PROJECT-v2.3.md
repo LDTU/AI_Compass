@@ -1508,6 +1508,7 @@ def verify(c: Claim) -> bool | str | None:
 | `"năm 2015"` | *(không có phân số)* | Không nhầm năm |
 | `"3/4/2015"` | *(không phải phân số → Redactor che dạng ngày)* | |
 | `"5/0"` | `valid = False` → `"invalid_input"` | Hỏi lại nhẹ nhàng, **không phạt** |
+| `"5/8 - 2/8 = 3/0"` | `verify = False`, detector `OP_ON_DENOMINATORS` | Bé trừ luôn hai mẫu số bằng nhau. Mẫu số 0 ở mọi chỗ khác vẫn là `"invalid_input"` |
 | `"không biết"` | *(không có phân số)* | Không bắt nhầm `"không"` thành số 0 |
 | `"1/3 lớn hơn 1/2"` | `verify = False`, detector `SAME_NUM_BIGGER_DEN_BIGGER` | |
 | `"8/12 rút gọn thành 4/6"` | `verify(reduce_step) = True` | Bước trung gian hợp lệ |

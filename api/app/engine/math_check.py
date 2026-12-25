@@ -118,6 +118,8 @@ def _op(said: str) -> str:
 
 def verify(claim: Claim) -> bool | str | None:
     """True/False, "invalid_input" (mẫu 0 hoặc vượt biên), hoặc None nếu không áp dụng."""
+    if _subtracted_to_zero(claim):
+        return False
     parts = [f for f in (claim.left, claim.right, claim.target) if f is not None]
     if any(not f.valid for f in parts):
         return "invalid_input"
@@ -136,6 +138,14 @@ def verify(claim: Claim) -> bool | str | None:
     if claim.kind == "shade" and claim.target is not None:
         return left.value == claim.target.value
     return None
+
+
+def _subtracted_to_zero(claim: Claim) -> bool:
+    """ "5/8 − 2/8 = 3/0": bé trừ luôn hai mẫu số. Mẫu số 0 ở chỗ khác thì chỉ là nói chưa rõ."""
+    a, b, t = claim.left, claim.right, claim.target
+    if claim.kind != "sub" or b is None or t is None or not (a.valid and b.valid):
+        return False
+    return a.den == b.den and (t.num, t.den) == (a.num - b.num, 0)
 
 
 def child_is_right(claim: Claim) -> bool | None:
@@ -193,6 +203,8 @@ def match_detector(claim: Claim, kind: str) -> bool:
     if b is None:
         return False
     if claim.kind in _SIGN and claim.target is not None:
+        if _subtracted_to_zero(claim):
+            return kind == "OP_ON_DENOMINATORS"
         # So theo giá trị: bé cộng nhầm 2/9 + 4/9 = 6/18 rồi rút gọn thành 1/3 vẫn là lỗi đó
         num = a.num + _SIGN[claim.kind] * b.num
         if kind == "OP_ON_DENOMINATORS":
