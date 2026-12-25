@@ -9,7 +9,8 @@ import { sampleReport } from "@/copy/sample-report";
 import { inAppBrowser } from "@/lib/browser";
 import { bubble } from "@/lib/bubble";
 import { moodOf, type MoodInput } from "@/lib/mood";
-import { report } from "@/lib/schemas";
+import { changeSince } from "@/lib/report";
+import { report, type NoteDisplay, type Report } from "@/lib/schemas";
 import { readSse } from "@/lib/sse";
 
 function stream(...chunks: Uint8Array[]): ReadableStream<Uint8Array> {
@@ -94,14 +95,56 @@ describe("chữ trên giao diện", () => {
 });
 
 describe("trang đầu chỉ dùng câu chữ đã có trong nội dung bài", () => {
-  const content = ["knowledge_cards", "concepts"].map((f) => readFileSync(`../content/toan4-phan-so/${f}.yaml`, "utf8")).join();
+  const content = ["toan4-phan-so/knowledge_cards", "toan4-phan-so/concepts", "toan4-phan-so/misconceptions", "stock_lines"]
+    .map((f) => readFileSync(`../content/${f}.yaml`, "utf8")).join();
   it("Thẻ Sự Thật", () => {
     for (const text of Object.values(site.landing.try.card)) expect(content).toContain(text);
   });
   it("báo cáo mẫu", () => {
     expect(report.shape.content.parse(sampleReport)).toEqual(sampleReport);
+    const old = JSON.parse(JSON.stringify({ ...sampleReport, mix_ups: undefined, fixed_in_session: undefined }));
+    expect(report.shape.content.parse(old)).toEqual(old); // báo cáo viết trước report-v3
     for (const u of sampleReport.practice_signal.units) expect(content).toContain(u.title);
+    for (const text of sampleReport.mix_ups!.flatMap((m) => [m.title, m.heard, m.truth])) expect(content).toContain(text);
+    for (const text of [...sampleReport.fixed_in_session!, sampleReport.ai_lesson!.text]) expect(content).toContain(text);
     expect(content).toContain(/“(.+)”/.exec(sampleReport.suggested_next)![1]);
+  });
+});
+
+describe("báo cáo so với lần trước", () => {
+  const PARTS = ["Cùng mẫu số", "Cùng tử số", "Ví dụ"];
+  const session = (day: number, displays: NoteDisplay[], code = "so-sanh-phan-so"): Report => ({
+    report_id: `r${day}`, status: "ready", studied_at: `2026-12-${day}T12:00:00Z`, voice_note_available: false, disclaimer: "",
+    content: { ...sampleReport, concept: { code, name: code }, practice_signal: { level: "dang_mo", units: displays.map((display, i) => ({ title: PARTS[i]!, display })) } },
+  });
+  const first = session(20, ["bo_da_hieu", "dang_mo", "chua_hoc"]);
+  const last = (...older: Report[]) => {
+    const shown = session(24, ["dang_mo", "bo_da_hieu", "dang_mo"]);
+    return changeSince([shown, ...older], shown);
+  };
+
+  it("nêu phần rõ thêm và phần lùi lại, bỏ qua phần vẫn chưa rõ", () => {
+    expect(last(first)).toEqual({ since: first.studied_at, clearer: ["Cùng tử số"], slipped: ["Cùng mẫu số"] });
+  });
+  it("so với buổi gần nhất của đúng bài đó, không so với buổi học sau", () => {
+    const between = session(22, ["bo_da_hieu", "bo_da_hieu", "bo_da_hieu"], "khai-niem-phan-so");
+    expect(last(between, first)?.since).toBe(first.studied_at);
+    expect(changeSince([session(24, ["dang_mo", "bo_da_hieu", "dang_mo"]), first], first)).toBeNull();
+  });
+  it("con bấm “Bảo Bơ quên” thì không khuyên ôn lại", () => {
+    const forgot = session(26, ["bo_da_hieu", "chua_hoc", "dang_mo"]);
+    expect(changeSince([forgot, session(24, ["bo_da_hieu", "bo_da_hieu", "dang_mo"])], forgot)).toBeNull();
+  });
+  it("buổi đầu, bài khác hay không đổi gì thì không nói gì", () => {
+    expect(last()).toBeNull();
+    expect(last(session(20, ["bo_da_hieu", "dang_mo", "dang_mo"], "khai-niem-phan-so"))).toBeNull();
+    expect(last(session(20, ["chua_hoc", "bo_da_hieu", "chua_hoc"]))).toBeNull();
+  });
+  it("câu đọc lên không chê con", () => {
+    const t = parent.adult.report;
+    expect(t.change({ day: "22/12", clearer: ["A", "B"], slipped: ["C"] })).toBe("So với lần trước con dạy bài này (22/12): con giảng rõ thêm phần “A”, “B”; nên cùng con ôn lại phần “C”.");
+    expect(t.change({ day: "22/12", clearer: [], slipped: ["C"] })).toBe("So với lần trước con dạy bài này (22/12): nên cùng con ôn lại phần “C”.");
+    expect([t.fixed(["A"]), t.heardUnclear].join()).not.toMatch(/con sai|sai rồi/i);
   });
 });
 

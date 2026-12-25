@@ -6,14 +6,15 @@ import { useState } from "react";
 import * as z from "zod/mini";
 import { adult } from "@/copy/parent";
 import { get } from "@/lib/api";
+import { changeSince } from "@/lib/report";
 import { report as reportSchema } from "@/lib/schemas";
 import { useRole } from "@/lib/use-auth";
 import { ReportView } from "./ReportView";
-import { Field, Page, Problem, toFamily } from "./ui";
+import { Field, Page, Problem, shortDay, toFamily } from "./ui";
 
 const t = adult.report;
 
-const when = (iso: string) => new Date(iso).toLocaleString("vi-VN", { dateStyle: "long", timeStyle: "short" });
+const when = (iso: string) => t.when(shortDay(iso), new Date(iso).toLocaleTimeString("vi-VN", { timeStyle: "short" }));
 
 export function ReportPage() {
   const me = useRole("parent");
@@ -36,11 +37,11 @@ export function ReportPage() {
       {data && !shown && <p>{t.empty}</p>}
       {list.length > 1 && (
         <Field id="which" label={t.which} value={shown?.report_id} onChange={(e) => setChosen((e.target as unknown as HTMLSelectElement).value)}>
-          {list.map((r) => <option key={r.report_id} value={r.report_id}>{when(r.created_at)}{r.content && `, ${r.content.concept.name}`}</option>)}
+          {list.map((r) => <option key={r.report_id} value={r.report_id}>{r.content && `${r.content.concept.name}, `}{when(r.studied_at)}</option>)}
         </Field>
       )}
       {shown && !shown.content && <p role="status">{t.writing}</p>}
-      {shown?.content && <ReportView content={shown.content} disclaimer={shown.disclaimer} />}
+      {shown?.content && <ReportView content={shown.content} disclaimer={shown.disclaimer} when={when(shown.studied_at)} change={changeSince(list, shown)} />}
     </Page>
   );
 }

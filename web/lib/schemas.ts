@@ -184,7 +184,7 @@ export const topics = z.object({
 export const report = z.object({
   report_id: z.string(),
   status: z.string(),
-  created_at: z.string(),
+  studied_at: z.string(),
   voice_note_available: z.boolean(),
   disclaimer: z.string(),
   content: z.nullable(
@@ -196,6 +196,9 @@ export const report = z.object({
       practice_signal: z.object({ level: noteDisplay, units: z.array(z.object({ title: z.string(), display: noteDisplay })) }),
       strengths: z.array(z.string()),
       needs_practice: z.array(z.string()),
+      // Báo cáo viết trước report-v3 không có hai mục này
+      mix_ups: z.nullish(z.array(z.object({ title: z.string(), heard: z.nullable(z.string()), truth: z.nullable(z.string()) }))),
+      fixed_in_session: z.nullish(z.array(z.string())),
       ai_check_skill: z.object({
         challenge: z.string(),
         quiz_verification: z.object({ accurate: z.number(), total: z.number() }),

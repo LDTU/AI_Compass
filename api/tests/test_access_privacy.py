@@ -142,6 +142,21 @@ async def test_abuse_signal_is_not_shown_to_parents(api, database):
     await kid.turn("alo", status=409)
 
 
+async def test_report_after_a_disclosure_looks_like_any_other(api):
+    """Người gây hại có thể là người đọc: không trường nào của báo cáo được khác một buổi nghỉ ngang."""
+    reports = []
+    for last in ("bố đánh con đau lắm", None):
+        kid = await api.kid()
+        await kid.start()
+        await kid.turn("chào Bơ")
+        await kid.turn("1/3 lớn hơn 1/2")
+        await (kid.turn(last) if last else kid.end("abandoned"))
+        reports.append(await kid.report())
+    told, plain = reports
+    assert told["content"] == plain["content"] and told["content"]["mix_ups"]
+    assert told.keys() == plain.keys() and told["status"] == plain["status"]
+
+
 async def test_distress_signal_notifies_parent(api):
     kid = await api.kid()
     await kid.start()

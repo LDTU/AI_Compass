@@ -2,14 +2,15 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import Any
 
-from app.engine.types import CORRECT, WRONG
+from app.engine.types import CORRECT, WRONG, status_of
 from app.models import SafetyEvent
 from app.services import views
 from app.services.state import Snapshot
 
-TEMPLATE_VERSION = "report-v2"
+TEMPLATE_VERSION = "report-v3"
 FORBIDDEN_PHRASES = ("điểm kém", "thành thạo 100%", "yếu", "chẩn đoán", "kém cỏi")
 HELPLINE = "Tổng đài quốc gia bảo vệ trẻ em 111 (miễn phí, 24/7)"
 
@@ -38,6 +39,8 @@ def build_report(snap: Snapshot, lesson: dict[str, Any] | None, safety: list[Saf
         },
         "strengths": [f"Con đã giảng cho Bơ hiểu: {k.title.lower()}" for k in core if k and status[k.id] == CORRECT],
         "needs_practice": [f"Nên cùng con ôn thêm: {k.title.lower()}" for k in fuzzy],
+        "mix_ups": _mix_ups(snap),
+        "fixed_in_session": _fixed(snap),
         "ai_check_counts": {
             **{level: int(caught == level) for level in ("caught_and_explained", "suspected_only", "missed")},
             "skipped_low_evidence": int(bool(ch) and ch.reinforce_status == "skipped_low_evidence"),
@@ -47,17 +50,49 @@ def build_report(snap: Snapshot, lesson: dict[str, Any] | None, safety: list[Saf
             "reinforce": ch.reinforce_status if ch else "not_required",
             "quiz_verification": {"accurate": sum(bool(a.kid_verification_accurate) for a in judged), "total": len(judged)},
         },
-        "evidence_notes": [
+        "evidence_notes": _unique(
             f"“{m.evidence_quote}”"
             for k in core
             if k and (m := snap.session_memory.get(k.id)) and m.status == CORRECT and m.evidence_quote
-        ][:3],
+        )[:3],
         "gate_timeout": s.gate_timeout,
         "uncertainty_note": f"Đây là tín hiệu từ 1 buổi khoảng {minutes} phút, chưa phải đánh giá con đã nắm chắc bài.",
         "suggested_next": _suggest(fuzzy, status),
         "ai_lesson": lesson,
         "safety_notice": _safety_notice(safety),
     }
+
+
+def _unique(texts: Iterable[str]) -> list[str]:
+    return list(dict.fromkeys(texts))
+
+
+def _mix_ups(snap: Snapshot) -> list[dict[str, str | None]]:
+    """Điều bé dạy chưa đúng trong buổi này và tới cuối buổi vẫn còn. Chỉ dùng câu soạn sẵn, không trích lời bé."""
+    out = []
+    for concept in (snap.concept, snap.review_concept):
+        for ku in concept.kus if concept else ():
+            m = snap.session_memory.get(ku.id)
+            if m and m.status == WRONG:
+                # `fake_fact` là lời của Bơ, không gán cho bé
+                general = (x for x in concept.misconceptions if x.id == m.misconception_id and x.type != "fake_fact")
+                heard = next((x.statement for x in general), None)
+                # Không dùng `card_for_ku`: thiếu thẻ thì hàm đó trả thẻ của phần khác
+                truth = next((c.rule_text for c in concept.cards if c.ku_id == ku.id), None)
+                out.append({"title": ku.title, "heard": heard, "truth": truth})
+    return out
+
+
+def _fixed(snap: Snapshot) -> list[str]:
+    """Phần bé dạy sai lúc Bơ vào thi, tới cuối buổi đã giảng lại đúng. Không xét `repair_status`: giảng đúng
+    ngay lượt chạm trần thì câu đó vẫn ghi `skipped`. Tô hình đúng mà chưa nói lại quy tắc thì ký ức vẫn sai."""
+    memory = snap.session_memory
+    return _unique(
+        ku.title
+        for a in snap.attempts
+        for ku in snap.concept_of(a).kus
+        if a.memory_snapshot_json.get(str(ku.id), {}).get("status") == WRONG and status_of(memory, ku.id) == CORRECT
+    )
 
 
 def _suggest(fuzzy, status) -> str:

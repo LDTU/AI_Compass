@@ -92,6 +92,45 @@ async def test_report_suggests_a_question_for_the_parent(api):
     assert suggested.startswith("Thử hỏi con trong 2 phút") and "chia đều cho 3 người hay chia đều cho 4 người" in suggested
 
 
+async def test_report_names_the_mistake_or_the_repair(api):
+    """Dạy sai rồi nghỉ: nêu điều đang nhầm kèm điều đúng. Cùng lỗi đó mà giảng lại được: chỉ nêu là đã sửa."""
+    left, stayed = await api.kid(), await api.kid()
+    await to_wrong_answer(left)
+    await left.end("abandoned")
+    content = (await left.report())["content"]
+    [mix] = content["mix_ups"]
+    assert mix["title"] == "So sánh hai phân số cùng tử số" and content["fixed_in_session"] == []
+    assert mix["heard"].startswith("Khi tử số giống nhau") and "mẫu số lớn hơn thì bé hơn" in mix["truth"]
+    assert "đó Bơ" not in json.dumps(content, ensure_ascii=False)  # không in nguyên văn câu bé dạy sai
+
+    await to_wrong_answer(stayed)
+    state = await stayed.verify((await stayed.quiz())[0]["item_id"], "wrong")
+    while state["state"] == "QUIZ":
+        if state["phase_step"] == "QUIZ_CARD":
+            state = await stayed.event("ack_quiz_card")
+        elif state["phase_step"] == "QUIZ_REPAIR":
+            state = (await stayed.turn("1/6 bé hơn 1/4")).done
+        else:
+            item = next(i for i in await stayed.quiz() if not i["signal"])
+            state = await stayed.verify(item["item_id"], "wrong")
+    await stayed.end()
+    content = (await stayed.report())["content"]
+    assert (content["mix_ups"], content["fixed_in_session"]) == ([], ["So sánh hai phân số cùng tử số"])
+
+
+async def test_repair_on_the_very_last_turn_reaches_the_report(api):
+    """Phiên chạm trần 12 phút đúng lượt bé giảng lại được: báo cáo vẫn ghi nhận, không im lặng bỏ qua."""
+    kid = await api.kid()
+    await kid.verify((await to_wrong_answer(kid))["item_id"], "wrong")
+    await kid.turn("con nghĩ là như vậy đó")
+    await kid.event("ack_quiz_card")
+    async with api.app.sessionmaker.begin() as db:
+        (await db.get_one(LearningSession, UUID(kid.session["session_id"]))).started_at -= timedelta(minutes=13)
+    await kid.turn("1/6 bé hơn 1/4")
+    await kid.end("abandoned")
+    assert (await kid.report())["content"]["fixed_in_session"] == ["So sánh hai phân số cùng tử số"]
+
+
 async def test_wrong_bo_answer_always_shows_card(api):
     """Bé dạy sai → Bơ làm sai → dù bé bấm "Bơ đúng" vẫn thấy Thẻ Sự Thật ngay."""
     kid = await api.kid()

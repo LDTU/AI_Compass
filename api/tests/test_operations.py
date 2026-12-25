@@ -2,7 +2,7 @@
 
 import csv
 import io
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from uuid import uuid4
 
 import pytest
@@ -77,6 +77,31 @@ async def test_sweeper_closes_abandoned_sessions(api, database):
     got = await rows(api, database, "SELECT state, end_reason FROM sessions WHERE id = $1::text::uuid", sid)
     assert tuple(got[0]) == ("ABORTED", "idle_timeout")
     assert (await kid.report())["status"] == "partial"
+
+
+async def test_reports_are_dated_and_sorted_by_when_the_child_studied(api, database):
+    """Nghỉ giữa chừng rồi không quay lại: hôm sau báo cáo mới được viết, nhưng ngày ghi là ngày con học."""
+    from app.jobs.post_session import sweep
+
+    kid = await api.kid()
+    await kid.start()
+    paused = kid.session["session_id"]
+    await kid.turn("chào Bơ")
+    await kid.end("user_exit")
+    move = """UPDATE sessions SET last_turn_at = now() - interval '26 hours', started_at = now() - interval '2 hours',
+              resume_expires_at = now() - interval '2 hours' WHERE id = $1::text::uuid"""
+    await rows(api, database, move, paused)
+    await kid.start("khai-niem-phan-so", replace_paused=True)
+    await kid.end("abandoned")
+    await rows(api, database, "DELETE FROM reports WHERE session_id = $1::text::uuid", paused)
+    await sweep(api.app)  # báo cáo của buổi hôm trước được viết sau cùng
+
+    history = (await api.call("GET", f"/students/{kid.student_id}/reports", None, kid.parent))["reports"]
+    assert [r["session_id"] for r in history] == [kid.session["session_id"], paused]
+    assert history[1]["created_at"] > history[0]["created_at"]
+    gap = datetime.fromisoformat(history[1]["created_at"]) - datetime.fromisoformat(history[1]["studied_at"])
+    assert timedelta(hours=25) < gap < timedelta(hours=27)
+    assert (await kid.report())["session_id"] == kid.session["session_id"]
 
 
 async def test_safety_queue_lists_no_child_text(api, database):
