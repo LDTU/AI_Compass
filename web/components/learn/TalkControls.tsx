@@ -1,7 +1,9 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { vi } from "@/copy/vi";
+import { DEMO } from "@/lib/api";
 import { useTalk } from "@/lib/audio";
 import { inAppBrowser } from "@/lib/browser";
 import { checkMic, micDenied, useMic } from "@/lib/mic";
@@ -13,6 +15,7 @@ import { PttButton } from "./PttButton";
 
 type Mode = "voice" | "text" | "widget";
 const IDLE_MS = 35_000;
+const FillKey = dynamic(() => import("./DemoKeys").then((m) => m.FillKey), { ssr: false });
 
 /** `claimed`: Bơ đã nói tới câu cần bắt lỗi chưa, có rồi mới mời bé chọn đúng hay sai. */
 export function TalkControls({ onAttend, claimed }: { onAttend: (on: boolean) => void; claimed: boolean }) {
@@ -69,6 +72,7 @@ export function TalkControls({ onAttend, claimed }: { onAttend: (on: boolean) =>
 
   return (
     <div className="flex flex-col gap-3">
+      {DEMO && session?.is_demo && step === "CHALLENGE_ACTIVE" && <FillKey fill={start} />}
       {voiceAllowed && mic.denied && <Notice>{vi.mic.denied}</Notice>}
       {step === "CHALLENGE_ACTIVE" && mode !== "widget" && text === "" && (
         <div className={cx("flex flex-wrap justify-center gap-3", !claimed && "invisible")}>

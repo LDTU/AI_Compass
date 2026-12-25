@@ -3,6 +3,7 @@ import type * as z from "zod/mini";
 import { getAuth, setAuth } from "./auth";
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/v1";
+export const DEMO = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
 
 export class ApiError extends Error {
   constructor(

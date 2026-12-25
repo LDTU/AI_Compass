@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { vi } from "@/copy/vi";
-import { ApiError, get } from "@/lib/api";
+import { ApiError, DEMO, get } from "@/lib/api";
 import { splitAssigned, useAssigned } from "@/lib/assigned";
 import { unlockAudio } from "@/lib/audio";
 import { setAuth } from "@/lib/auth";
@@ -19,7 +19,6 @@ import { NoteBadge } from "./Notebook";
 import { CardPage } from "./TruthCard";
 
 const t = vi.pick;
-const DEMO = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
 /** Hình nhỏ gợi nội dung từng bài: đọc là hiểu ngay bài nói về gì. */
 const PICTURE: Record<string, [number, number][]> = {
   "khai-niem-phan-so": [[3, 4]],

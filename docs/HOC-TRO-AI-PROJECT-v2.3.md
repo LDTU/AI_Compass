@@ -3908,7 +3908,7 @@ Trong Giai đoạn 1, giáo viên **chọn bài có sẵn trong thư viện tĩn
 | **M4 — Voice PTT/SSE** | PTT, `POST /sessions/{id}/turn`, SSE text/audio; TTS cache; chống vọng 3 dòng; nhánh Widget + gõ phím nếu STT trượt. | Nếu STT được giữ: đạt cổng STT đã khóa tại M0; ghi p50/p90 trên 4G và cost mỗi phiên; mục tiêu cost **≤ 3.000đ/buổi**. TTS đầu ra hoạt động cả khi STT bị tắt. | Chạy tối thiểu 30 lượt đo trên 4G; xuất p50/p90 từ log; kiểm tra dừng TTS, guard 300ms, `echoCancellation`, chặn clip < 400ms và nút “Dừng Bơ”. |
 | **M5 — Báo cáo + Pilot 1 + Feature Freeze** | Báo cáo text P0; `scripts/export_champion_csv.py` xuất CSV ZIP có mật khẩu lọc đúng consent; Pilot 1 với 5 em; sửa lỗi Pilot 1; **đóng băng tính năng (Feature Freeze) cuối Tuần 7**. | 5 em được mời theo consent hợp lệ; mọi phiên có báo cáo text; CSV loại người chưa đồng ý chia sẻ; chốt issue list Pilot 1 và khóa nhánh tính năng cuối W7. | Kiểm tra consent theo từng scope; xuất CSV ZIP đối chiếu hồ sơ test; xác nhận không merge tính năng mới sau Feature Freeze W7. |
 | **M6 — Pilot 2 sau Freeze + LOI** | Pilot 2 sau Feature Freeze; Pre-test/Post-test 5 câu Phân số lưu ở **`docs/prepost_items.md` ngoài app**; thu LOI và số liệu vận hành. | Mời **9–10 em lớp 4 đã học bài Phân số trong 4 tuần gần nhất** (dự phòng rơi rụng để còn ≥ 8 hoàn tất); đếm tách bạch hoàn thành, bắt lỗi, **nói lại đúng / tô Widget đúng**, D7; mục tiêu **≥ 1–2 LOI**; đo cost, p50/p90, safety và Eval. | Đối chiếu danh sách/consent; chấm Pre/Post ngoài app theo đáp án đã khóa; xuất bảng số đếm trung thực và ghi rõ số thiếu dữ liệu. |
-| **M7 — Sẵn sàng pitching** | Runbook 3 chế độ hỏng; video demo 55 giây và backup offline 30 giây; kịch bản pitch; chế độ **`DEMO_MODE`** (`is_demo=true`, mốc quyết định 15s, cutoff cứng 40s, 1 phím tắt chuyển text + reset). | Đúng **120 giây** demo; cả 3 thành viên tự chạy độc lập; video công khai có consent riêng hoặc đã ẩn danh; có kết quả diễn tập từng chế độ hỏng và chuyển backup trước mốc 40s. | Bấm giờ 3 lượt/người; rút mạng, tắt mic và giả lập lỗi TTS; kiểm tra `DEMO_MODE` chuyển sang backup trơn tru. |
+| **M7 — Sẵn sàng pitching** | Runbook 3 chế độ hỏng; video demo 55 giây và backup offline 30 giây; kịch bản pitch; chế độ **`DEMO_MODE`** (`is_demo=true`, mốc quyết định 15s, cutoff cứng 40s, phím Alt+1 chuyển sang gõ với câu mẫu điền sẵn, phím Alt+2 diễn lại từ đầu). | Đúng **120 giây** demo; cả 3 thành viên tự chạy độc lập; video công khai có consent riêng hoặc đã ẩn danh; có kết quả diễn tập từng chế độ hỏng và chuyển backup trước mốc 40s. | Bấm giờ 3 lượt/người; rút mạng, tắt mic và giả lập lỗi TTS; kiểm tra `DEMO_MODE` chuyển sang backup trơn tru. |
 
 ## 18. Lộ trình `T-14`
 
@@ -3992,11 +3992,13 @@ Báo cáo số trẻ tăng/giữ/giảm số câu đúng, điểm từng câu v�
 
 | Sự cố | Chuyển chế độ | Thao tác tại chỗ | Câu dẫn ngắn |
 |---|---|---|---|
-| **Hội trường ồn / mic hỏng** | Live PTT → text/Widget bằng một phím tắt. | Dừng Bơ; nhập câu thoại đã chuẩn bị hoặc tô Widget; tiếp tục quiz đã seed. Nếu âm thanh video khó nghe, bật phụ đề và dùng phần trình bày live. | “Để giữ rõ phần suy luận, tôi chuyển sang nhập câu trả lời bằng chữ.” |
+| **Hội trường ồn / mic hỏng** | Live PTT → text bằng phím **Alt+1**, hoặc Widget. | Alt+1 điền sẵn câu thoại đã chuẩn bị, người diễn xem lại rồi tự gửi; tiếp tục quiz đã seed. Nếu âm thanh video khó nghe, bật phụ đề và dùng phần trình bày live. | “Để giữ rõ phần suy luận, tôi chuyển sang nhập câu trả lời bằng chữ.” |
 | **Mất mạng / API chậm** | Live → video backup **30 giây** preload offline. | Quyết định ở **giây 15** của phần live, không chờ thêm; sau video mở báo cáo text demo đã lưu cục bộ/ảnh CSV ẩn danh. Không lặp gọi API trước khán giả. | “Tôi chuyển sang bản chạy offline để tiếp tục đúng kịch bản.” |
 | **TTS lỗi** | Giữ text và luồng học; bỏ phát âm thanh. | Hiện phụ đề; người thuyết trình đọc lời Bơ. Mở báo cáo text P0 làm nguồn sự thật chính. | “Nội dung và quyết định của Bơ vẫn hiển thị; tôi đọc phần thoại trên màn hình.” |
 
-**Chuẩn bị sân khấu:** thử mạng và âm thanh tại địa điểm; sạc thiết bị; tắt thông báo; mở sẵn phiên demo; tải video backup offline; diễn tập chuyển input một phím tắt; không dùng dữ liệu nhận diện được của trẻ nếu chưa có consent công khai riêng.
+**Chuẩn bị sân khấu:** thử mạng và âm thanh tại địa điểm; sạc thiết bị; tắt thông báo; mở sẵn phiên demo; tải video backup offline; diễn tập hai phím tắt; không dùng dữ liệu nhận diện được của trẻ nếu chưa có consent công khai riêng.
+
+**Phím tắt sân khấu:** `Alt+1` ở phần Bắt lỗi, `Alt+2` ở mọi bước trừ màn an toàn. Chỉ có khi web build với `NEXT_PUBLIC_DEMO_MODE=true` **và** phiên có `is_demo`; ở phiên của bé không có tác dụng. `Alt+2` bỏ phiên đang diễn dù Bơ vừa nói sai: phiên mới mở đúng câu sai đó nên Thẻ Sự Thật vẫn tới ở lượt diễn sau. Danh sách việc trước giờ diễn nằm ở `docs/runbook-demo.md`.
 
 ### 8 câu Q&A giám khảo
 

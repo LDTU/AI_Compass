@@ -1,8 +1,10 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { vi } from "@/copy/vi";
+import { DEMO } from "@/lib/api";
 import { setMuted, stopSpeaking, unlockAudio, useTalk } from "@/lib/audio";
 import { bubble } from "@/lib/bubble";
 import {
@@ -22,6 +24,7 @@ import { TalkControls } from "./TalkControls";
 import { CardActions, CardPage, TruthCard } from "./TruthCard";
 
 const t = vi.learn;
+const RestartKey = dynamic(() => import("./DemoKeys").then((m) => m.RestartKey), { ssr: false });
 let leavingPage: ReturnType<typeof setTimeout> | undefined;
 
 export function LearnScreen() {
@@ -37,8 +40,12 @@ export function LearnScreen() {
   }, []);
   if (!session) return <Welcome />;
   if (session.state === "SAFETY_PAUSED") return <Safety />;
-  if (session.state === "PAUSED" || session.state === "ABORTED") return <Paused />;
-  return <Lesson />;
+  return (
+    <>
+      {session.state === "PAUSED" || session.state === "ABORTED" ? <Paused /> : <Lesson key={session.session_id} />}
+      {DEMO && session.is_demo && <RestartKey />}
+    </>
+  );
 }
 
 /** Mở lại trang: cần một cú chạm để trình duyệt cho phát tiếng, tiện thể chào lại bé. */

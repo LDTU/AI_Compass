@@ -115,6 +115,40 @@ test("phiên trình diễn vào thẳng phần Bắt lỗi", async ({ page }) =>
   await expect(page.locator("textarea")).toHaveValue("Bơ nói sai, vì ");
 });
 
+test("phím tắt sân khấu: Alt+1 điền câu mẫu, Alt+2 diễn lại từ đầu", async ({ page }) => {
+  await enter(page, (await family()).kid);
+  await button(page, /Phiên trình diễn/).click();
+  const [asked, box] = [page.getByText("Thám tử ơi"), page.locator("textarea")];
+  await expect(asked).toBeVisible();
+  // Phần nghe phím tải riêng nên có thể tới sau màn học một chút
+  const fill = () => expect(async () => {
+    await page.keyboard.press("Alt+Digit1");
+    await expect(box).toHaveValue(/^Bơ sai rồi, 1\/3 bé hơn 1\/2/, { timeout: 300 });
+  }).toPass();
+  await fill();
+  await page.keyboard.press("Alt+Digit2"); // đổi ý khi chưa gửi: câu điền sẵn không nằm lại ở lượt diễn mới
+  await expect(box).toHaveValue("");
+  await fill();
+  await expect(box).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: "Thẻ Sự Thật" })).toBeVisible();
+  await expect(page.locator("main[aria-busy=true]")).toHaveCount(0); // Bơ đang trả lời thì phím bị bỏ qua
+  await page.keyboard.press("Alt+Digit2");
+  await expect(asked).toBeVisible();
+  await expect(box).toHaveValue("");
+});
+
+test("phím tắt sân khấu không có tác dụng ở buổi học thường", async ({ page }) => {
+  await startLesson(page, (await family()).kid);
+  await toChallenge(page);
+  let opened = 0;
+  page.on("request", (r) => { if (r.method() === "POST" && r.url().endsWith("/sessions")) opened++; });
+  for (const key of ["Alt+Digit1", "Alt+Digit2"]) await page.keyboard.press(key);
+  await page.waitForTimeout(500);
+  await expect(page.locator("textarea")).toHaveValue("");
+  expect(opened).toBe(0);
+});
+
 test("tô 3/4 rồi gửi: hình còn trên màn lúc Bơ hỏi tiếp, không ghi sẵn phân số", async ({ page }) => {
   await startLesson(page, (await family()).kid, /Khái niệm phân số/);
   await button(page, "Tô hình").click();
