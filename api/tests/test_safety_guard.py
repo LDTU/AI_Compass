@@ -11,6 +11,7 @@ from app.engine.safety_guard import SessionSecrets, has_pii, is_inappropriate, r
         ("số mẹ là không chín một hai ba bốn năm sáu bảy tám", "[SĐT]"),
         ("email con là be.an@gmail.com", "[EMAIL]"),
         ("con sinh ngày 3/4/2015", "[NGÀY]"),
+        ("mình học lớp bốn a hai nè", "[LỚP]"),  # chữ từ giọng nói không có chữ số
     ],
 )
 def test_pii_is_masked_and_blocked(text, masked):

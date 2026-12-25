@@ -1,4 +1,5 @@
-"""API thật + PostgreSQL thật + LLM và giọng nói giả lập, cho Playwright (web/e2e). Tự xóa DB khi dừng.
+"""API thật + PostgreSQL thật + LLM giả lập, cho Playwright (web/e2e). Tự xóa DB khi dừng.
+Có model nghe (scripts/fetch_stt_model.py) thì nghe thật, chưa có thì giọng nói cũng giả lập.
 
 uv run python -m tests.e2e_server [port]
 """
@@ -20,7 +21,10 @@ async def main(port: int) -> None:
     database = await db_tools.create()
     try:
         env = {k.lower(): v for k, v in database.env.items() if k != "DATABASE_OWNER_URL"}
-        app = create_app(Settings(_env_file=None, **env))
+        settings = Settings(_env_file=None, **env)
+        if settings.stt_model_dir.exists():
+            settings.voice_provider = "local"
+        app = create_app(settings)
         RateLimiter.hit = lambda *a, **k: None  # mọi test chạy từ cùng một IP
         await uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning")).serve()
     finally:

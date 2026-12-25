@@ -21,6 +21,7 @@ from content.schema import load_bundle, load_stock
 
 from app.engine.stock_lines import card_audio_ref, ku_audio_ref, misconception_audio_ref
 from app.voice import make_voice
+from fetch_stt_model import DEFAULT_DIR
 
 PUBLIC = ROOT / "web" / "public"
 BO, NARRATOR = "bo_v1", "narrator_v1"
@@ -47,7 +48,7 @@ async def main(args: argparse.Namespace) -> None:
     print(f"{len(wanted)} câu, {sum(len(t) for _, _, t in wanted):,} ký tự")
     if args.dry_run:
         return
-    voice = make_voice(args.provider)
+    voice = make_voice(args.provider, DEFAULT_DIR)
     manifest_path = PUBLIC / "audio" / "manifest.json"
     manifest = json.loads(manifest_path.read_text()) if manifest_path.exists() else {}
     built = 0

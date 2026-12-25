@@ -56,7 +56,7 @@ _AFTER_FRACTIONS = [
         r"\b(?:nhà\s+(?:con|em|tớ|mình|cháu)\s+(?:ở|số)|địa\s+chỉ(?:\s+(?:nhà|của)\s+\w+)?(?:\s+là)?|số\s+nhà|ngõ|ngách|hẻm)\s+[^.,;!?\n]{2,60}", _FLAGS)),
     ("PII_SCHOOL", "[TRƯỜNG]", re.compile(
         r"\b(?:trường\s+(?:tiểu\s+học|th|thcs|quốc\s+tế|(?:con|em|mình)\s+(?:là|tên))|học\s+(?:ở\s+|tại\s+)?trường)\s+[^.,;!?\n]{2,50}", _FLAGS)),
-    ("PII_CLASS", "[LỚP]", re.compile(r"\blớp\s+\d{1,2}\s*[a-h]\d{0,2}\b", _FLAGS)),
+    ("PII_CLASS", "[LỚP]", re.compile(r"\blớp\s+(?:\d{1,2}|một|hai|ba|bốn|năm)\s*[a-h]\d{0,2}\b", _FLAGS)),
     ("PII_NAME_INTRO", "[TÊN]", re.compile(
         r"\b(?:tên(?:\s+(?:thật|đầy\s+đủ|của\s+)?(?:con|em|tớ|mình|cháu|bố|mẹ)?)?\s+là)\s+[^\W\d_]+(?:\s+[^\W\d_]+){0,3}", _FLAGS)),
 ]  # fmt: skip

@@ -17,7 +17,7 @@
 | Tên thật của bé (không bắt buộc) | Để bộ lọc nhận ra và che | Mã hóa AES-256-GCM | Tới khi xóa tài khoản | Không |
 | Email/SĐT phụ huynh | Đăng nhập | Mã hóa; tra cứu bằng HMAC | Tới khi xóa tài khoản | Không |
 | Biệt danh, năm sinh | Gọi bé; biết có cần bé tự đồng ý | Bản rõ | Tới khi xóa | Biệt danh gửi cho LLM, và cho nhà cung cấp giọng nói khi mở lời nhắn thoại |
-| Giọng nói | Chuyển thành chữ | **Không lưu**, chỉ ở RAM vài giây | — | Nhà cung cấp giọng nói, chỉ khi có `voice_stt` |
+| Giọng nói | Chuyển thành chữ | **Không lưu**, chỉ ở RAM vài giây | — | Không. Nghe ngay trên máy chủ (`VOICE_PROVIDER=local`), chỉ khi có `voice_stt` |
 | Lời bé (đã che thông tin riêng) | Bơ trả lời, trích trong Sổ tay và báo cáo | Bản rõ trong DB | 12 tháng, hoặc kết thúc pilot + 3 tháng nếu sớm hơn | LLM |
 | Tín hiệu luyện tập, báo cáo | Cho phụ huynh, giáo viên | Bản rõ | Tới khi xóa | CSV cho đúng giáo viên được đồng ý |
 | Sự kiện an toàn | Bảo vệ trẻ | Chỉ mã luật | Tới khi xóa | Không |
@@ -29,7 +29,7 @@ Không thu ảnh, vị trí, danh bạ, định danh quảng cáo. Không có SD
 | Bên | Nhận gì | Cần xác nhận trước khi dùng |
 |---|---|---|
 | Nhà cung cấp LLM (cấu hình sẵn: Anthropic; đã thử bằng câu mẫu: Agnes AI) | Biệt danh, lời bé đã che, tên bài | Điều khoản về **sản phẩm cho trẻ em**, thời gian lưu, có dùng để huấn luyện không, nơi xử lý. Đây là chuyển dữ liệu ra nước ngoài |
-| Nhà cung cấp giọng nói (chưa chọn, Q1) | Đoạn ghi âm, lời Bơ | Như trên; thêm: có lưu giọng trẻ không |
+| Nhà cung cấp giọng nói (hiện không có; phần nghe chạy trên máy chủ của mình) | Nếu sau này chọn bên ngoài: đoạn ghi âm, lời Bơ | Như trên; thêm: có lưu giọng trẻ không. Phải sửa chữ xin đồng ý và tăng `POLICY_VERSION` trước khi bật |
 | Máy chủ/DB (chưa chọn) | Toàn bộ dữ liệu ở bảng trên | Nơi đặt, mã hóa đĩa, ai có quyền vào |
 | Giáo viên champion | CSV theo biệt danh, ZIP có mật khẩu | Cam kết không chuyển tiếp |
 
@@ -37,7 +37,7 @@ Không thu ảnh, vị trí, danh bạ, định danh quảng cáo. Không có SD
 
 | Rủi ro | Mức | Đã làm trong code | Còn hở |
 |---|---|---|---|
-| Bé nói ra thông tin riêng | Cao | Bộ lọc chạy trước LLM và trước khi ghi DB; lượt có thông tin riêng không gửi đi đâu | Bộ lọc là luật, không bắt được hết. **Bộ lọc chạy sau khi chuyển giọng thành chữ**, nên nhà cung cấp giọng nói nghe được nguyên văn |
+| Bé nói ra thông tin riêng | Cao | Bộ lọc chạy trước LLM và trước khi ghi DB; lượt có thông tin riêng không gửi đi đâu | Bộ lọc là luật, không bắt được hết. **Bộ lọc chạy sau khi chuyển giọng thành chữ**, nên chọn nhà cung cấp giọng nói bên ngoài thì họ nghe được nguyên văn |
 | Lộ cơ sở dữ liệu | Cao | Tên và liên hệ mã hóa; tiến trình API không có quyền xóa người dùng hay sửa nội dung | Biệt danh và lời bé là bản rõ; dựa vào mã hóa đĩa của nơi đặt máy chủ |
 | Phụ huynh gây hại đọc được lời bé kể | Cao | `abuse_signal` không vào báo cáo, CSV | Cần người thật xem hàng đợi ([safeguarding-runbook](./safeguarding-runbook.md)) |
 | CSV gửi nhầm | Trung bình | Chỉ gồm bé có đồng ý cho đúng giáo viên; nhóm dưới 3 em bị ẩn số | Người gửi vẫn có thể nhầm |

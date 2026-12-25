@@ -1,7 +1,11 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { button, enter, family } from "./helpers";
 
-test.use({ launchOptions: { args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] } });
+const API = path.resolve(import.meta.dirname, "../../api");
+const CLIP = path.join(API, "tests/fixtures/ba-phan-bay.wav"); // micro giả phát lặp lại đoạn này
+test.use({ launchOptions: { args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", `--use-file-for-fake-audio-capture=${CLIP}`] } });
 
 const open = async (page: import("@playwright/test").Page) => {
   await enter(page, (await family(["app_use", "voice_stt"])).kid);
@@ -26,6 +30,19 @@ test("giữ nút để nói: gửi một đoạn ghi âm, chạm quá nhanh thì
   const request = await sent;
   expect(request.headers()["content-type"]).toContain("multipart/form-data");
   expect((await request.response())!.status()).toBe(200);
+});
+
+test("nói thật: Bơ nghe ra đúng phân số", async ({ page, context }) => {
+  test.skip(!existsSync(path.join(API, ".models/stt")), "chưa tải model: scripts/fetch_stt_model.py");
+  await context.grantPermissions(["microphone"]);
+  await open(page);
+  await button(page, /Giữ/).hover();
+  await page.mouse.down();
+  await page.waitForTimeout(6000); // đoạn mẫu dài 2 giây, chờ chắc chắn có một lượt trọn câu
+  const sent = page.waitForResponse("**/turn");
+  await page.mouse.up();
+  expect(await (await sent).text()).toMatch(/"normalized_fractions": \[[^\]]*"3\/7", "5\/7"/);
+  await expect(page.getByText(/Bạn nhỏ: ba phần bảy bé hơn năm phần bảy/i)).toBeVisible();
 });
 
 test("từ chối micro: chuyển sang gõ chữ, không hỏi lại", async ({ page }) => {

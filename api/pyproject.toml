@@ -20,6 +20,9 @@ dependencies = [
   "anthropic>=1.0",
   "httpx>=0.28",
   "pyzipper>=0.3.6",
+  "sherpa-onnx>=2.0.4",
+  "av>=19.1",
+  "numpy>=2.3",
 ]
 
 [dependency-groups]

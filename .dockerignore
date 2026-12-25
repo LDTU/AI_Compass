@@ -1,6 +1,7 @@
 .git
 .env
 **/.venv
+api/.models
 **/node_modules
 **/.next
 **/__pycache__

@@ -28,7 +28,7 @@ export const landing = {
   facts: [
     { title: "Bố mẹ biết con hiểu tới đâu", body: "Sau mỗi buổi có một báo cáo đọc trong một phút: phần con đã giảng rõ, phần nên ôn thêm, và con kiểm tra lời Bơ thế nào. Không điểm số, không xếp hạng.", sample: true },
     { title: "Kiến thức đúng không do AI viết ra", body: "Phép tính phân số do chương trình kiểm tra. Lời giải thích đúng nằm trong Thẻ Sự Thật soạn theo sách giáo khoa. AI giúp Bơ hiểu lời con và nói chuyện tự nhiên, nên đôi khi có thể hiểu nhầm con." },
-    { title: "Giọng nói của con không bị lưu", body: "Tiếng nói được đổi thành chữ rồi bỏ ngay. Số điện thoại, địa chỉ và tên thật được tự động che trước khi gửi tới dịch vụ AI.", more: "Xem chi tiết" },
+    { title: "Giọng nói của con không bị lưu", body: "Tiếng nói được đổi thành chữ ngay trên máy chủ Học Trò AI rồi bỏ. Số điện thoại, địa chỉ và tên thật được tự động che trước khi gửi tới dịch vụ AI.", more: "Xem chi tiết" },
     { title: "Đang trong giai đoạn thử nghiệm", body: "Hiện có ba bài phân số của Toán lớp 4. Nội dung bài đang chờ giáo viên duyệt trước khi mở cho học sinh." },
   ] as { title: string; body: string; more?: string; sample?: boolean }[],
   /** Màn thử bắt lỗi Bơ */
@@ -68,7 +68,7 @@ export const privacy = {
     ["Mã cảnh báo an toàn, không kèm lời con", "Người phụ trách an toàn trẻ em xem xét", "Theo quy trình bảo vệ trẻ em"],
   ],
   sections: [
-    { title: "Ai nhận dữ liệu", body: "Dịch vụ AI nhận lời con sau khi đã che thông tin riêng. Dịch vụ giọng nói nhận tiếng con nếu bố mẹ và con đồng ý nói chuyện bằng giọng. Giáo viên chỉ nhận bảng tiến độ khi gia đình đồng ý chia sẻ với đúng giáo viên đó. Không bán dữ liệu, không quảng cáo." },
+    { title: "Ai nhận dữ liệu", body: "Dịch vụ AI nhận lời con sau khi đã che thông tin riêng. Tiếng của con được đổi thành chữ ngay trên máy chủ Học Trò AI, không gửi cho bên nào khác. Giáo viên chỉ nhận bảng tiến độ khi gia đình đồng ý chia sẻ với đúng giáo viên đó. Không bán dữ liệu, không quảng cáo." },
     { title: "Khi con gặp chuyện khó", body: "Nếu con nói điều cho thấy con đang buồn hoặc không an toàn, Bơ dừng bài, khuyên con nói với người lớn con tin và đưa số 111. Một số tín hiệu được chuyển cho người phụ trách an toàn trẻ em của đội xem xét. Bơ không theo dõi trực tiếp và không thay thế người lớn." },
     { title: "Quyền của bố mẹ và con", body: "Vào Dữ liệu và đồng ý trong hồ sơ gia đình để rút từng mục hoặc yêu cầu xóa toàn bộ. Con cũng có thể nói không với từng mục." },
   ],

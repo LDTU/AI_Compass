@@ -11,7 +11,7 @@ export const SCOPES: Record<Scope, { title: string; body: string; required?: boo
   },
   voice_stt: {
     title: "Nói chuyện bằng giọng",
-    body: "Tiếng của con được chuyển thành chữ rồi bỏ ngay. Chúng tôi không lưu bản ghi âm. Không đồng ý thì con vẫn học được bằng cách gõ chữ và tô hình.",
+    body: "Máy chủ Học Trò AI chuyển tiếng của con thành chữ rồi bỏ ngay: không lưu bản ghi âm, không gửi cho công ty nào khác. Không đồng ý thì con vẫn học được bằng cách gõ chữ và tô hình.",
     kid: "Bơ nghe con nói rồi đổi thành chữ. Bơ không giữ lại tiếng của con.",
     kidYes: "Con muốn nói cho Bơ nghe",
   },
