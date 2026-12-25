@@ -1533,7 +1533,9 @@ def verify(c: Claim) -> bool | str | None:
 | `"mẫu số của 1/3 lớn hơn mẫu số của 1/2"` | không có mệnh đề | So hai mẫu số, không phải so hai phân số |
 | `"1/5 cộng 2/5 không phải 3/10 mà là 3/5"` | `1/5 + 2/5 = 3/10`, bé bác bỏ → bé đúng | |
 | `"1/3 lớn hơn 1/2 là hông đúng"`, `"1/3 ko lớn hơn 1/2"`, `"1/3 không thể lớn hơn 1/2"` | bé bác bỏ → bé đúng | *không, hông, hổng, hong, hem, ko, k* là một nhóm, dùng chung cho mọi luật |
-| `"1/3 có lớn hơn 1/2 đâu"`, `"1/3 lớn hơn 1/2 hồi nào"`, `"1/3 lớn hơn 1/2 đâu có đúng"` | bé bác bỏ → bé đúng | Phủ định đứng sau |
+| `"1/3 có lớn hơn 1/2 đâu"`, `"1/3 lớn hơn 1/2 hồi nào"`, `"1/3 lớn hơn 1/2 đâu có đúng"`, `"1/3 lớn hơn 1/2 sao được"` | bé bác bỏ → bé đúng | Phủ định đứng sau |
+| `"không phải 1/3 lớn hơn 1/2 đâu"`, `"ai nói 1/3 lớn hơn 1/2 đâu"` | bé bác bỏ → bé đúng | "đâu" chỉ nhấn thêm lời bác ở đầu câu, không phải phủ định hai lần |
+| `"đâu có 1/3 lớn hơn 1/2"` và `"đâu có 1/2 lớn hơn 1/3 mà"` | bé đúng ở cả hai câu | Câu sau là *"đâu có, …"* nói liền, nên chọn cách mà bé đúng |
 | `"1/2 lớn hơn 1/3 đâu có sai"`, `"1/2 lớn hơn 1/3 đâu phải nhỏ hơn"`, `"1/2 lớn hơn 1/3 nhầm sao được"` | khẳng định → bé đúng | "đâu có sai", "đâu phải", "nhầm sao", "sai đâu" không bác điều vừa nói |
 | `"1/3 lớn hơn 1/2 đúng ko"`, `"1/3 lớn hơn hay bé hơn 1/2"`, `"1/2 hay 1/3 lớn hơn"`, `"1/2 lớn hơn 1/3 là sai hả Bơ?"` | câu hỏi → không phải khẳng định | |
 | `"1/3 cái bánh ít hơn 1/2 cái bánh"` | `1/3 < 1/2`, bé đúng | Tên vật đi liền phân số được bỏ qua |

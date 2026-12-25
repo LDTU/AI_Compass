@@ -330,17 +330,20 @@ class _Vocab:
         )
 
         self.clause = rx(r"[,;:]|\b(?:nhưng|mà|còn|vì|nên|tại|bởi|do)\b")
-        not_so = rf"(?:{no}|đâu) phải(?=\s*(?:đâu|bơ|vậy|thế|mà|nha|vì|$|[.,;!?…]))"  # "không phải lớn hơn" là nói tiếp
+        not_so = (
+            rf"(?:{no}|đâu) (?:phải|có)(?=\s*(?:đâu|bơ|vậy|thế|mà|nha|vì|$|[.,;!?…]))"  # "không phải lớn hơn" là nói tiếp
+        )
         wrong = (  # "sai đâu mà sai" thì không phải là bác
             r"(?:(?:sai|nhầm|trật)(?!\s+(?:sao|đâu|gì|ở|chỗ nào|hồi nào))"
             rf"|(?:{no}|chưa|đâu|đâu có|chẳng|chả) đúng|có đúng đâu|{not_so})"
         )
-        so = r"\s*(?:(?:,\s*)?(?:như\s+)?(?:vậy|thế|đó|nha|nhé)\b)?\s*"  # "1/3 lớn hơn 1/2 như vậy là sai"
+        so = r"\s*(?:(?:,\s*)?(?:(?:như|cái)\s+)?(?:vậy|thế|đó|này|ấy|nha|nhé)\b)?\s*"  # "1/3 lớn hơn 1/2 như vậy là sai"
         bo = r"bơ\s+(?:ơi\s+)?(?:(?:nói|bị|lại)\s+)?"
         self.deny_after = rx(
-            rf"{so}(?:(?:hả|hở|à|ư)\s*,?)?\s*(?:là|thì|nghe|bị)?\s*(?:(?:là\s+)?{bo})?(?:{wrong}|{no} được)"
+            rf"{so}(?:(?:hả|hở|à|ư)\s*,?)?\s*(?:là|thì|nghe|bị)?\s*(?:(?:là\s+)?{bo}|bị\s+)?(?:{wrong}|{no} được)"
         )
-        self.not_at_all = rx(r"\s*(?:đâu\b(?!\s+(?:phải|có|sai|nhầm|đúng))|hồi nào|bao giờ đâu)")  # "1/3 có lớn hơn 1/2 đâu"
+        # "1/3 có lớn hơn 1/2 đâu", "1/3 lớn hơn 1/2 sao được"
+        self.not_at_all = rx(r"\s*(?:đâu\b(?!\s+(?:phải|có|sai|nhầm|đúng))|hồi nào|bao giờ đâu|sao (?:mà )?được)")
         # "1/3 bé hơn 1/2 Bơ sai rồi": bé nói điều đúng rồi chê Bơ, hay nhắc câu sai của Bơ để bác? Cả hai đều có.
         # Tiếng nói chuyển thành chữ không có dấu phẩy, nên không dựa vào chỗ ngắt
         self.two_ways = rx(
@@ -351,9 +354,10 @@ class _Vocab:
         self.full_stop = rx(rf"[.!?…]+(?=\s*(?:{bo})?{wrong})")  # "1/3 lớn hơn 1/2. Bơ sai rồi!" vẫn là một câu bác
         self.affirm_after = rx(rf"\s*,?\s*(?:là|thì|mới)?\s*(?:đúng|chính xác|chuẩn)(?!\s*(?:{no}\b|chưa|hả|à))")
         self.deny_before = rx(
-            rf"(?:{no} phải|đâu phải|làm gì có(?: chuyện)?|(?:{no}|đâu) có chuyện|sai khi nói|ai (?:bảo|nói)|đừng (?:nói|nghĩ|tưởng)"
+            rf"(?:{no} phải|đâu phải|làm gì có(?: chuyện)?|(?:{no}|đâu) có chuyện|sai khi nói|ai (?:bảo|nói)|đừng (?:có )?(?:nói|nghĩ|tưởng)"
             rf"|(?:{no}|đâu có) (?:nghĩ|tin))\s*(?:là|cứ|rằng)?\s*$"
         )
+        self.maybe_deny_before = rx(rf"\b(?:đâu|{no}) có\s*$")  # "đâu có 1/2 lớn hơn 1/3 mà" có thể là "đâu có, …"
         self.quote_before = rx(r"\bbơ\b[^.?!]*?\b(?:nói|bảo|nghĩ|cho|tưởng|thấy|chọn)\b(?!.*\b(?:sai|trật)\b)")
         # Bé kể một điều nhầm, chưa chắc đó là điều bé đang dạy: đúng thì ghi nhận, sai thì bỏ qua
         self.not_own_view = rx(
@@ -363,6 +367,7 @@ class _Vocab:
         self.side_of = rx(r"\b(?:tử|mẫu)(?: số)?\s+của(?:\s+phân số)?\s*$")
         self.question_before = rx(rf"\b(?:tại sao|vì sao|sao|có phải|(?:{no}|chưa) chắc)\b")
         self.how_could = rx(rf"\s*được\b(?!\s+(?:{no}|hả|hở|chưa)\b)")  # "sao 1/3 lớn hơn 1/2 được"
+        self.how_before = rx(r"\bsao mà\s*$")
         self.only_now = rx(r"\bmới\b")
         self.question_after = rx(rf"\b(?:hả|hở|à|{no}|chưa|nhỉ|hay sao)(?:\s+(?:bơ|ơi|ạ|nhỉ|ta|vậy|thế|hả))*\s*$")
         self.hypothetical = rx(r"\b(?:nếu|giả sử|lỡ như)\b[^,]*$")
@@ -437,7 +442,7 @@ _BARE = {strip_accents(w) for w in _KNOWN} - _KNOWN - _REAL_WORDS
 _LEFT_BARE = re.compile(
     r"\b(?:(?<!tí )hon|(?:lon|be|nho) hơn|(?:mau|tu) số|(?:phần|trên) (?:tu|nam|sau|bay|tam)|(?<!cô )la|(?:bơ|ai) bao|gia sử"
     r"|(?:số|mẫu|tử) cua|(?:tử|mẫu|tu|mau) so(?! (?:với|sánh))|(?:à|ý|í|ủa|nói|nghĩ|dạy|nhớ|hay|bị) lon(?! (?:hơn|nhất))|a (?:không|hông|nhầm|lộn)|ban (?:con|em|mình|nào|hay)"
-    r"|co (?:chuyện|phải|đúng|sai|lớn|bé|nhỏ|bằng|một|\d+)|kho quá|khó qua|(?:\d|hai|ba|bốn|tư|năm) qua"
+    r"|(?:cái|như) (?:do|nay)|bi (?:sai|nhầm|lộn)|co (?:chuyện|nói|đâu|phải|đúng|sai|lớn|bé|nhỏ|bằng|một|\d+)|kho quá|khó qua|(?:\d|hai|ba|bốn|tư|năm) qua"
     r"|vi(?! (?:khuẩn|tính|rút|phạm|trùng|sinh)))\b|\b(?:ha|ho|nhi|a|u)(?: b[ơo])?\W*$"
 )
 
@@ -653,12 +658,15 @@ def _sentence_claims(sentence: str, parsed: _Parsed) -> list[Claim]:
             return
         if claim.kind == "compare" and claim.op != "=" and v.side_of.search(sentence[:start]):
             return  # "mẫu số của 1/3 lớn hơn mẫu số của 1/2"
-        negated = negated or v.not_at_all.match(sentence, end) is not None
+        emphatic = v.not_at_all.match(sentence, end) is not None
         stance = _stance(sentence, start, end, v)
         if stance is None:  # hai cách hiểu: chọn cách mà bé đúng
             stance, negated = (Stance.DENIED if verify(claim) is False else Stance.ASSERTED), False
+            emphatic = False
         if negated and stance in (Stance.ASSERTED, Stance.DENIED):
             stance = Stance.DENIED if stance is Stance.ASSERTED else Stance.ASSERTED
+        elif emphatic and stance is Stance.ASSERTED:  # "không phải 1/3 lớn hơn 1/2 đâu" chỉ là bác một lần
+            stance = Stance.DENIED
         elif stance is Stance.ASSERTED and verify(claim) is False and v.not_own_view.search(sentence[:start]):
             stance = Stance.QUOTED
         out.append(replace(claim, stance=stance))
@@ -798,7 +806,7 @@ def _stance(sentence: str, start: int, end: int, v: _Vocab) -> Stance | None:
     before, after = sentence[:start], sentence[end:]
     cuts = [m.end() for m in v.clause.finditer(before)]
     near = before[cuts[-1] :] if cuts else before
-    if v.two_ways.match(after):
+    if v.two_ways.match(after) or (v.maybe_deny_before.search(near) and not v.not_at_all.match(after)):
         return None
     asks = v.or_op.match(after) or (v.question_after.search(after.rstrip(" .!?…")) and not v.clause.search(after))
     if v.deny_after.match(after):
@@ -807,7 +815,7 @@ def _stance(sentence: str, start: int, end: int, v: _Vocab) -> Stance | None:
         return Stance.ASSERTED
     if v.deny_before.search(near) and not v.only_now.search(sentence[start:end]):  # "không phải, 1/3 mới lớn hơn 1/2"
         return Stance.DENIED
-    if v.question_before.search(near) and v.how_could.match(after):
+    if v.how_could.match(after) and (v.question_before.search(near) or v.how_before.search(before)):
         return Stance.DENIED
     if asks or after.rstrip(" .!…").endswith("?") or v.question_before.search(near):
         return Stance.QUESTION
