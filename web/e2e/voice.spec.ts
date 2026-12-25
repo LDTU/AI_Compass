@@ -57,6 +57,21 @@ test("từ chối micro: chuyển sang gõ chữ, không hỏi lại", async ({ 
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
+test("phiên trình diễn, máy còn đang hỏi micro: Alt+1 chuyển thẳng sang gõ câu mẫu", async ({ page }) => {
+  await page.addInitScript(() => { navigator.permissions.query = () => Promise.resolve({ state: "prompt" } as PermissionStatus); });
+  await enter(page, (await family(["app_use", "voice_stt"])).kid);
+  await button(page, /Phiên trình diễn/).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  const box = page.locator("textarea");
+  await expect(async () => {
+    await page.keyboard.press("Alt+Digit1");
+    await expect(box).toBeFocused({ timeout: 300 });
+  }).toPass();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: "Thẻ Sự Thật" })).toBeVisible();
+});
+
 test.describe("mở trong Zalo", () => {
   test.use({ userAgent: "Mozilla/5.0 (Linux; Android 14) Chrome/120 Mobile Safari/537.36 Zalo android/12091234" });
   test("chỉ cách mở bằng trình duyệt, vẫn học được bằng chữ", async ({ page }) => {

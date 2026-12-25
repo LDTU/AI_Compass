@@ -27,7 +27,7 @@ Chỉ có tác dụng khi đang ở trong phiên trình diễn. Máy Mac dùng O
 
 | Phím | Việc |
 |---|---|
-| **Alt+1** | Ở phần Bắt lỗi: chuyển sang gõ chữ và điền sẵn câu trên. Chưa gửi: đọc lại rồi bấm Enter |
+| **Alt+1** | Ở phần Bắt lỗi, kể cả khi máy còn đang hỏi quyền micro: chuyển sang gõ chữ và điền sẵn câu trên. Chưa gửi: đọc lại rồi bấm Enter |
 | **Alt+2** | Diễn lại từ đầu, từ bất kỳ bước nào của phiên trình diễn |
 
 ## Hỏng thì làm gì

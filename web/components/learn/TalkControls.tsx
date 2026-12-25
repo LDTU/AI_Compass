@@ -53,6 +53,7 @@ export function TalkControls({ onAttend, claimed }: { onAttend: (on: boolean) =>
     go({ kind: "utterance", text: value });
   }
   function start(opening: string) {
+    if (mic.status === "ask") useMic.setState({ status: "off" }); // Alt+1 lúc máy còn đang hỏi micro: gõ chữ luôn
     setPicked("text");
     setText(opening);
     requestAnimationFrame(() => input.current?.focus());
