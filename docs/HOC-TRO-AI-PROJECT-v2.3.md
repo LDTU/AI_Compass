@@ -1868,7 +1868,7 @@ BƯỚC 2 · BÉ CHỐT LẠI (bắt buộc 1 trong 2 cách để mở khóa)
        Đạt nếu ku_id của thẻ được đánh giá taught_correct HOẶC math_check xác nhận ví dụ đúng
    (b) Tô trên Widget theo `knowledge_cards.reinforce_widget_json`
        Đạt nếu `Fraction(shaded, parts) == Fraction(target_shaded, parts_target)`; thẻ so sánh thì tô vế nào cũng được
-       *Lưu ý luật `evidence_type`:* Widget **chỉ** nâng `taught_correct` cho KU có `evidence_type = 'representation'` (Khái niệm 1, 3). Với KU `rule` / `comparison` (Khái niệm 2), Widget chỉ đóng vai minh họa (`reinforce_status = 'widget'`, không tự nâng `taught_correct`); bé bắt buộc nói hoặc gõ 1 câu so sánh mới nâng `taught_correct`.
+       *Lưu ý luật `evidence_type`:* Widget **chỉ** nâng `taught_correct` cho KU có `evidence_type = 'representation'` (Khái niệm 1, 3). Với KU `rule` / `comparison` (Khái niệm 2), Widget chỉ đóng vai minh họa (`reinforce_status = 'widget'`, không tự nâng `taught_correct`); bé bắt buộc nói hoặc gõ 1 câu so sánh mới nâng `taught_correct`. Khi hình đúng mà ký ức không đổi (ở đây và ở `QUIZ_REPAIR`), Bơ dùng `quiz_move_on` hoặc `truth_card_lead`, không dùng `praise_ack`, vì nhóm này nói "Bơ ghi vào vở".
    Không đạt lần 1 → hiện lại thẻ + hint_text; tối đa 2 lần thử
    Nút "Bỏ qua" (hiện sau lần thử 1) → reinforce_status = 'skipped_low_evidence'
 ```

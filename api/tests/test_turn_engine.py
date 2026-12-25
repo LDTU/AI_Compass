@@ -1,13 +1,16 @@
 import inspect
+import re
 from dataclasses import replace
 
 import pytest
+from content.schema import STOCK_FILE
 
 from app.engine import turn_engine as te
 from app.engine.analyzer import TurnAnalysis
 from app.engine.evidence import widget_matches
 from app.engine.intents import gives_reason, local_intent, wants_answer
 from app.engine.math_check import extract_claims, strip_accents
+from app.engine.stock_lines import load_library
 from app.engine.turn_engine import KidTurn, decide
 from app.engine.types import CORRECT, UNCLEAR, ChallengeView, MemoryItem, RepairView, SessionView, State, Step
 from tests.helpers import SID, WRONG, analysis, card, ku, mc, memory, turn
@@ -285,7 +288,7 @@ def test_reinforce_paths(ss, challenge):
     assert (d.reinforce_status, d.state, d.phase_step) == ("spoken", State.QUIZ, Step.QUIZ_ITEM)
 
     d = decide(turn(ss, kid=KidTurn("widget", widget=(2, 6)), **where))
-    assert d.reinforce_status == "widget"
+    assert (d.reinforce_status, cats(d)[0]) == ("widget", "quiz_move_on")
     assert d.memory == []  # D3: Widget không nâng KU quy tắc
 
     d = decide(turn(ss, "1/3 lớn hơn 1/2", **where))
@@ -335,6 +338,23 @@ def test_repair_always_ends_with_card(ss):
     assert (bad.repair_status, bad.phase_step, bad.truth_card) == ("pending", Step.QUIZ_CARD, rp.card)
     capped = decide(turn(ss, "ờ con quên", session={"total_turns": 29}, **where))
     assert capped.truth_card == rp.card
+
+
+@pytest.mark.parametrize(("shown", "said"), [(False, "truth_card_lead"), (True, "quiz_move_on")])
+def test_a_drawing_that_is_not_written_down_is_not_said_to_be(ss, concepts, shown, said):
+    """D3: hình chỉ nâng KU đọc hình. Với KU quy tắc, Bơ không được bảo là đã ghi vào vở."""
+    rp = RepairView(card(ss, "card_ss_cung_tu"), ku(ss, "ku_ss_cung_tu_quy_tac").id, card_shown=shown)
+    d = decide(turn(ss, kid=KidTurn("widget", widget=(1, 3)), state=State.QUIZ, step=Step.QUIZ_REPAIR, repair=rp))
+    assert (d.repair_status, d.memory, cats(d)) == ("explained", [], [said])
+    c = concepts["khai-niem-phan-so"]
+    rp = RepairView(card(c, "card_ps_bieu_dien"), ku(c, "ku_ps_bieu_dien").id, card_shown=shown)
+    d = decide(turn(c, kid=KidTurn("widget", widget=(2, 5)), state=State.QUIZ, step=Step.QUIZ_REPAIR, repair=rp))
+    assert (len(d.memory), cats(d)) == (1, ["praise_ack"])
+
+
+def test_lines_for_a_turn_that_saves_nothing_do_not_claim_to():
+    lines = [x.text for x in load_library(STOCK_FILE) if x.category in ("quiz_move_on", "truth_card_lead", "repair_retry")]
+    assert lines and not [t for t in lines if re.search(r"ghi (?:lại|vào vở) (?:rồi|liền)|nhớ rồi", t)]
 
 
 def test_repair_after_card(ss):

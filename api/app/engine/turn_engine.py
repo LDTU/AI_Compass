@@ -495,7 +495,7 @@ def _reinforce(ctx: TurnContext) -> Decision:
         status = "spoken"
         updates = [MemoryUpdate(ku.id, CORRECT, None, ctx.quote, "reinforce", ctx.seq)] if ku else []
     if status:
-        d = _start_quiz(ctx, [_stock("praise_ack")])
+        d = _start_quiz(ctx, [_stock("praise_ack" if updates else "quiz_move_on")])
     elif ch.reinforce_attempts + 1 >= MAX_REINFORCE_ATTEMPTS:
         status = "skipped_low_evidence"
         d = _start_quiz(ctx, [])
@@ -525,9 +525,10 @@ def _quiz_repair(ctx: TurnContext) -> Decision:
         good = teaches = restated_well(ctx, ku)
     out_of_tries = rp.attempts + 1 >= MAX_REPAIR_ATTEMPTS
     status = "explained" if good else ("skipped" if out_of_tries else "pending")
-    lines = [_stock("praise_ack" if good else "repair_retry")]
+    # Câu khen thường kèm "Bơ ghi vào vở": chỉ dùng khi ký ức được sửa thật
+    lines = [_stock("praise_ack" if teaches else "quiz_move_on" if good else "repair_retry")]
     if not rp.card_shown and rp.card:
-        d = _stay(ctx, "TRUTH_CARD", [lines[0]] if good else [_stock("truth_card_lead")], ui="show_truth_card")
+        d = _stay(ctx, "TRUTH_CARD", lines if teaches else [_stock("truth_card_lead")], ui="show_truth_card")
         d.phase_step, d.truth_card = Step.QUIZ_CARD, rp.card
     elif status == "pending":
         d = _stay(ctx, "QUIZ_REACT", lines)
