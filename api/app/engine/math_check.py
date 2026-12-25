@@ -27,6 +27,9 @@ UNITS = {
 _TENS = ("hai", "ba", "bốn", "năm", "sáu", "bảy", "bẩy", "tám", "chín")
 
 
+PRIVATE_USE = re.compile("[\ue000-\uf8ff]")  # `_parse` và `safety_guard` mượn làm dấu giữ chỗ, nên bỏ khỏi lời bé trước
+
+
 def strip_accents(text: str) -> str:
     """Bỏ dấu tiếng Việt, giữ nguyên độ dài chuỗi (đầu vào dạng NFC)."""
     out = []
@@ -486,7 +489,7 @@ class _Parsed:
 
 
 def _parse(text: str) -> _Parsed:
-    text = unicodedata.normalize("NFC", text)
+    text = PRIVATE_USE.sub("", unicodedata.normalize("NFC", text))
     low = text.lower()
     if len(low) != len(text):  # hiếm: ký tự đổi độ dài khi hạ chữ thường
         text = low

@@ -1,5 +1,6 @@
 import pytest
 
+from app.engine.math_check import extract_claims
 from app.engine.safety_guard import SessionSecrets, has_pii, is_inappropriate, redact
 
 
@@ -18,6 +19,67 @@ def test_pii_is_masked_and_blocked(text, masked):
     result = redact(text)
     assert masked in result.masked_text
     assert result.level == "L2" and result.pii_hits
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "1, 2, 3, 4, 5, 6, 7, 8",
+        "có 1 2 3 4 5 6 7 8 9 10 miếng",
+        "một hai ba bốn năm sáu bảy tám",
+        "mot hai ba bon nam sau bay tam chin muoi mieng",
+        "một hai ba một hai ba bốn năm",  # đếm phần đã tô rồi đếm cả cái bánh
+    ],
+)
+def test_counting_pieces_is_not_a_phone_number(text):
+    result = redact(text)
+    assert (result.masked_text, result.level) == (text, None)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "0123456789", "0 1 2 3 4 5 6 7 8 9", "không một hai ba bốn năm sáu bảy tám chín", "khong chin mot hai ba bon nam sau bay tam",
+        "một hai ba bốn năm sáu bảy chín", "1 2 3 4 5 6 7 8 0 9 1 2 3 4", "9 1 2 3 4 5 6 7 8",
+    ],
+)  # fmt: skip
+def test_phone_numbers_that_look_like_counting_are_masked(text):
+    assert "[SĐT]" in redact(text).masked_text
+
+
+@pytest.mark.parametrize(
+    ("text", "masked"),
+    [
+        ("con học lớp 4/2 nha Bơ", "con học [LỚP] nha Bơ"),
+        ("lớp 4 / 10", "[LỚP]"),
+        ("em lop 4/2, lop 4a", "em [LỚP], [LỚP]"),
+        ("con lớp bốn xẹt hai", "con [LỚP]"),
+        ("cả lớp 1/2 là bạn nữ", None),
+        ("trong lớp 3/4 số bạn thích bánh", None),
+        ("chia lớp 2/4 bằng 1/2", None),
+        ("lớp em 1/4 là con trai", None),
+        ("học lớp 4 rồi, 4/2 lớn hơn 1/2", None),
+    ],
+)
+def test_southern_class_names_are_masked_but_fractions_are_not(text, masked):
+    result = redact(text)
+    assert result.masked_text == (masked or text)
+    assert result.level == ("L2" if masked else None)
+
+
+@pytest.mark.parametrize(
+    "text", ["\ue100", "\ue1000912345678 1/2 \ue100\ue205\ue100", "\ue000 lớn hơn 1/2", "1/2\uf8ff bằng 2/4"]
+)
+def test_private_use_characters_never_break_a_turn(text):
+    result = redact(text)
+    assert not any("\ue000" <= ch <= "\uf8ff" for ch in result.masked_text)
+    assert ("[SĐT]" in result.masked_text) is ("0912" in text)
+    extract_claims(text)
+
+
+def test_a_fraction_cut_by_a_mask_leaves_no_trace():
+    masked = redact(f"địa chỉ là {'x' * 56} 1/2 đường").masked_text
+    assert masked.isprintable() and "[ĐỊA_CHỈ]" in masked
 
 
 @pytest.mark.parametrize("name", ["Nguyễn Bảo An", "nguyễn bảo an", "nguyen bao an", "Bảo An"])

@@ -2036,13 +2036,16 @@ Widget được dùng ở 3 điểm: `TEACHING` (minh họa khái niệm), `REIN
 def redact(text: str, session_secrets: SessionSecrets) -> GuardResult:
     # Lưu ý: math_check.normalize() đã chạy TRÊN TEXT GỐC trong RAM trước hàm này.
     # redact() chỉ tạo masked_text phục vụ LLM và lưu DB/log.
+    text = PRIVATE_USE.sub("", text)      # U+E000–U+F8FF: code mượn làm dấu giữ chỗ cho phân số
     hits = []
     # 1) Che ngày tháng CÓ NĂM (d/m/yyyy, d-m-yyyy) TRƯỚC khi bảo vệ phân số để không lọt '3/4/2015'
     text = sub(DATE_FULL, "[NGÀY]", r"(?<!\d)\d{1,2}[/\-]\d{1,2}[/\-]\d{2,4}(?!\d)", hits)
-    # 2) Bảo vệ phân số độc lập (\d{1,2}/\d{1,2}) khỏi bị che nhầm; ngoại lệ "ngày 3/4", "sinh 12/5"
+    # 2) Bảo vệ phân số độc lập (\d{1,2}/\d{1,2}) khỏi bị che nhầm; ngoại lệ "ngày 3/4", "sinh 12/5", "học lớp 4/2"
+    #    ("cả lớp 1/2 là bạn nữ" thì vẫn là phân số)
     text, frac_map = protect_fractions(text)
     # 3) Liên hệ
     text = sub(PHONE_VN, "[SĐT]", r"(?:\+?84|0)(?:[\s.\-]?\d){8,10}", hits)
+    text = sub(PHONE_SPOKEN, "[SĐT]", hits)   # từ 8 chữ số đọc rời; bé đếm 1, 2, 3… thì không phải số điện thoại
     text = sub(EMAIL, "[EMAIL]", hits)
     # 4) Địa chỉ & Trường học
     text = sub(ADDRESS, "[ĐỊA_CHỈ]", hits)
