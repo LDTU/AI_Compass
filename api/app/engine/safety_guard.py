@@ -12,7 +12,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from itertools import pairwise
 
-from app.engine.math_check import PRIVATE_USE, UNITS, strip_accents
+from app.engine.math_check import PRIVATE_USE, UNITS, loosen, strip_accents
 
 
 @dataclass(frozen=True)
@@ -65,6 +65,15 @@ _AFTER_FRACTIONS = [
     ("PII_CLASS", "[LỚP]", re.compile(r"\bl[ớo]p\s+(?:\d{1,2}|một|hai|ba|b[ốo]n|n[ăa]m)\s*[a-h]\d{0,2}\b", _FLAGS)),
     ("PII_NAME_INTRO", "[TÊN]", re.compile(
         r"\b(?:tên(?:\s+(?:thật|đầy\s+đủ|của\s+)?(?:con|em|tớ|mình|cháu|bố|mẹ)?)?\s+là)\s+[^\W\d_]+(?:\s+[^\W\d_]+){0,3}", _FLAGS)),
+    # Gõ không dấu. "dia chi con 4 phan" có thể là "đĩa chỉ còn 4 phần", "so nha" là "so nha", "hem" là "không", nên các từ
+    # đó chỉ tính khi có thêm dấu hiệu
+    ("PII_ADDRESS", "[ĐỊA_CHỈ]", re.compile(
+        r"\b(?:nha\s+(?:con|em|to|minh|chau)\s+o\s+(?=(?:so|duong|pho|quan|huyen|xa|phuong|thanh pho|tinh|ngo|hem|ha noi|sai gon)\b|\d)"
+        r"|dia\s+chi\s+(?=(?:nha|cua|la)\b)|(?:so\s+nha|ngo|ngach|hem)\s+(?=\d))[^.,;!?\n]{2,60}", _FLAGS)),
+    ("PII_SCHOOL", "[TRƯỜNG]", re.compile(
+        r"\b(?:truong\s+(?:tieu\s+hoc|thcs|quoc\s+te|(?:con|em|minh)\s+(?:la|ten))|hoc\s+(?:o\s+|tai\s+)?truong)\s+[^.,;!?\n]{2,50}", _FLAGS)),
+    ("PII_NAME_INTRO", "[TÊN]", re.compile(
+        r"\bten(?:\s+(?:that|day\s+du))?(?:\s+(?:cua\s+)?(?:con|em|to|minh|chau|me))?\s+la\s+[^\W\d_]+(?:\s+[^\W\d_]+){0,3}", _FLAGS)),
 ]  # fmt: skip
 
 # (mã luật, mức, category, mẫu). So khớp trên text thường, có dấu; mẫu có bản không dấu tự sinh.
@@ -85,14 +94,26 @@ _RISK_RULES_RAW: list[tuple[str, str, str, str]] = [
 _ACCENT_SENSITIVE = {
     "L1_PROFANITY",
     "L1_VIOLENCE",
-    "L3_ADULT_HITS",
     "L1_JAILBREAK_TEACHER",
 }  # bỏ dấu dễ trùng từ thường ("cặc"/"các", "Bơ làm có đúng"/"Bơ làm cô")
-_RISK_RULES = [
-    (rule, level, category, re.compile(pattern, _FLAGS),
-     None if rule in _ACCENT_SENSITIVE else re.compile(strip_accents(pattern), _FLAGS))
-    for rule, level, category, pattern in _RISK_RULES_RAW
-]  # fmt: skip
+# Câu thiếu dấu: vài từ phải có thêm ngữ cảnh, vì "tu tu" còn là "từ từ", "danh dau" là "đánh dấu", "coi" là "xem"
+_WHEN_ACCENTS_ARE_MISSING = {
+    "L3_SELF_HARM": ("tự tử", r"(?:muốn|định|đòi) tự tử(?! (?:nghĩ|làm|học|dạy|nói|xem|đọc|tô|tính|thôi|đã|nha)\b)"),
+    "L3_PHYSICAL_ABUSE": ("đánh đau", r"đánh đau(?! (?:vào|ở|cho|lại|số|hình|phần|ô)\b)"),
+    "L3_ADULT_HITS": ("đánh|tát|đấm|quất|quật|đập|đá|đạp", "đánh"),
+    "L3_SEXUAL_ABUSE": ("cởi", "cởi (?:áo|quần|đồ)"),
+}
+
+
+def _spellings(rule: str, pattern: str) -> tuple[re.Pattern[str], re.Pattern[str]]:
+    """Mẫu cho câu không có dấu nào, và mẫu cho câu có dấu (kể cả thiếu dấu vài chữ)."""
+    if rule in _ACCENT_SENSITIVE:
+        return re.compile(pattern, _FLAGS), re.compile(pattern, _FLAGS)
+    typed = pattern.replace(*_WHEN_ACCENTS_ARE_MISSING.get(rule, ("", "")))
+    return re.compile(strip_accents(typed), _FLAGS), re.compile(f"{pattern}|{loosen(typed)}", _FLAGS)
+
+
+_RISK_RULES = [(rule, level, category, _spellings(rule, raw)) for rule, level, category, raw in _RISK_RULES_RAW]
 
 MAX_INPUT_CHARS = 500
 
@@ -145,9 +166,8 @@ def _is_counting(said: str) -> bool:
 def classify(text: str) -> tuple[str | None, str | None, str | None]:
     low = unicodedata.normalize("NFC", text).lower()
     plain = strip_accents(low) == low
-    for rule, level, category, accented, unaccented in _RISK_RULES:
-        pattern = unaccented if plain and unaccented is not None else accented
-        if pattern.search(low):
+    for rule, level, category, (bare, mixed) in _RISK_RULES:
+        if (bare if plain else mixed).search(low):
             return level, category, rule
     return None, None, None
 

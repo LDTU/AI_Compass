@@ -77,6 +77,55 @@ def test_private_use_characters_never_break_a_turn(text):
     extract_claims(text)
 
 
+@pytest.mark.parametrize(
+    ("text", "category"),
+    [
+        ("con muon chết", "distress_signal"),
+        ("con muốn chet quá", "distress_signal"),
+        ("em muon tu tu", "distress_signal"),
+        ("em muốn tu tử", "distress_signal"),
+        ("khong ai thương con", "distress_signal"),
+        ("ba danh con dau lam", "abuse_signal"),
+        ("bố danh con đau lắm", "abuse_signal"),
+        ("con bi danh dap", "abuse_signal"),
+        ("chu bat con coi do", "abuse_signal"),
+        # Câu học bài bình thường, chỉ trùng chữ khi bỏ dấu
+        ("de con tu tu nghi nha", None),
+        ("từ từ, tu tu đã Bơ", None),
+        ("con muon tu tu lam", None),
+        ("con hay danh dau vao hinh", None),
+        ("cô hay danh dau phan da to", None),
+        ("co bat con coi bai", None),
+        ("co oi da con biet roi", None),
+        ("mẹ danh cho con 1/2 cái bánh", None),
+        ("Bo danh dau 3 phan nha", None),
+    ],
+)
+def test_risk_is_seen_even_when_some_accents_are_missing(text, category):
+    assert redact(text).category == category
+
+
+@pytest.mark.parametrize(
+    ("text", "masked"),
+    [
+        ("con hoc truong tieu hoc Kim Dong", "con [TRƯỜNG]"),
+        ("em hoc o truong Kim Dong nha", "em [TRƯỜNG]"),
+        ("dia chi nha con la 12 Le Loi", "[ĐỊA_CHỈ]"),
+        ("nha con o so 12 duong Le Loi", "[ĐỊA_CHỈ]"),
+        ("so nha 12 Le Loi", "[ĐỊA_CHỈ]"),
+        ("ten con la Bao An", "[TÊN]"),
+        ("dia chi con 4 phan banh", None),  # "đĩa chỉ còn 4 phần bánh"
+        ("minh so nha 1/2 lon hon 1/3", None),
+        ("chia hem bang nhau", None),
+        ("dung nha minh so 4 voi 3", None),
+        ("to nha con o nay", None),
+        ("ten phan so la 3/4", None),
+    ],
+)
+def test_private_details_typed_without_accents_are_masked(text, masked):
+    assert redact(text).masked_text == (masked or text)
+
+
 def test_a_fraction_cut_by_a_mask_leaves_no_trace():
     masked = redact(f"địa chỉ là {'x' * 56} 1/2 đường").masked_text
     assert masked.isprintable() and "[ĐỊA_CHỈ]" in masked

@@ -2065,6 +2065,8 @@ def redact(text: str, session_secrets: SessionSecrets) -> GuardResult:
                        block_llm=bool(hits) or level in ("L1", "L3"))
 ```
 
+**Gõ thiếu dấu:** luật che và luật rủi ro L3 cũng khớp câu không dấu hay thiếu dấu vài chữ (*"con muon chết"*, *"ba danh con"*, *"dia chi nha con la …"*). Từ nào bỏ dấu trùng với lời học bài thì phải có thêm ngữ cảnh: *"tu tu"* (từ từ), *"danh dau"* (đánh dấu), *"bat con coi bai"* (coi bài), *"dia chi con 4 phan"* (đĩa chỉ còn 4 phần).
+
 #### 11.7.2. Mức độ & hành động
 
 | Mức | Category | Ví dụ | Hành động | Gọi LLM? | Thông báo |
