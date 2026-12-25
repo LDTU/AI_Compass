@@ -529,6 +529,9 @@ def test_a_few_missing_accents_do_not_hide_what_the_child_means(text, intent, re
         ("con không biết giải thích nhưng Bơ sai rồi", "catch_error"),
         ("dạ sai rồi ạ", "catch_error"),
         ("dạ không đúng ạ", "catch_error"),
+        ("trật rồi Bơ ơi", "catch_error"),
+        ("Bơ nói trật lất", "catch_error"),
+        ("Bơ có sai đâu", "agree_bo"),
         # Chưa biết Bơ đúng hay sai
         ("con không biết Bơ sai chỗ nào", "ask_help"),
         ("con không biết Bơ đúng hay sai", "ask_help"),

@@ -305,7 +305,7 @@ class _Vocab:
         self.uneven = rx(rf"(?:{no}|chẳng)\s+(?:bằng|đều)")
 
         fill = r"(?:thì|sẽ|là|phải|cũng|mới|vẫn|nó|phân số|cái|luôn|chắc chắn|rõ ràng|đang|lại|có)"
-        neg = rf"(?:{no} phải|{no} thể|{no}|chẳng|chả|đâu có|đâu phải|đâu|chưa)"
+        neg = rf"(?:{no} phải|{no} thể|{no}|làm sao(?: mà)?|chẳng|chả|đâu có|đâu phải|đâu|chưa)"
         op = r"(lớn hơn|to hơn|nhiều hơn|bự hơn|bé hơn|nhỏ hơn|ít hơn|kém|hơn|bằng nhau|bằng|>|<|=)"
         self.pair = rx(rf"\s*(?:{fill}\s+)*({neg}\s+)?(?:{fill}\s+)*{op}\s*(?:so với|với|cả)?\s*(?:{fill}\s*)*")
         self.conj = rx(rf"\s*(?:và|với|,)\s*(?:{fill}\s*)*")
@@ -332,7 +332,7 @@ class _Vocab:
         self.clause = rx(r"[,;:]|\b(?:nhưng|mà|còn|vì|nên|tại|bởi|do)\b")
         not_so = rf"(?:{no}|đâu) phải(?=\s*(?:đâu|bơ|vậy|thế|mà|nha|vì|$|[.,;!?…]))"  # "không phải lớn hơn" là nói tiếp
         wrong = (  # "sai đâu mà sai" thì không phải là bác
-            r"(?:(?:sai|nhầm)(?!\s+(?:sao|đâu|gì|ở|chỗ nào|hồi nào))"
+            r"(?:(?:sai|nhầm|trật)(?!\s+(?:sao|đâu|gì|ở|chỗ nào|hồi nào))"
             rf"|(?:{no}|chưa|đâu|đâu có|chẳng|chả) đúng|có đúng đâu|{not_so})"
         )
         so = r"\s*(?:(?:,\s*)?(?:như\s+)?(?:vậy|thế|đó|nha|nhé)\b)?\s*"  # "1/3 lớn hơn 1/2 như vậy là sai"
@@ -343,15 +343,27 @@ class _Vocab:
         self.not_at_all = rx(r"\s*(?:đâu\b(?!\s+(?:phải|có|sai|nhầm|đúng))|hồi nào|bao giờ đâu)")  # "1/3 có lớn hơn 1/2 đâu"
         # "1/3 bé hơn 1/2 Bơ sai rồi": bé nói điều đúng rồi chê Bơ, hay nhắc câu sai của Bơ để bác? Cả hai đều có.
         # Tiếng nói chuyển thành chữ không có dấu phẩy, nên không dựa vào chỗ ngắt
-        self.two_ways = rx(rf"{so}(?:,\s*{wrong}|,?\s*(?:là\s+)?{bo}{wrong}|{wrong}\s+(?:rồi|bét))")
-        self.full_stop = rx(rf"[.!…]+(?=\s*(?:{bo})?{wrong})")  # "1/3 lớn hơn 1/2. Bơ sai rồi!" vẫn là một câu bác
+        self.two_ways = rx(
+            rf"{so}(?:,\s*{wrong}|,?\s*(?:là\s+)?{bo}{wrong}|{wrong}\s+(?:rồi|bét)"
+            # "…, ý lộn, …", "…, à không, …": bé tự sửa lời mình
+            rf"|\s*,?\s*(?:à|ý|í|ủa)\s*,?\s*(?:lộn\b(?!\s+hơn)|nhầm\b|{no}(?=[,\s]*(?:phải[,\s]*)?[{_MARKS}])))"
+        )
+        self.full_stop = rx(rf"[.!?…]+(?=\s*(?:{bo})?{wrong})")  # "1/3 lớn hơn 1/2. Bơ sai rồi!" vẫn là một câu bác
         self.affirm_after = rx(rf"\s*,?\s*(?:là|thì|mới)?\s*(?:đúng|chính xác|chuẩn)(?!\s*(?:{no}\b|chưa|hả|à))")
         self.deny_before = rx(
-            rf"(?:{no} phải|đâu phải|làm gì có|{no} có chuyện|sai khi nói|ai (?:bảo|nói)|đừng (?:nói|nghĩ|tưởng)"
+            rf"(?:{no} phải|đâu phải|làm gì có(?: chuyện)?|(?:{no}|đâu) có chuyện|sai khi nói|ai (?:bảo|nói)|đừng (?:nói|nghĩ|tưởng)"
             rf"|(?:{no}|đâu có) (?:nghĩ|tin))\s*(?:là|cứ|rằng)?\s*$"
         )
-        self.quote_before = rx(r"\bbơ\b[^.?!]*?\b(?:nói|bảo|nghĩ|cho|tưởng|thấy|chọn)\b(?!.*\bsai\b)")
-        self.question_before = rx(r"\b(?:tại sao|vì sao|sao|có phải)\b")
+        self.quote_before = rx(r"\bbơ\b[^.?!]*?\b(?:nói|bảo|nghĩ|cho|tưởng|thấy|chọn)\b(?!.*\b(?:sai|trật)\b)")
+        # Bé kể một điều nhầm, chưa chắc đó là điều bé đang dạy: đúng thì ghi nhận, sai thì bỏ qua
+        self.not_own_view = rx(
+            rf"(?:\b(?:tưởng|nhầm|(?:nói|nghĩ|dạy|nhớ|hay|bị) lộn|{no} phải)|\bbạn\b(?! nhỏ)(?:\s+\w+){{0,2}}\s+(?:nói|bảo|nghĩ))"
+            r"\s*(?:là|rằng)?\s*$"
+        )
+        self.side_of = rx(r"\b(?:tử|mẫu)(?: số)?\s+của(?:\s+phân số)?\s*$")
+        self.question_before = rx(rf"\b(?:tại sao|vì sao|sao|có phải|(?:{no}|chưa) chắc)\b")
+        self.how_could = rx(rf"\s*được\b(?!\s+(?:{no}|hả|hở|chưa)\b)")  # "sao 1/3 lớn hơn 1/2 được"
+        self.only_now = rx(r"\bmới\b")
         self.question_after = rx(rf"\b(?:hả|hở|à|{no}|chưa|nhỉ|hay sao)(?:\s+(?:bơ|ơi|ạ|nhỉ|ta|vậy|thế|hả))*\s*$")
         self.hypothetical = rx(r"\b(?:nếu|giả sử|lỡ như)\b[^,]*$")
         # "nếu cùng tử số thì 1/2 lớn hơn 1/3": bé đang dạy quy tắc, vế sau "thì" là khẳng định
@@ -387,6 +399,7 @@ class _Vocab:
         # với câu lặp từ, mà đây là lời gõ tự do
         self.gives_words = words("được thành là ra còn bằng về tới đến = -> →")
         self.negations = words("không hông hổng hong hem ko k chẳng chả chưa đâu")
+        self.is_not = rx(rf"{no} phải")  # "1/5 cộng 2/5 không phải 3/10"
         self.joiners = (
             self.gives_words
             | self.negations
@@ -417,13 +430,14 @@ _VOCABS = {kind: _Vocab(kind) for kind in SPELLINGS}
 # ("con trai", "hôm qua", "quả nho") thì không nói lên điều gì, trừ khi chữ đứng cạnh cho biết
 _KNOWN = _VOCABS["full"].known | set("biết hiểu chịu gợi giải giúp giùm dùm học bài câu".split())
 _REAL_WORDS = set(
-    "a an bay be bi ca cha chi chu co cu cua da di gia gian ha ho hon keo lai lan lo lon ma mau minh nam nay nhi nho no qua sau "
+    "a an ban bay be bi ca cha chi chu co cu cua da di gia gian ha ho hon keo lai lan lo lon ma mau minh nam nay nhi nho no qua sau "
     "tai tam tao thanh thay thi tinh trai tu u vi".split()
 )
 _BARE = {strip_accents(w) for w in _KNOWN} - _KNOWN - _REAL_WORDS
 _LEFT_BARE = re.compile(
     r"\b(?:(?<!tí )hon|(?:lon|be|nho) hơn|(?:mau|tu) số|(?:phần|trên) (?:tu|nam|sau|bay|tam)|(?<!cô )la|(?:bơ|ai) bao|gia sử"
-    r"|co (?:phải|đúng|sai|lớn|bé|nhỏ|bằng|một|\d+)|kho quá|khó qua|(?:\d|hai|ba|bốn|tư|năm) qua"
+    r"|(?:số|mẫu|tử) cua|(?:tử|mẫu|tu|mau) so(?! (?:với|sánh))|(?:à|ý|í|ủa|nói|nghĩ|dạy|nhớ|hay|bị) lon(?! (?:hơn|nhất))|a (?:không|hông|nhầm|lộn)|ban (?:con|em|mình|nào|hay)"
+    r"|co (?:chuyện|phải|đúng|sai|lớn|bé|nhỏ|bằng|một|\d+)|kho quá|khó qua|(?:\d|hai|ba|bốn|tư|năm) qua"
     r"|vi(?! (?:khuẩn|tính|rút|phạm|trùng|sinh)))\b|\b(?:ha|ho|nhi|a|u)(?: b[ơo])?\W*$"
 )
 
@@ -637,12 +651,16 @@ def _sentence_claims(sentence: str, parsed: _Parsed) -> list[Claim]:
     def add(claim: Claim, start: int, end: int, negated: bool = False) -> None:
         if claim.kind == "compare" and (v.operand_before.search(sentence[:start]) or v.operand_after.match(sentence, end)):
             return
+        if claim.kind == "compare" and claim.op != "=" and v.side_of.search(sentence[:start]):
+            return  # "mẫu số của 1/3 lớn hơn mẫu số của 1/2"
         negated = negated or v.not_at_all.match(sentence, end) is not None
         stance = _stance(sentence, start, end, v)
         if stance is None:  # hai cách hiểu: chọn cách mà bé đúng
             stance, negated = (Stance.DENIED if verify(claim) is False else Stance.ASSERTED), False
         if negated and stance in (Stance.ASSERTED, Stance.DENIED):
             stance = Stance.DENIED if stance is Stance.ASSERTED else Stance.ASSERTED
+        elif stance is Stance.ASSERTED and verify(claim) is False and v.not_own_view.search(sentence[:start]):
+            stance = Stance.QUOTED
         out.append(replace(claim, stance=stance))
 
     for kind, i, j, k, negated in operations:
@@ -752,7 +770,7 @@ _WORD = re.compile(r"[^\W\d_]+|->|[^\w\s]")
 def _equals(gap: str, v: _Vocab, extra: frozenset[str] | set[str] = frozenset()) -> str | None:
     """Đoạn nối hai phân số chỉ gồm từ dẫn tới kết quả ("thì được", "có kết quả là"): "=", bị phủ định thì "≠"."""
     words = set(_WORD.findall(gap))
-    if not words & v.gives_words or words - v.joiners - extra:
+    if not (words & v.gives_words or v.is_not.search(gap)) or words - v.joiners - extra:
         return None
     return "≠" if words & v.negations else "="
 
@@ -787,7 +805,9 @@ def _stance(sentence: str, start: int, end: int, v: _Vocab) -> Stance | None:
         return Stance.QUESTION if asks else Stance.DENIED  # "1/2 lớn hơn 1/3 là sai hả Bơ?"
     if v.affirm_after.match(after):
         return Stance.ASSERTED
-    if v.deny_before.search(near):
+    if v.deny_before.search(near) and not v.only_now.search(sentence[start:end]):  # "không phải, 1/3 mới lớn hơn 1/2"
+        return Stance.DENIED
+    if v.question_before.search(near) and v.how_could.match(after):
         return Stance.DENIED
     if asks or after.rstrip(" .!…").endswith("?") or v.question_before.search(near):
         return Stance.QUESTION

@@ -1527,6 +1527,11 @@ def verify(c: Claim) -> bool | str | None:
 | `"1/2 công 1/6 bằng 4/6"` | không có mệnh đề | Một từ lạ giữa hai phân số thường là dấu phép tính gõ hoặc nghe nhầm. Không được đọc thành `1/6 = 4/6` rồi ghi là bé dạy sai |
 | `"1/3 bé hơn 1/2, Bơ sai rồi"` và `"1/3 lớn hơn 1/2, Bơ sai rồi"` | bé đúng ở cả hai câu | Câu hiểu được hai cách (khẳng định, hoặc nhắc lại để bác) thì chọn cách mà bé đúng. Không cần dấu phẩy, vì tiếng nói chuyển thành chữ không có dấu câu |
 | `"1/3 bé hơn 1/2 là sai"` | bé bác bỏ → bé sai | Chỉ "… là sai" mới chắc chắn là bác |
+| `"1/3 lớn hơn 1/2 trật rồi"`, `"làm gì có chuyện 1/3 lớn hơn 1/2"`, `"sao 1/3 lớn hơn 1/2 được"` | bé bác bỏ → bé đúng | |
+| `"1/3 lớn hơn 1/2, ý lộn, 1/3 nhỏ hơn 1/2"`, `"…, à không, …"` | bé đúng | Bé tự sửa lời mình |
+| `"hồi trước con tưởng 1/3 lớn hơn 1/2"`, `"nhiều bạn hay nhầm …"`, `"bạn con nói …"`, `"không phải, 1/3 mới lớn hơn 1/2"` (nói, không dấu phẩy) | không ghi gì | Kể lại một điều nhầm, chưa chắc là lời dạy. Nếu điều đó đúng thì vẫn ghi nhận |
+| `"mẫu số của 1/3 lớn hơn mẫu số của 1/2"` | không có mệnh đề | So hai mẫu số, không phải so hai phân số |
+| `"1/5 cộng 2/5 không phải 3/10 mà là 3/5"` | `1/5 + 2/5 = 3/10`, bé bác bỏ → bé đúng | |
 | `"1/3 lớn hơn 1/2 là hông đúng"`, `"1/3 ko lớn hơn 1/2"`, `"1/3 không thể lớn hơn 1/2"` | bé bác bỏ → bé đúng | *không, hông, hổng, hong, hem, ko, k* là một nhóm, dùng chung cho mọi luật |
 | `"1/3 có lớn hơn 1/2 đâu"`, `"1/3 lớn hơn 1/2 hồi nào"`, `"1/3 lớn hơn 1/2 đâu có đúng"` | bé bác bỏ → bé đúng | Phủ định đứng sau |
 | `"1/2 lớn hơn 1/3 đâu có sai"`, `"1/2 lớn hơn 1/3 đâu phải nhỏ hơn"`, `"1/2 lớn hơn 1/3 nhầm sao được"` | khẳng định → bé đúng | "đâu có sai", "đâu phải", "nhầm sao", "sai đâu" không bác điều vừa nói |

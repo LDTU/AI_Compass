@@ -301,6 +301,34 @@ MEANINGS = [
     ("1/2 lớn hơn 1/3 nhầm sao được", True),
     ("1/2 lớn hơn 1/3 sai ở đâu", True),
     ("1/3 cái bánh ít hơn 1/2 cái bánh", True),
+    # Miền Nam chê sai
+    ("1/3 lớn hơn 1/2 là trật lất", True),
+    ("1/3 lớn hơn 1/2 trật rồi", True),
+    ("Bơ nói trật rồi, 1/3 nhỏ hơn 1/2", True),
+    ("làm gì có chuyện 1/3 lớn hơn 1/2", True),
+    ("sao 1/3 lớn hơn 1/2 được", True),
+    # Bé tự sửa lời mình
+    ("1/3 lớn hơn 1/2, ý lộn, 1/3 nhỏ hơn 1/2", True),
+    ("1/3 lớn hơn 1/2, à không, 1/3 bé hơn 1/2", True),
+    ("con dạy nhầm rồi, 1/3 bé hơn 1/2 mới đúng", True),
+    ("con nói nhầm rồi, 1/3 lớn hơn 1/2", False),
+    # Bé kể điều nhầm của mình hay của người khác: không phải lời dạy
+    ("hồi trước con tưởng 1/3 lớn hơn 1/2", None),
+    ("hồi nãy con nói lộn là 1/3 lớn hơn 1/2", None),
+    ("nhiều bạn hay nhầm 1/3 lớn hơn 1/2", None),
+    ("bạn con nói 1/3 lớn hơn 1/2", None),
+    ("con không chắc 1/3 lớn hơn 1/2", None),
+    ("chưa chắc 1/3 lớn hơn 1/2", None),
+    ("mình tưởng 1/2 lớn hơn 1/3 chứ", True),
+    ("chắc là 1/3 lớn hơn 1/2", False),
+    # So hai tử số hoặc hai mẫu số thì không phải so hai phân số
+    ("mẫu số của 1/3 lớn hơn mẫu số của 1/2", None),
+    ("tử số của 2/3 nhỏ hơn 3/4", None),
+    ("mẫu số của 1/3 lớn hơn nên 1/3 bé hơn 1/2", True),
+    ("cùng tử số 1/3 lớn hơn 1/2", False),
+    # "không phải … mà là …"
+    ("1/5 cộng 2/5 không phải 3/10 mà là 3/5", True),
+    ("1/5 cộng 2/5 không phải 3/5 mà là 3/10", False),
     # Bé hiểu sai thật
     ("1/3 lớn hơn 1/2", False),
     ("1/3 bé hơn 1/2 là sai", False),
@@ -339,6 +367,15 @@ def test_dropping_some_accents_never_flips_the_meaning(text, right, form):
     for _ in range(40):
         typed = " ".join(strip_accents(w) if rng.random() < 0.5 else w for w in words)
         assert {child_is_right(c) for c in extract_claims(typed)} <= {right, None}, typed
+
+
+def test_other_ways_to_reject_or_correct():
+    assert [child_is_right(c) for c in extract_claims("1/3 làm sao lớn hơn 1/2 được")] == [True]
+    assert child_is_right(extract_claims("1/2 lớn hơn 1/3, à không, 1/2 bé hơn 1/3")[-1]) is False
+    assert [child_is_right(c) for c in extract_claims("1/3 lớn hơn 1/2? Sai rồi!")] == [True]
+    # "không phải" là lời đáp hay phủ định cả câu thì không rõ: chỉ ghi nhận khi bé đúng
+    assert [child_is_right(c) for c in extract_claims("không phải một phần hai mới lớn hơn một phần ba")] == [True]
+    assert [child_is_right(c) for c in extract_claims("không phải một phần ba mới lớn hơn một phần hai")] == [None]
 
 
 @pytest.mark.parametrize(

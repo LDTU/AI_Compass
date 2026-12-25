@@ -27,22 +27,23 @@ _RULES = [
     ),
     (  # gõ không dấu thì "lộn" trùng "lớn"
         "catch_error",
-        rf"\bbơ\b(?![^.?!]*\b(?:{_NO}|đâu có|chẳng|chả) (?:có |bị )?(?:sai|nhầm))"
-        r"[^.?!]*\b(?:sai|nhầm|lộn(?!\s+(?:hơn|thì)))\b"
-        rf"|^\s*{_LEAD}(?:sai|nhầm|{_NO}\s+(?:phải|đúng)|chưa đúng)\b|\bsai rồi\b|\bnhầm rồi\b",
+        rf"\bbơ\b(?![^.?!]*\b(?:{_NO}|đâu có|chẳng|chả) (?:có |bị )?(?:sai|nhầm)|[^.?!]*\bcó (?:sai|nhầm) (?:gì )?đâu)"
+        r"[^.?!]*\b(?:sai|nhầm|trật|lộn(?!\s+(?:hơn|thì)))\b"
+        rf"|^\s*{_LEAD}(?:sai|nhầm|trật|{_NO}\s+(?:phải|đúng)|chưa đúng)\b|\b(?:sai|nhầm|trật) rồi\b",
     ),
     (
         "agree_bo",
         rf"^\s*{_LEAD}(?:ừ|ừm|vâng|dạ|đúng|phải|chuẩn|chính xác|ok|oke)"
         r"(?:[\s,]+(?:rồi|đó|vậy|bơ|ơi|đấy|thế|ạ|nha|nhé|luôn|mà))*\s*[.!]*\s*$"
         rf"|\bbơ (?:nói |làm )?đúng\b(?!\s+(?:{_NO}|hay|đâu|chưa)\b)"
-        rf"|\bbơ (?:nói |làm )?(?:{_NO}|đâu có|chẳng|chả) (?:có |bị )?(?:sai|nhầm)\b",
+        rf"|\bbơ (?:nói |làm )?(?:{_NO}|đâu có|chẳng|chả) (?:có |bị )?(?:sai|nhầm)\b"
+        r"|\bbơ (?:nói |làm )?có (?:sai|nhầm) (?:gì )?đâu\b",
     ),
 ]
 # Chắc chắn là chê Bơ sai, khác với "không biết Bơ sai chỗ nào". Kèm "con chưa biết vì sao" thì vẫn là đã bắt được lỗi
 _REJECT = (
-    r"(?:(?<!biết )(?<!hiểu )(?<!biết là )\bbơ (?:(?:nói|làm|tính|bị|lại) )*(?:sai|nhầm)"
-    r"|\b(?:sai|nhầm) rồi|^\s*(?:sai|nhầm))\b"
+    r"(?:(?<!biết )(?<!hiểu )(?<!biết là )\bbơ (?:(?:nói|làm|tính|bị|lại) )*(?:sai|nhầm|trật)"
+    r"|\b(?:sai|nhầm|trật) rồi|^\s*(?:sai|nhầm|trật))\b"
     rf"(?!(?:\s+rồi)?\s+(?:{_NO}|hay|chưa|chỗ|ở|đâu|gì|sao|hả|à)\b)|^\s*{_LEAD}(?:{_NO}|chưa) đúng\b"
 )
 _OWN_SLIP = (
