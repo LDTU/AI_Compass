@@ -1,6 +1,6 @@
 # Kho câu soạn sẵn của Bơ. Không chứa biến và không đoán giới tính của bé, để dùng chung một bộ audio.
 # Chờ giáo viên cố vấn duyệt.
-content_version: "0.2.1"
+content_version: "0.2.2"
 teacher_approved: false
 lines:
   - { id: FILLER_01, category: filler, text: "Ừmmm, để Bơ nghĩ xíu..." }
@@ -20,7 +20,7 @@ lines:
   - { id: ASK_REPEAT_03, category: ask_repeat, text: "Ơ, tai Bơ hơi lùng bùng, bạn nhỏ nói lại lần nữa nha?" }
   - { id: ASK_REPEAT_04, category: ask_repeat, text: "Bơ chưa kịp ghi, bạn nhỏ nhắc lại cho Bơ với!" }
   - { id: ASK_REPEAT_05, category: ask_repeat, text: "Ơ, Bơ chưa bắt kịp, bạn nhỏ nói lại câu vừa rồi nha?" }
-  - { id: ASK_REPEAT_06, category: ask_repeat, text: "Bạn nhỏ nói gần micro hơn một chút giúp Bơ nha?" }
+  - { id: ASK_REPEAT_06, category: ask_repeat, text: "Bạn nhỏ nói gần máy hơn một chút giúp Bơ nha?" }
   - { id: ASK_REPHRASE_01, category: ask_rephrase, text: "Bơ chưa hiểu ý này, bạn nhỏ nói cách khác thử xem?" }
   - { id: ASK_REPHRASE_02, category: ask_rephrase, text: "Bạn nhỏ nói rõ hơn giúp Bơ nha, vì sao lại vậy?" }
   - { id: ASK_REPHRASE_03, category: ask_rephrase, text: "Bơ muốn nghe bạn nhỏ giải thích bằng lời, nói Bơ nghe với!" }
@@ -97,7 +97,7 @@ lines:
   - { id: QUIZ_INTRO_01, category: quiz_intro, text: "Tới giờ Bơ làm bài rồi! Bạn nhỏ chấm bài cho Bơ nha!" }
   - { id: QUIZ_INTRO_02, category: quiz_intro, text: "Bơ làm mấy câu này theo lời bạn nhỏ dạy. Chấm giúp Bơ nha!" }
   - { id: QUIZ_INTRO_03, category: quiz_intro, text: "Bơ hồi hộp quá! Bạn nhỏ làm giám khảo nha!" }
-  - { id: QUIZ_REACT_CORRECT_01, category: quiz_react_correct, text: "Yeah! Bơ làm đúng nhờ bạn nhỏ dạy đó!" }
+  - { id: QUIZ_REACT_CORRECT_01, category: quiz_react_correct, text: "Hoan hô! Bơ làm đúng nhờ bạn nhỏ dạy đó!" }
   - { id: QUIZ_REACT_CORRECT_02, category: quiz_react_correct, text: "Bơ vui quá! Cảm ơn bạn nhỏ nha!" }
   - { id: QUIZ_REACT_CORRECT_03, category: quiz_react_correct, text: "Vậy là Bơ nhớ đúng rồi nè!" }
   - { id: QUIZ_REACT_BO_RIGHT_01, category: quiz_react_bo_right, text: "Ơ, Bơ nghĩ lần này Bơ đúng mà! Mình xem Thẻ Sự Thật nha!" }
