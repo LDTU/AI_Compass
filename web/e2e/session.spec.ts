@@ -115,6 +115,20 @@ test("phiên trình diễn vào thẳng phần Bắt lỗi", async ({ page }) =>
   await expect(page.locator("textarea")).toHaveValue("Bơ nói sai, vì ");
 });
 
+test("tô 3/4 rồi gửi: hình còn trên màn lúc Bơ hỏi tiếp, không ghi sẵn phân số", async ({ page }) => {
+  await startLesson(page, (await family()).kid, /Khái niệm phân số/);
+  await button(page, "Tô hình").click();
+  for (const i of [1, 2, 3]) await button(page, new RegExp(`^Phần ${i},`)).click();
+  await button(page, "Cho Bơ xem hình").click();
+  await expect(page.locator("main[aria-busy=true]")).toHaveCount(0);
+  const shape = page.getByRole("img", { name: "Hình bạn nhỏ vừa tô" });
+  await expect(shape).toBeInViewport({ ratio: 0.98 });
+  await expect(shape.locator(".bg-bo-600")).toHaveCount(3);
+  await expect(shape.locator("..").locator("..")).toHaveText("");
+  await say(page, "ba phần tư");
+  await expect(shape).toHaveCount(0);
+});
+
 test("rút đồng ý thì con không vào học được nữa", async ({ page }) => {
   const f = await family();
   await signIn(page, f.login);

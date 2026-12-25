@@ -10,9 +10,10 @@ import {
 import { readSse } from "./sse";
 import type { Clip } from "./recorder";
 
+type Shape = { parts: number; shaded: number };
 export type KidTurn =
   | { kind: "utterance"; text: string }
-  | { kind: "widget"; widget: { parts: number; shaded: number } }
+  | { kind: "widget"; widget: Shape }
   | { kind: "silence" }
   | { kind: "audio"; clip: Clip };
 
@@ -24,6 +25,8 @@ type Learn = {
   /** Những câu Bơ đang hiện trong bong bóng */
   lines: Spoken[];
   kidText: string | null;
+  /** Hình bé vừa tô, còn trên màn để bé nhìn vào mà nói tiếp */
+  kidShape: Shape | null;
   boAction: string | null;
   hint: string | null;
   card: TruthCardData | null;
@@ -39,7 +42,7 @@ type Learn = {
 };
 
 const EMPTY: Learn = {
-  session: null, notebook: [], lines: [], kidText: null, boAction: null, hint: null, card: null, lastCard: null, items: [], settled: null, exitCard: null,
+  session: null, notebook: [], lines: [], kidText: null, kidShape: null, boAction: null, hint: null, card: null, lastCard: null, items: [], settled: null, exitCard: null,
   busy: null, problem: null,
 };
 
@@ -96,7 +99,7 @@ function move(to: Moved, extra: Partial<Learn> = {}): void {
 
 function say(line: Spoken | null): void {
   if (!line) return;
-  set({ lines: [line], kidText: null });
+  set({ lines: [line], kidText: null, kidShape: null });
   speak(line.text, line.audio_ref);
 }
 
@@ -116,7 +119,10 @@ async function deliver(turn: KidTurn, id: string): Promise<void> {
   const silent = turn.kind === "silence";
   const kept = silent ? before.slice(-1) : [];
   const said: Spoken[] = [];
-  set({ busy: "turn", problem: null, hint: silent ? hint : null, lines: kept, kidText: turn.kind === "utterance" ? turn.text : null });
+  set({
+    busy: "turn", problem: null, hint: silent ? hint : null, lines: kept,
+    kidText: turn.kind === "utterance" ? turn.text : null, kidShape: turn.kind === "widget" ? turn.widget : null,
+  });
   try {
     const response = await openStream(`/sessions/${session.session_id}/turn`, encode(turn, id));
     let finished = false;

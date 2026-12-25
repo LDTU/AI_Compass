@@ -54,6 +54,7 @@ export const vi = {
     shadeTarget: (n: number, d: number) => `Tô ${n}/${d} cho Bơ xem nha`,
     cell: (i: number, on: boolean) => `Phần ${i}, ${on ? "đã tô" : "chưa tô"}`,
     send: "Cho Bơ xem hình",
+    sent: "Hình bạn nhỏ vừa tô",
   },
   notebook: {
     lead: "Đây là những gì Bơ nhớ được từ lời bạn nhỏ dạy.",

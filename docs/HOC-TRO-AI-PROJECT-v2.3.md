@@ -3683,9 +3683,10 @@ Lý do: H1 (trẻ thích dạy Bơ) cần được kiểm ở Wizard-of-Oz **tr�
 
 **Chi tiết chốt khi dựng (v2.3):**
 - Bong bóng dài hơn 2 dòng thì chỉ hiện câu đang được đọc, để bé nhìn đúng câu mình nghe.
-- Câu Bơ nói sai (`fake_fact`) **chỉ hiện khi Bơ nói tới nó**; trước đó màn ghi *"Bơ sắp nói một câu có thể sai đó!"* và chưa mời bé trả lời. Từ lúc đó câu sai nằm yên trong bong bóng suốt `CHALLENGE_ACTIVE`; câu gợi mở của Bơ hiện bên dưới nó. `done` còn mang `fake_fact` và `can_skip_reinforce` như snapshot phiên, và `quiz` khi lượt vừa khép một câu quiz.
-- Bé im lặng thì câu hỏi đang có vẫn ở trên màn, lời nhắc của Bơ nằm thêm bên dưới.
-- Lúc bé nói lại cho Bơ (`REINFORCE`, `QUIZ_REPAIR`), Bơ thu nhỏ để lời Bơ và ô trả lời cùng nằm trong màn, có nút *"Xem lại thẻ"* và ghi rõ cần tô phân số nào.
+- Câu Bơ nói sai (`fake_fact`) **chỉ hiện khi Bơ nói tới nó**; trước đó màn ghi *"Bơ sắp nói một câu có thể sai đó!"* và chưa mời bé trả lời. Từ lúc đó câu sai nằm yên trong bong bóng suốt `CHALLENGE_ACTIVE`; câu gợi mở của Bơ hiện bên dưới nó. `done` còn mang `fake_fact` và `can_skip_reinforce` như snapshot phiên, và `quiz` khi lượt vừa khép một câu quiz.
+- Bé im lặng thì câu hỏi đang có vẫn ở trên màn, lời nhắc của Bơ nằm thêm bên dưới.
+- Hình bé vừa tô nằm lại trong bong bóng của bé tới lượt kế, để bé nhìn vào mà nói tiếp; có Thẻ Sự Thật thì ẩn. Không ghi phân số cạnh hình, kể cả trong nhãn cho trình đọc màn hình, vì đó là điều bé phải tự nói ra. Tải lại trang thì hình mất.
+- Lúc bé nói lại cho Bơ (`REINFORCE`, `QUIZ_REPAIR`), Bơ thu nhỏ để lời Bơ và ô trả lời cùng nằm trong màn, có nút *"Xem lại thẻ"* và ghi rõ cần tô phân số nào.
 - Ở pha thử thách, khi gõ chữ có sẵn hai câu mở đầu *"Bơ đúng, vì…"* và *"Bơ sai, vì…"*: cùng cỡ, cùng màu, không gợi ý câu nào đúng.
 - Bé không thao tác 35 giây sau khi Bơ nói xong thì client gửi lượt `silence`. *(§11.1.6 ghi 10 giây; trẻ đang nghĩ cách giải thích thường im lâu hơn thế, và bị nhắc sau 10 giây là bị giục.)*
 - Quyền mic hỏi một lần mỗi lần mở app; từ chối thì chuyển sang gõ chữ, không hỏi lại.
