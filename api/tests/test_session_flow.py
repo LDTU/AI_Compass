@@ -394,6 +394,34 @@ async def to_wrong_answer(kid: Kid) -> dict:
     return next(i for i in await kid.quiz() if i["verify_mode"] == "judge")
 
 
+async def test_bo_reads_its_own_quiz_answer_and_the_summary(api, monkeypatch):
+    read = []
+
+    async def voice(text, voice_id):
+        read.append(text)
+        yield b"mp3"
+
+    kid, other = await api.kid(), await api.kid()
+    await kid.start()
+    items = await to_quiz(kid)
+    item = items[0]
+    path = f"{kid.path}/voice/{item['item_id']}"
+    silent = await api.http.get(path, headers=kid.headers)
+    assert (silent.status_code, silent.content) == (204, b"")  # giọng giả lập không có tiếng: client chỉ hiện chữ
+    monkeypatch.setattr(api.app.voice, "synthesize_stream", voice)
+    spoken = await api.http.get(path, headers=kid.headers)
+    assert (spoken.status_code, spoken.content) == (200, b"mp3")
+    assert spoken.headers["cache-control"] == "no-store"
+    assert (await api.http.get(path, headers=other.headers)).status_code in (403, 404)
+    assert (await api.http.get(f"{kid.path}/voice/chao", headers=kid.headers)).status_code == 404
+    await finish_quiz(kid, items)
+    ended = await kid.end()
+    read_before = len(read)
+    await api.http.get(f"{kid.path}/voice/summary", headers=kid.headers)
+    assert read[0] == item["bo_answer"]["explanation"]
+    assert read[read_before:] == [ended["summary"]["text"]]
+
+
 async def test_leaving_while_bo_is_wrong_in_the_quiz_shows_the_card(api):
     kid = await api.kid()
     item = await to_wrong_answer(kid)

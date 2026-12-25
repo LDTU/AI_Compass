@@ -143,6 +143,7 @@ async def test_silence_and_noise_are_not_trusted(voice):
         ("5/12 − 1/6 = 3/12", "năm phần mười hai trừ một phần sáu bằng ba phần mười hai"),
         ("2 + 3 = 5, còn 4 - 1 = 3", "hai cộng ba bằng năm, còn bốn trừ một bằng ba"),
         ("Gọi 111 nha", "Gọi một một một nha"),
+        ("Cún12 ơi, 50% là một nửa", "Cún mười hai ơi, năm mươi phần trăm là một nửa"),
         ("Bơ là AI, ai cũng biết!", "Bơ là ây ai, ai cũng biết!"),
         ("Cả 2 và 3 đều nhân với 3", "cả số hai và số ba đều nhân với ba"),
         ("cả 1/2 và 1/3", "cả một phần hai và một phần ba"),

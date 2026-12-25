@@ -50,10 +50,13 @@ export function speak(text: string, ref?: string | null): void {
   void run();
 }
 
-export function speakBase64(text: string, b64: string): void {
-  const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-  queue.push({ text, src: Promise.resolve(URL.createObjectURL(new Blob([bytes], { type: "audio/mpeg" }))) });
+export function speakBlob(text: string, blob: Promise<Blob>): void {
+  queue.push({ text, src: blob.then((b) => (b.size ? URL.createObjectURL(b) : undefined), () => undefined) });
   void run();
+}
+
+export function speakBase64(text: string, b64: string): void {
+  speakBlob(text, Promise.resolve(new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], { type: "audio/mpeg" })));
 }
 
 export function stopSpeaking(): void {

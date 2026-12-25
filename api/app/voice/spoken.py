@@ -8,7 +8,7 @@ import unicodedata
 _DIGITS = ["không", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín"]
 _SIGNS = {
     "≥": "lớn hơn hoặc bằng", "≤": "bé hơn hoặc bằng", "≠": "khác", "=": "bằng", ">": "lớn hơn", "<": "bé hơn",
-    "+": "cộng", "−": "trừ", "×": "nhân", "÷": "chia",
+    "+": "cộng", "−": "trừ", "×": "nhân", "÷": "chia", "%": "phần trăm",
 }  # fmt: skip
 # Từ không có trong bảng âm tiết: viết lại bằng âm tiết tiếng Việt
 _WORDS = {"ai": "ây ai", "hmm": "hừm", "pizza": "pi da"}
@@ -45,7 +45,7 @@ def spoken(text: str) -> str:
     t = _FRACTION.sub(lambda m: f"{number(int(m[1]))} phần {'tư' if m[2] == '4' else number(int(m[2]))}", t)
     for sign, word in _SIGNS.items():
         t = t.replace(sign, f" {word} ")
-    t = re.sub(r"\d+", lambda m: number(int(m[0])), t)
+    t = re.sub(r"\d+", lambda m: f" {number(int(m[0]))} ", t)
     t = _FOREIGN.sub(lambda m: _WORDS[m[0].lower()], t)
     t = re.sub(r"\s*[–—]\s*", ", ", t)
     t = re.sub(r"[\"“”'‘’()\[\]*_]", " ", t)

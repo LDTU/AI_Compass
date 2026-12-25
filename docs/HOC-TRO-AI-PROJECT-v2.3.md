@@ -1887,7 +1887,8 @@ Model nghe dùng trước đó (`hynt/Zipformer-30M-RNNT-6000h`) ghi CC BY-NC-ND
 1. `voice/spoken.py` đổi chữ trên màn thành lời đọc bằng luật: `1/4` → "một phần tư", `>` → "lớn hơn", `111` → "một một một", "AI" → "ây ai".
 2. Bơ nâng cao độ 1,22 lần cho giống trẻ nhỏ; Thẻ Sự Thật trầm và chậm hơn (0,94) để nghe ra là người khác nói.
 3. Âm tiết không có trong bảng: biệt danh lạ đọc thành "bạn nhỏ"; từ lạ khác thì cả câu chỉ hiện chữ, không đọc thiếu từ. Từ đó không vào log.
-4. Mỗi câu mất khoảng 0,3 giây trên một nhân CPU. Thời gian này không tính vào hạn 4 giây của LLM Speaker.
+4. Mỗi câu mất khoảng 0,3 giây trên một nhân CPU; cả hai model chiếm khoảng 700 MB RAM của API. Thời gian này không tính vào hạn 4 giây của LLM Speaker.
+5. Hai câu ghép riêng cho từng bé nằm ngoài SSE: lời Bơ giải thích đáp án quiz và câu tổng kết. Client lấy tiếng bằng `GET /sessions/{id}/voice/{line}` (`line` là mã câu quiz hoặc `summary`). Server tự lấy chữ từ phiên, trả `audio/mpeg` hoặc `204` khi không đọc được hay hết ngân sách; chữ vẫn hiện ngay, không chờ tiếng.
 
 Chọn nhà cung cấp ngoài thì phải sửa lại chữ xin đồng ý `voice_stt`, trang quyền riêng tư và DPIA, rồi tăng `POLICY_VERSION`: các chỗ đó đang nói tiếng của bé không rời máy chủ.
 
@@ -1950,7 +1951,7 @@ Kèm nút **"Dừng Bơ"** luôn hiển thị: dừng phát, ghi log JSON (`even
 | So sánh | Chạy cùng bộ mẫu cho `local`, Zen và ≥ 1 STT/TTS thương mại → dữ liệu cho Q1 |
 | Lưu trữ | Audio mẫu mã hóa, chỉ phục vụ đo, **xóa sau khi chốt cổng** |
 
-**Đo thử bằng giọng máy (25/12/2026), không thay được cổng này:** 30 câu tự soạn. `local` đúng 96% cụm phân số với giọng máy rõ, 84% và 62% với hai giọng máy chất lượng thấp; mỗi câu nghe mất 0,1–0,5 giây trên 2 nhân CPU. Câu có phép tính khó nghe hơn: trong 20 câu của ba bài cộng, trừ, quy đồng, giọng rõ đọc đúng trọn mệnh đề 19 câu, hai giọng chất lượng thấp 16 và 7 câu; phần lớn câu còn lại không ra mệnh đề nào, 3 trên 60 đoạn ra mệnh đề sai (đều ở giọng kém nhất). Chưa có số đo nào trên giọng trẻ em, model cũng không học riêng giọng trẻ em.
+**Đo thử bằng giọng máy (25/12/2026), không thay được cổng này:** 30 câu tự soạn. `local` đúng 96% cụm phân số với giọng máy rõ, 87% và 65% với hai giọng máy chất lượng thấp; mỗi câu nghe mất 0,1–0,5 giây trên 2 nhân CPU. Câu có phép tính khó nghe hơn: trong 20 câu của ba bài cộng, trừ, quy đồng, giọng rõ đọc đúng trọn mệnh đề 19 câu, hai giọng chất lượng thấp 16 và 7 câu; phần lớn câu còn lại không ra mệnh đề nào, 3 trên 60 đoạn ra mệnh đề sai (đều ở giọng kém nhất). Chưa có số đo nào trên giọng trẻ em, model cũng không học riêng giọng trẻ em.
 
 **Ma trận quyết định:**
 
@@ -2762,6 +2763,7 @@ GRANT INSERT, SELECT ON llm_usage TO app_runtime;
 | `PATCH /sessions/{id}/memory/{ku_id}` | ✓ | — | — | `app_use` (`action=forget` ở MVP) |
 | `POST /sessions/{id}/quiz` | ✓ | — | — | `app_use` |
 | `POST /sessions/{id}/quiz/{item_id}/verify` | ✓ | — | — | `app_use` |
+| `GET /sessions/{id}/voice/{line}` *(v2.3)* | ✓ (chủ phiên) | — | — | `app_use` |
 | `POST /sessions/{id}/end` | ✓ | ✓ | — | — |
 | `GET /students/{id}/report` · `GET /students/{id}/reports` *(v2.3)* | — | ✓ (guardian) | — | — |
 | `POST /reports/{id}/voice-note` *(P1)* | — | ✓ (guardian) | — | — |

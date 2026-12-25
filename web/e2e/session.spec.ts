@@ -32,7 +32,8 @@ test("gia đình mới: đăng ký, đồng ý, học trọn buổi, đọc báo
 
   for (let i = 0; i < 12 && !page.url().includes("/done"); i++) {
     const next = page.getByRole("button", { name: /^(Bơ làm đúng|Câu tiếp theo|Dạy Bơ câu này|Đã xem xong|Xem tổng kết|Để sau)$/ }).first();
-    await next.click();
+    // Bấm "Xem tổng kết" xong nút còn đó một nhịp trước khi sang màn mới: đừng đuổi theo nó
+    await Promise.race([next.click(), page.waitForURL("**/done/")]);
     await page.waitForTimeout(250);
   }
   await expect(page.getByRole("heading", { name: "Cảm ơn bạn nhỏ đã dạy Bơ!" })).toBeVisible();

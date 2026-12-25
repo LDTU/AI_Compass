@@ -45,6 +45,15 @@ test("nói thật: Bơ nghe ra đúng phân số", async ({ page, context }) => 
   await expect(page.getByText(/Bạn nhỏ: ba phần bảy bé hơn năm phần bảy/i)).toBeVisible();
 });
 
+test("Bơ nói bằng tiếng dựng sẵn", async ({ page }) => {
+  const opening = page.waitForResponse(/\/audio\/anchor\/bo_v1\/.*\.mp3/);
+  await open(page);
+  const file = await opening;
+  expect(file.headers()["content-type"]).toBe("audio/mpeg");
+  // Có sóng âm thật thì biên độ miệng Bơ mới khác 0 lúc trình phát chạy
+  await expect(page.getByRole("img", { name: "Bơ đang nói" })).toBeVisible();
+});
+
 test("từ chối micro: chuyển sang gõ chữ, không hỏi lại", async ({ page }) => {
   await page.addInitScript(() => {
     navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException("no", "NotAllowedError"));

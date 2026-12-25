@@ -1,8 +1,8 @@
 /** Trạng thái màn học. Server là nguồn sự thật: mỗi phản hồi ghi đè `state`, `phase_step`, Sổ tay và câu quiz. */
 import { create } from "zustand";
 import { vi } from "@/copy/vi";
-import { speak, speakBase64, stopSpeaking } from "./audio";
-import { ApiError, get, patch, post, request } from "./api";
+import { speak, speakBase64, speakBlob, stopSpeaking } from "./audio";
+import { ApiError, get, patch, post, request, voiceOf } from "./api";
 import {
   doneEvent, ended, eventResult, forgotten, quizOpened, session as sessionSchema, spoken, truthCard, verified,
   type Note, type QuizItemData, type Session, type Spoken, type Summary, type TruthCardData,
@@ -244,7 +244,10 @@ export function nextItem(): void {
 
 function explainCurrent(): void {
   const item = currentItem(now());
-  if (item) say({ text: item.bo_answer.explanation });
+  if (!item) return;
+  const text = item.bo_answer.explanation;
+  set({ lines: [{ text }], kidText: null });
+  speakBlob(text, voiceOf(now().session!.session_id, item.item_id));
 }
 
 export const currentItem = (s: Pick<Learn, "items">) => s.items.find((i) => !i.resolved) ?? null;
@@ -265,14 +268,14 @@ export const forgetNote = (ku_code: string) =>
 // ---------- Kết thúc ----------
 
 const DONE_KEY = "hta.done";
-export type Finished = { summary: Summary; concept: string; nickname: string };
+export type Finished = { session: string; summary: Summary; concept: string; nickname: string };
 
 export const finish = (then: () => void) =>
   action(async (path) => {
     const out = await post(ended, `${path}/end`, { reason: "completed" });
     const { session } = now();
     if (!out.summary || !session) return;
-    const finished: Finished = { summary: out.summary, concept: session.concept.name, nickname: session.nickname };
+    const finished: Finished = { session: session.session_id, summary: out.summary, concept: session.concept.name, nickname: session.nickname };
     sessionStorage.setItem(DONE_KEY, JSON.stringify(finished));
     then();
   });

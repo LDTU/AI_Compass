@@ -40,6 +40,9 @@ async function json<S extends z.ZodMiniType>(schema: S, method: string, path: st
   return schema.parse(await response.json());
 }
 
+/** Tiếng của câu ghép riêng cho từng bé: lời giải thích đáp án (mã câu) hoặc `summary`. Không có thì blob rỗng. */
+export const voiceOf = (session: string, line: string) => request(`/sessions/${session}/voice/${line}`).then((r) => r.blob());
+
 export const get = <S extends z.ZodMiniType>(schema: S, path: string) => json(schema, "GET", path);
 export const post = <S extends z.ZodMiniType>(schema: S, path: string, body?: unknown) => json(schema, "POST", path, body);
 export const patch = <S extends z.ZodMiniType>(schema: S, path: string, body: unknown) => json(schema, "PATCH", path, body);

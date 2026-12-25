@@ -9,6 +9,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.cost_logger import Budget, family_spent, voice_row
 from app.core.errors import ApiError
 from app.engine import quiz_engine as qe
 from app.engine import turn_engine as te
@@ -44,6 +45,7 @@ from app.services.state import (
     save_memory,
     view,
 )
+from app.voice import VoiceError
 
 RESUME_WINDOW = timedelta(hours=24)
 RECENT_SESSIONS = 3
@@ -619,6 +621,35 @@ async def _summary(db: AsyncSession, app: Container, snap: Snapshot) -> dict[str
         "ai_lesson": ai_lesson(app, snap),
         "quiz": {"bo_correct": sum(a.bo_is_correct for a in snap.attempts), "total": len(snap.attempts)},
     }
+
+
+async def read_aloud(app: Container, student_id: UUID, session_id: UUID, line: str) -> bytes:
+    """Tiếng cho hai câu ghép riêng từng bé nên không dựng sẵn được: lời Bơ giải thích đáp án và câu tổng kết.
+    Chữ lấy từ phiên, không nhận từ client."""
+    async with app.sessionmaker.begin() as db:
+        await require_consent(db, student_id)
+        s = await owned_session(db, session_id, student_id)
+        snap = await load_snapshot(db, app, s)
+        if line == "summary":
+            text = (await _summary(db, app, snap))["text"]
+        else:
+            attempt = next((a for a in snap.attempts if _item_code(snap, a) == line), None)
+            if attempt is None:
+                raise ApiError("NOT_FOUND")
+            text = attempt.explanation_text
+        family = await worker.family_of(db, student_id)
+        budget = Budget(app.settings, float(s.cost_vnd_accum), await family_spent(db, family))
+        if not budget.allows("tts", chars=len(text)):
+            return b""
+        try:
+            audio, status = b"".join([c async for c in app.voice.synthesize_stream(text, app.settings.voice_id)]), "ok"
+        except VoiceError:
+            audio, status = b"", "error"
+        row = voice_row(app.settings, "tts", app.voice.name, chars=len(text), status=status)
+        row.session_id, row.family_id = s.id, family
+        db.add(row)
+        s.cost_vnd_accum += row.cost_vnd
+    return audio
 
 
 def ai_lesson(app: Container, snap: Snapshot) -> dict[str, Any] | None:
