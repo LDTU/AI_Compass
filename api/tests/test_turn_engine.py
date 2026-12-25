@@ -6,7 +6,7 @@ import pytest
 from app.engine import turn_engine as te
 from app.engine.analyzer import TurnAnalysis
 from app.engine.evidence import widget_matches
-from app.engine.intents import local_intent, wants_answer
+from app.engine.intents import gives_reason, local_intent, wants_answer
 from app.engine.math_check import extract_claims, strip_accents
 from app.engine.turn_engine import KidTurn, decide
 from app.engine.types import CORRECT, UNCLEAR, ChallengeView, MemoryItem, RepairView, SessionView, State, Step
@@ -476,6 +476,26 @@ STILL_TEACHING = [
 def test_being_stuck_and_still_teaching_are_told_apart(text, intent, form):
     assert local_intent(form(text)) == intent
     assert wants_answer(form(text)) is (text in SOLVE)
+
+
+@pytest.mark.parametrize(
+    ("text", "intent", "reason"),
+    [
+        ("Bơ sai rồi vi chia 3 mieng nho hon", "catch_error", True),
+        ("bo sai roi vì chia 3 miếng nhỏ hơn", "catch_error", True),
+        ("khong phải vậy đâu", "catch_error", False),
+        ("dung rồi Bơ", "agree_bo", False),
+        ("con khong biết", "ask_help", False),
+        ("mình chua hiểu", "ask_help", False),
+        ("Bơ giai ho con đi", "ask_help", False),
+        ("cho con goi ý đi", "ask_help", False),
+        ("con có 3 viên bi rồi", None, False),  # "bi" chứ không phải "bí"
+        ("mẹ mua cho con cái roi", None, False),
+        ("cái tai của con thỏ dài lắm", None, False),
+    ],
+)
+def test_a_few_missing_accents_do_not_hide_what_the_child_means(text, intent, reason):
+    assert (local_intent(text), gives_reason(text)) == (intent, reason)
 
 
 def test_puzzled_by_bo_is_not_missing_the_mistake(ss, challenge):

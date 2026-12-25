@@ -1534,6 +1534,8 @@ def verify(c: Claim) -> bool | str | None:
 
 Mỗi câu về thái độ trong bảng chạy ở bốn dạng: gõ có dấu câu; đọc thành lời, không dấu câu; và hai dạng đó bỏ dấu tiếng Việt. Câu lặp dài 500 ký tự phải đọc xong dưới 20 ms.
 
+**Gõ thiếu dấu:** mỗi câu được đọc theo một trong ba cách (`spelling`). Đủ dấu thì chỉ khớp đúng dấu. Không có dấu nào thì so không dấu. Có dấu mà lẫn chữ thiếu dấu (*"1/3 be hon 1/2 vì chia 3 nhỏ hơn"*) thì chữ thiếu dấu được khớp với từ trong mẫu, còn chữ có dấu vẫn phải đúng dấu: *"bon"* là "bốn", *"bà"* không bao giờ là "ba", *"từ"* không phải "tư". Chữ vốn viết không dấu (*con, qua, nho, sau*) không làm một câu thành "thiếu dấu". Cách đọc này dùng chung cho `math_check`, `intents` và V9. Bỏ dấu ngẫu nhiên vài chữ trong các câu ở bảng trên thì có thể chưa đọc được, nhưng không được ra kết luận ngược: *"1/3 lớn hơn 1/2 la sai"* từng bị ghi là bé dạy sai vì thiếu một dấu huyền.
+
 **Giới hạn đã biết:** *"1/3 thua 1/2"* không đọc được (không ghi gì). *"1/3 lớn hơn 1/2 hay 1/2 lớn hơn 1/3"* là câu hỏi nhưng vẫn đọc thành hai khẳng định. *"Không phải 1/2 lớn hơn 1/3 hả Bơ?"* là câu hỏi ngược nhưng vẫn đọc là bác bỏ.
 
 **Thái độ của câu nói (`Claim.stance`):** mỗi mệnh đề mang một trong năm thái độ: khẳng định, bác bỏ, trích lời Bơ, hỏi, giả định. Chỉ hai loại đầu được dùng làm bằng chứng. Thiếu bước này, pha Bắt lỗi AI sẽ phạt đúng em bé bắt lỗi giỏi nhất, vì em nhắc lại câu sai của Bơ để bác nó.

@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from fractions import Fraction
@@ -39,8 +39,13 @@ def strip_accents(text: str) -> str:
     return "".join(out)
 
 
-def _has_accents(text: str) -> bool:
-    return any(ch.isalpha() and strip_accents(ch) != ch for ch in text)
+def loosen(pattern: str) -> str:
+    """Chữ có dấu trong mẫu khớp thêm dạng thiếu dấu của chính nó: "bốn" khớp cả "bon" và "bôn", không khớp "bón"."""
+    return "".join(ch if (bare := strip_accents(ch)) == ch else f"[{ch}{bare}]" for ch in pattern)
+
+
+# Cách bé gõ dấu trong một câu, và cách sửa mẫu tìm kiếm cho hợp
+SPELLINGS: dict[str, Callable[[str], str]] = {"full": lambda p: p, "none": strip_accents, "some": loosen}
 
 
 @dataclass(frozen=True)
@@ -102,6 +107,13 @@ _OPS = {
     "<": "<", "bé hơn": "<", "nhỏ hơn": "<", "ít hơn": "<", "kém": "<",
     "=": "=", "bằng": "=", "bằng nhau": "=",
 }  # fmt: skip
+
+
+_BARE_OPS = {strip_accents(k): v for k, v in _OPS.items()}
+
+
+def _op(said: str) -> str:
+    return _BARE_OPS[strip_accents(said)]
 
 
 def verify(claim: Claim) -> bool | str | None:
@@ -225,8 +237,8 @@ def _divides(x: int, y: int) -> bool:
 
 
 # --------------------------------------------------------------------------------------------------
-# Từ vựng: dựng hai bản, có dấu và không dấu. Chỉ dùng bản không dấu khi cả câu không có dấu nào,
-# vì bỏ dấu làm "tư"/"tử", "sáu"/"sau" trùng nhau.
+# Từ vựng: dựng ba bản theo `SPELLINGS`. Bỏ dấu làm "tư"/"tử", "sáu"/"sau" trùng nhau, nên câu viết đủ dấu chỉ khớp
+# đúng dấu; câu thiếu dấu vài chữ thì chữ nào có dấu vẫn phải đúng dấu.
 # --------------------------------------------------------------------------------------------------
 
 _MARK = "\ue000"  # ký tự vùng riêng: mỗi phân số trong câu được thay bằng một dấu _MARK + i
@@ -234,21 +246,31 @@ _MARKS = "\ue000-\ue0ff"
 
 
 class _Vocab:
-    def __init__(self, fold: bool) -> None:
-        f = strip_accents if fold else (lambda s: s)
+    def __init__(self, kind: str) -> None:
+        self.kind = kind
+        f = str if kind == "full" else strip_accents  # cách đọc số: `number` đã đưa từng chữ về dạng này
         self.units = {f(k): v for k, v in UNITS.items()}
         self.tens = {f(w) for w in _TENS}
         self.khong, self.mot_word = f("không"), f("một")
         self.muoi, self.muoi_flat, self.tram = f("mười"), f("mươi"), f("trăm")
-        self.number_words = set(self.units) | {self.muoi, self.muoi_flat, self.tram}
-        self.over = {f("phần"), f("trên"), "/"}
-        self.phan, self.nua, self.mot = f("phần"), f("nửa"), {f("một"), "1"}
-        self.divide_words = {f(w) for w in ("chia", "làm", "thành", "ra", "đều")}
-        self.chia, self.ngay = f("chia"), {f("ngày"), f("sinh"), f("mùng")}
-        self.ops = {f(k): v for k, v in _OPS.items()}
+
+        self.known: set[str] = set()  # mọi từ có trong các mẫu
+
+        def words(text: str) -> set[str]:
+            """Các từ này, viết theo cách gõ dấu của câu."""
+            self.known |= set(text.split())
+            return (set(text.split()) if kind != "none" else set()) | {f(w) for w in text.split()}
 
         def rx(pattern: str) -> re.Pattern[str]:
-            return re.compile(f(pattern))
+            self.known |= set(re.findall(r"[^\W\d_]+", re.sub(r"\\[a-z]", " ", pattern)))
+            return re.compile(SPELLINGS[kind](pattern))
+
+        self.number_words = words(" ".join(UNITS) + " mười mươi trăm")
+        self.phan, self.over = words("phần"), words("phần trên /")
+        self.nua, self.mot = words("nửa"), words("một 1")
+        self.divide_words, self.ngay = words("chia làm thành ra đều"), words("ngày sinh mùng")
+        # "một phần sau đó", "hai phần tam giác" trong câu có dấu: không phải "sáu", "tám"
+        self.not_a_number = rx(r"\bsau (?:đó|khi|này|cùng|nữa)\b|\btam giác\b") if kind == "some" else None
 
         no = r"(?:không|hông|hổng|hong|hem|ko|k)"  # bé gõ tắt hoặc nói giọng miền Nam
         # Tên vật đi liền phân số: "1/3 cái bánh ít hơn 1/2 cái bánh". Kèm từ chỉ cỡ thì có thể là hai cái khác cỡ
@@ -322,7 +344,7 @@ class _Vocab:
 
         # Phân số là một số hạng của phép tính, hoặc phần lẻ của hỗn số: "1/4 + 1/4 = 2/4" không so sánh 1/4 với 2/4
         plus = r"(?:[+\-−×x*]|cộng(?:\s+với)?|trừ(?:\s+đi)?|nhân(?:\s+với)?|lần)"
-        whole = rf"(?:\d{{1,3}}|(?!{f('không')}\b)(?:{word}))"
+        whole = rf"(?:\d{{1,3}}|(?!không\b)(?:{word}))"
         self.operand_before = rx(
             rf"(?:(?<!\w){whole}\s*{plus}|(?<!\w){whole}(?:\s+và)?|[{_MARKS}]\s*(?:{plus}|:|chia(?:\s+cho)?|của))\s*$"
         )
@@ -338,35 +360,65 @@ class _Vocab:
         self.together = rx(r"\s*(?:cộng|gộp)\s+(?:lại|vào nhau|với nhau)\b")
         # Lời nối dài tùy ý ("thì mình được kết quả là") đọc theo từng từ: biểu thức lồng nhau sẽ chạy rất lâu
         # với câu lặp từ, mà đây là lời gõ tự do
-        self.gives_words = {f(w) for w in "được thành là ra còn bằng về tới đến = -> →".split()}
-        self.negations = {f(w) for w in "không hông hổng hong hem ko k chẳng chả chưa đâu".split()}
-        self.joiners = self.gives_words | self.negations | {
-            f(w) for w in (
+        self.gives_words = words("được thành là ra còn bằng về tới đến = -> →")
+        self.negations = words("không hông hổng hong hem ko k chẳng chả chưa đâu")
+        self.joiners = (
+            self.gives_words
+            | self.negations
+            | words(
                 ", thì sẽ phải cũng mới vẫn nó phân số cái luôn chắc chắn rõ ràng đang lại có mình ta con em bơ xong "
                 "cộng gộp tính vào nhau với cho kết quả đáp án tổng hiệu mẫu sang"
-            ).split()
-        }  # fmt: skip
+            )
+        )
         # Một từ lạ giữa hai phân số ("1/2 công 1/6 bằng 4/6") thường là dấu phép tính gõ hoặc nghe nhầm
         self.stray = rx(r"\s*([^\W\d_]+)(?:\s+(?:đi|với|thêm|cho))?\s*")
-        self.connectors = {f(w) for w in (
+        self.connectors = words(
             "và với vì thì mà nên là do tại còn nhưng hay hoặc nhé nha nè đó á ạ rồi bởi nếu khi như cũng có chứ được "
             "bằng thành ra sang tức"
-        ).split()}  # fmt: skip
+        )
         # Quy đồng: "1/2 quy đồng thành 3/6", "đổi 1/2 và 1/3 thành 3/6 và 2/6"
-        self.turn_words = {f(w) for w in ("quy", "đồng", "đổi", "viết", "chuyển", "biến")}
+        self.turn_words = words("quy đồng đổi viết chuyển biến")
         turn = r"(?:quy đồng|đổi|viết|chuyển|biến)"
         self.turn_before = rx(rf"\b{turn}(?:\s+(?:mẫu số|hai|phân số|của))*\s*$")
         self.den_talk = rx(r"\b(?:mẫu|tử|quy đồng)\b")
 
+    def number(self, tokens: list[str]) -> int | None:
+        return parse_vn_int(tokens if self.kind == "full" else [strip_accents(t) for t in tokens], self)
 
-_VOCABS = {False: _Vocab(fold=False), True: _Vocab(fold=True)}
+
+_VOCABS = {kind: _Vocab(kind) for kind in SPELLINGS}
+
+# Câu có dấu mà lẫn một chữ như "khong", "phan", "hieu" là câu gõ thiếu dấu vài chỗ. Những chữ vốn viết đúng như vậy
+# ("con trai", "hôm qua", "quả nho") thì không nói lên điều gì, trừ khi chữ đứng cạnh cho biết
+_KNOWN = _VOCABS["full"].known | set("biết hiểu chịu gợi giải giúp giùm dùm học bài câu".split())
+_REAL_WORDS = set(
+    "a an bay be bi ca cha chi chu co cu cua da di gia gian ha ho hon keo lai lan lo lon ma mau minh nam nay nhi nho no qua sau "
+    "tai tam tao thanh thay thi tinh trai tu u vi".split()
+)
+_BARE = {strip_accents(w) for w in _KNOWN} - _KNOWN - _REAL_WORDS
+_LEFT_BARE = re.compile(
+    r"\b(?:(?<!tí )hon|(?:lon|be|nho) hơn|(?:mau|tu) số|(?:phần|trên) (?:tu|nam|sau|bay|tam)|(?<!cô )la|(?:bơ|ai) bao|gia sử"
+    r"|co (?:phải|đúng|sai|lớn|bé|nhỏ|bằng|một|\d+)|kho quá|khó qua|(?:\d|hai|ba|bốn|tư|năm) qua"
+    r"|vi(?! (?:khuẩn|tính|rút|phạm|trùng|sinh)))\b|\b(?:ha|ho|nhi|a|u)(?: b[ơo])?\W*$"
+)
+
+
+def spelling(text: str) -> str:
+    """ "full", "none" (câu không có dấu nào) hoặc "some" (gõ thiếu dấu vài chữ)."""
+    if strip_accents(text) == text:
+        return "none"
+    low = text.lower()
+    return "some" if not _BARE.isdisjoint(_LETTERS.findall(low)) or _LEFT_BARE.search(low) else "full"
+
+
+_LETTERS = re.compile(r"[^\W\d_]+")
 _TOKEN = re.compile(r"\d+|[^\W\d_]+|[^\w\s]", re.UNICODE)
 _FULL_DATE = re.compile(r"(?<!\d)\d{1,2}\s*([/\-])\s*\d{1,2}\s*(?:\1\s*\d{2,4}|[/\-]\s*\d{4})(?!\d)")
 
 
 def parse_vn_int(tokens: list[str], vocab: _Vocab | None = None) -> int | None:
     """0–100: 'mười hai'=12, 'hai mươi mốt'='hai mốt'=21, 'một trăm'=100. Không parse được → None."""
-    v = vocab or _VOCABS[False]
+    v = vocab or _VOCABS["full"]
     if len(tokens) == 1:
         if tokens[0].isdigit():
             value = int(tokens[0])
@@ -416,15 +468,15 @@ def _parse(text: str) -> _Parsed:
     low = text.lower()
     if len(low) != len(text):  # hiếm: ký tự đổi độ dài khi hạ chữ thường
         text = low
-    vocab = _VOCABS[not _has_accents(low)]
+    vocab = _VOCABS[spelling(low)]
     found: list[tuple[int, int, int, int, bool]] = []  # start, end, num, den, is_shade
-    blocked = [m.span() for m in _FULL_DATE.finditer(low)]
+    blocked = [m.span() for rx in (_FULL_DATE, vocab.not_a_number) if rx for m in rx.finditer(low)]
 
     def overlaps(a: int, b: int) -> bool:
         return any(a < e and s < b for s, e in blocked)
 
     def number(raw: str) -> int | None:
-        return parse_vn_int(raw.split(), vocab)
+        return vocab.number(raw.split())
 
     for match in vocab.shade_split.finditer(low):
         den, num = number(match.group(1)), number(match.group(3))
@@ -440,8 +492,10 @@ def _parse(text: str) -> _Parsed:
     tokens = [_Tok(m.group(), m.start(), m.end()) for m in _TOKEN.finditer(low)]
     used_until = 0  # token đã thuộc phân số trước thì không dùng lại
     for i, tok in enumerate(tokens):
-        if tok.text == vocab.nua:
+        if tok.text in vocab.nua:
             j = i - 1 if i > used_until and tokens[i - 1].text in vocab.mot else i
+            if j == i and vocab.kind == "some" and tok.text == "nua":
+                continue  # "không biết nua": chữ "nữa"
             if i >= used_until and not overlaps(tokens[j].start, tok.end):
                 found.append((tokens[j].start, tok.end, 1, 2, False))
                 used_until = i + 1
@@ -455,7 +509,7 @@ def _parse(text: str) -> _Parsed:
         (num, first), (den, last) = left, right
         if overlaps(tokens[first].start, tokens[last].end):
             continue
-        if tok.text == vocab.phan and _is_partition(tokens, first, vocab):
+        if tok.text in vocab.phan and _is_partition(tokens, first, vocab):
             continue  # "chia 3 phần một bạn lấy…" không phải 3/1
         if tok.text == "/" and first > 0 and tokens[first - 1].text in vocab.ngay:
             continue  # "ngày 3/4"
@@ -464,7 +518,7 @@ def _parse(text: str) -> _Parsed:
 
     found.sort()
     things = [vocab.thing.match(low, end) for _, end, *_ in found]
-    if len({m.group(1) for m in things if m}) > 1:
+    if len({strip_accents(m.group(1)) for m in things if m}) > 1:
         things = [None] * len(found)  # "1/3 quả dưa lớn hơn 1/2 quả cam": hai vật khác nhau thì không so được
     fractions, shaded, marked, normalized, spans, pos, skip = [], set(), [], [], [], 0, 0
     for index, (start, end, num, den, is_shade) in enumerate(found):
@@ -502,11 +556,11 @@ def _read_number(
             if first < lo:
                 continue
         chunk = tokens[first : last + 1]
-        if not all(ok(t) for t in chunk) or (forward and size == 1 and chunk[0].text == vocab.khong):
+        if not all(ok(t) for t in chunk) or (forward and size == 1 and strip_accents(chunk[0].text) == "khong"):
             continue  # "4 phần không đều" không phải 4/0
         if size == 1 and chunk[0].text.isdigit() and int(chunk[0].text) <= 999:
             return int(chunk[0].text), first if not forward else last
-        value = parse_vn_int([t.text for t in chunk], vocab)
+        value = vocab.number([t.text for t in chunk])
         if value is not None:
             return value, first if not forward else last
     return None
@@ -515,7 +569,7 @@ def _read_number(
 def _is_partition(tokens: list[_Tok], first: int, vocab: _Vocab) -> bool:
     i, seen = first - 1, False
     while i >= 0 and tokens[i].text in vocab.divide_words:
-        seen = seen or tokens[i].text == vocab.chia
+        seen = seen or tokens[i].text == "chia"
         i -= 1
     return seen
 
@@ -583,7 +637,7 @@ def _sentence_claims(sentence: str, parsed: _Parsed) -> list[Claim]:
         elif b in parsed.shaded and v.shade_target.fullmatch(between):
             add(Claim("shade", fr[b], target=fr[a]), pos_a, end)
         elif m := v.pair.fullmatch(between):
-            claim = Claim("compare", fr[a], v.ops[m.group(2)], fr[b])
+            claim = Claim("compare", fr[a], _op(m.group(2)), fr[b])
             if verify(claim) is True or not after_stray_word(n):
                 add(claim, pos_a, end, bool(m.group(1)))
         elif v.reduce_mid.fullmatch(between) or (v.reduce_pre.search(before) and v.gives.fullmatch(between)):
@@ -603,7 +657,7 @@ def _sentence_claims(sentence: str, parsed: _Parsed) -> list[Claim]:
             m = v.after_op.match(sentence, pos + 1)
             if m and not v.or_op.match(sentence, m.end()):
                 other = next(fr[j] for _, j in marks if (fr[j].num, fr[j].den) != (fr[i].num, fr[i].den))
-                add(Claim("compare", fr[i], v.ops[m.group(2)], other), pos, m.end(), bool(m.group(1)))
+                add(Claim("compare", fr[i], _op(m.group(2)), other), pos, m.end(), bool(m.group(1)))
                 break
 
     for pos, i in marks:

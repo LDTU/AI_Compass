@@ -112,6 +112,7 @@ async def test_words_the_child_never_said_are_not_judged(ss, say, gist, status):
         ("số ở dưới bằng nhau thì so số ở trên", SAME_DEN),
         ("cùng số trên thì mẫu to là bé", {"compare_same_num"}),
         ("cung tu so thi mau to la be", {"compare_same_num"}),
+        ("cùng mau thì tử lớn hơn là lớn hon", SAME_DEN),
         ("cùng mẫu thì nhìn tử, cùng tử thì nhìn mẫu", SAME_DEN | {"compare_same_num"}),
         ("cùng mẫu thì cộng tử giữ nguyên mẫu", SAME_DEN),
         ("khác mẫu thì quy đồng rồi cộng", OTHER_DEN),

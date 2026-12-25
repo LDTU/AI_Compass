@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 
-from app.engine.math_check import child_is_right, extract_claims, strip_accents
+from app.engine.math_check import SPELLINGS, child_is_right, extract_claims, spelling
 
 _NO = r"(?:không|hông|hổng|hong|hem|ko|k)"
 _ME = r"(?:con|em|mình|tớ|tui)"
@@ -56,20 +56,20 @@ _REASON = r"\b(?:vì|do|tại|bởi|nghĩa là|tức là)\b(?:\s+\S+){3,}"
 
 
 class _Rules:
-    def __init__(self, fold: bool) -> None:
+    def __init__(self, kind: str) -> None:
         def rx(pattern: str) -> re.Pattern[str]:
-            return re.compile(strip_accents(pattern) if fold else pattern, re.I)
+            return re.compile(SPELLINGS[kind](pattern), re.I)
 
         self.intents = [(name, rx(pattern)) for name, pattern in _RULES]
         self.solve, self.stuck, self.reason = rx(_SOLVE), rx(_STUCK), rx(_REASON)
         self.teaching, self.asking = rx(_TEACHING), rx(_ASKING)
 
 
-_ACCENTED, _PLAIN = _Rules(fold=False), _Rules(fold=True)
+_BY_SPELLING = {kind: _Rules(kind) for kind in SPELLINGS}
 
 
 def _rules(text: str) -> _Rules:
-    return _PLAIN if strip_accents(text) == text else _ACCENTED
+    return _BY_SPELLING[spelling(text)]
 
 
 def local_intent(text: str) -> str | None:

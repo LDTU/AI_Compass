@@ -18,7 +18,15 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.core.llm_client import LLMClient, LLMError, LLMUsage
 from app.engine.contexts import AnalyzerContext, AnalyzerTurn, KuAlias, MathFact, McAlias
-from app.engine.math_check import Claim, child_is_right, claim_kinds, match_detector, strip_accents
+from app.engine.math_check import (
+    SPELLINGS,
+    Claim,
+    child_is_right,
+    claim_kinds,
+    match_detector,
+    spelling,
+    strip_accents,
+)
 from app.engine.types import CORRECT, UNCLEAR, WRONG, Concept, KnowledgeUnit, Misconception
 
 Intent = Literal["teach", "ask_help", "agree_bo", "catch_error", "off_topic", "unclear"]
@@ -311,12 +319,12 @@ _NAMED = {
         rf"\bcùng (?:tử|số (?:ở )?trên)\b|\b(?:tử(?: số)?|số (?:ở |nằm )?trên) (?:mà )?{_SAME}\b"
     ),
 }
-_NAMED_PLAIN = {kind: re.compile(strip_accents(rx.pattern)) for kind, rx in _NAMED.items()}
+_NAMED_BY = {how: {kind: re.compile(fix(rx.pattern)) for kind, rx in _NAMED.items()} for how, fix in SPELLINGS.items()}
 
 
 def named_kinds(say: str) -> set[str]:
     say = say.lower()
-    rules = _NAMED_PLAIN if strip_accents(say) == say else _NAMED
+    rules = _NAMED_BY[spelling(say)]
     other = {"add_other", "sub_other"}
     rest = rules["add_other"].sub(" ", say)
     return {kind for kind, rx in rules.items() if rx.search(say if kind in other else rest)}
