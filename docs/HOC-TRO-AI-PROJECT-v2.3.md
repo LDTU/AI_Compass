@@ -1676,6 +1676,8 @@ Mọi lần thay thế ghi `turns.stock_line_id`, `safety_events(stage = 'output
 | `effective_from_session_id` | Đánh dấu mốc phiên hiệu lực (dùng cho `quiz_repair` áp ở buổi sau, không chấm ngược bài thi vừa làm) |
 | `last_session_id`, `source_turn_seq` | Phiên và số lượt của bằng chứng gần nhất: để gate chỉ đếm điều dạy trong phiên này, và để kết quả chấm về muộn không ghi đè lượt mới hơn |
 
+**Giữ lời giảng hay nhất:** bé giảng trọn quy tắc ở `TEACHING`, tới `REINFORCE` hay `QUIZ_REPAIR` thường chỉ nói *"1/3 bé hơn 1/2"*. Cùng buổi mà KU đã `taught_correct` thì câu nói lại chỉ cập nhật `source_turn_seq`, còn `evidence_quote` giữ lời cũ, kể cả khi `math_check` hay Analyzer cũng ghi nhận câu đó (mọi cập nhật `taught_correct` ở hai bước này mang `updated_by` là `reinforce` / `quiz_repair`). Nhờ vậy Sổ tay, lời Bơ giải thích và báo cáo trích đúng lời giảng. KU đang sai, mờ hoặc chưa dạy thì ghi câu mới như thường. Lời giảng sống lâu hơn `source_turn_id` của nó, nên khi chấm nền phát hiện tín hiệu an toàn (V6), câu đó bị xóa khỏi Sổ tay theo cả lượt lẫn nội dung.
+
 **Ánh xạ hiển thị trên Sổ tay Bơ:**
 
 | `status` | Nhãn Sổ tay | Màu |

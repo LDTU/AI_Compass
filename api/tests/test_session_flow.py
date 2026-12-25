@@ -6,9 +6,12 @@ from datetime import timedelta
 from uuid import UUID, uuid4
 
 import pytest
+from sqlalchemy import select
 
-from app.core.mock_llm import MockLLMClient
-from app.models import LearningSession
+from app.core.mock_llm import RULES, MockLLMClient
+from app.engine.analyzer import TurnAnalysis
+from app.models import LearningSession, Turn
+from app.services import analyzer_worker as worker
 from app.services import sessions, turns
 from tests.client import SS, Kid, parse_sse
 
@@ -149,6 +152,30 @@ async def test_a_stuck_child_gets_real_hints_then_the_quiz(api):
     assert turned[3].said[-1].startswith("Một phân số có số ở trên")
     assert (turned[-1].done["phase_step"], len(turned)) == ("HINT_REVIEW", 8)  # khởi động + 7 lượt
     assert {n["display"] for n in turned[-1].done["notebook"]} == {"chua_hoc"}
+
+
+async def test_restating_after_the_card_keeps_the_best_explanation(api, monkeypatch):
+    """Bé giảng trọn quy tắc, sau thẻ chỉ nói "1/3 bé hơn 1/2": Sổ tay và lời Bơ giải thích vẫn giữ lời giảng."""
+    rules = RULES["So sánh hai phân số cùng tử số"]  # Analyzer cũng ghi nhận câu nói lại
+    monkeypatch.setitem(rules, "correct", [*rules["correct"], "^1/3 bé hơn 1/2$"])
+    kid = await api.kid()
+    items = await to_quiz(kid)
+    book = {n["ku_code"]: n["quote"] for n in (await kid.snapshot())["notebook"]}
+    taught = "cùng tử số thì mẫu số lớn hơn thì phân số bé hơn"
+    assert (book["ku_ss_cung_tu_quy_tac"], book["ku_ss_vi_du"]) == (taught, CATCH)
+    assert any(taught in i["bo_answer"]["explanation"] for i in items)
+
+
+async def test_a_disclosure_found_late_is_erased_even_after_restating(api):
+    """Lời giảng được giữ qua bước nói lại. Chấm nền xong mới thấy lời đó là chuyện buồn thì vẫn phải xóa."""
+    kid = await api.kid()
+    await to_quiz(kid)
+    taught = "cùng tử số thì mẫu số lớn hơn thì phân số bé hơn"
+    async with api.app.sessionmaker.begin() as db:
+        s = await db.get_one(LearningSession, UUID(kid.session["session_id"]))
+        turn = await db.scalar(select(Turn).where(Turn.session_id == s.id, Turn.masked_text == taught))
+        await worker.record(db, api.app, s, [turn], [TurnAnalysis(safety=True)])
+    assert taught not in [n["quote"] for n in (await kid.snapshot())["notebook"]]
 
 
 async def test_blank_answer_is_taught_not_judged(api):

@@ -28,7 +28,7 @@ from app.engine.contexts import SpeakerContext
 from app.engine.evidence import analyzer_updates, apply_updates, math_updates, quote_of
 from app.engine.math_check import Claim, extract_claims, normalize, reading_of
 from app.engine.safety_guard import GuardResult, SessionSecrets, redact
-from app.engine.types import Decision, Line, RepairView, State, Step, taught_this_session
+from app.engine.types import CORRECT, Decision, Line, RepairView, State, Step, taught_this_session
 from app.models import Challenge, Family, LearningSession, LlmUsage, SafetyEvent, Turn, User
 from app.services import analyzer_worker as worker
 from app.services import views
@@ -56,6 +56,7 @@ STT_TIMEOUT_S = 6.0
 SPEAKER_TIMEOUT_S = 4.0
 SPEAKER_ACTIONS = {"ASK_NAIVE", "ASK_EXAMPLE"}
 _CAUGHT_ORDER = ["na", "missed", "suspected_only", "caught_and_explained"]
+_RESTATING = {Step.REINFORCE: "reinforce", Step.QUIZ_REPAIR: "quiz_repair"}
 
 
 @dataclass
@@ -191,6 +192,9 @@ class _Processor:
         quote = quote_of(guard.masked_text)
         updates = [] if kid.blocked or not kid.heard else math_updates(snap.active_concept, claims, quote, seq)
         updates += analyzer_updates(analysis, quote, seq)
+        # Bé nói lại sau khi xem thẻ: ghi đúng nguồn để câu ngắn này không thay lời giảng (`evidence.merge`)
+        if source := _RESTATING.get(snap.session.phase_step):
+            updates = [replace(u, updated_by=source) if u.status == CORRECT else u for u in updates]
         if analysis and analysis.safety:  # lời kể chuyện buồn không vào Sổ tay, vì báo cáo phụ huynh trích Sổ tay
             updates, quote = [], None
         memory = apply_updates(snap.memory, updates, self.session_id)

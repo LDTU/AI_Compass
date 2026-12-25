@@ -10,7 +10,7 @@ import asyncio
 from collections.abc import Sequence
 from uuid import UUID
 
-from sqlalchemy import select, update
+from sqlalchemy import and_, or_, select, update
 
 from app.core.cost_logger import Budget, family_spent, llm_row
 from app.engine.analyzer import TurnAnalysis, TurnToAnalyze, analyze
@@ -54,7 +54,9 @@ async def record(db, app: Container, s: LearningSession, turns: Sequence[Turn], 
 async def _stop_for_safety(db, app: Container, s: LearningSession, turn: Turn) -> None:
     """Lời bé kể không được thành "bằng chứng" trong Sổ tay: báo cáo trích Sổ tay, mà người đọc báo cáo có thể
     chính là người gây hại (§11.7.2)."""
-    await db.execute(update(MemoryRow).where(MemoryRow.source_turn_id == turn.id).values(evidence_quote=None))
+    # Tìm cả theo lời: Sổ tay có thể còn giữ câu này trong khi `source_turn_id` đã sang lượt bé nói lại
+    kept = and_(MemoryRow.ai_student_id == s.ai_student_id, MemoryRow.evidence_quote == quote_of(turn.masked_text))
+    await db.execute(update(MemoryRow).where(or_(MemoryRow.source_turn_id == turn.id, kept)).values(evidence_quote=None))
     db.add(
         SafetyEvent(
             session_id=s.id, turn_id=turn.id, stage="analyzer", level="L3", category="abuse_signal",

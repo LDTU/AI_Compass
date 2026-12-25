@@ -24,6 +24,7 @@ QUOTE_LIMIT = 160
 # KU loại này được chứng minh bằng một ví dụ đúng. KU `rule` thì không: "3/4 > 1/4 vì 4 là số chẵn" có
 # kết quả đúng nhưng lý do sai, nên một phép so sánh đúng không đủ để ghi `taught_correct`.
 EXAMPLE_TYPES = ("comparison", "representation")
+RESTATED = ("reinforce", "quiz_repair")  # nguồn của lời bé nói lại sau khi xem thẻ
 
 
 def quote_of(masked_text: str | None, limit: int = QUOTE_LIMIT) -> str | None:
@@ -74,11 +75,14 @@ def merge(current: MemoryItem, u: MemoryUpdate, session_id: UUID) -> MemoryItem:
     # Cùng một lượt: kết quả tất định "sai" thắng Analyzer "đúng"
     if same_session and u.turn_seq == current.source_turn_seq and current.status == WRONG and u.status == CORRECT:
         return current
+    quote = u.evidence_quote
+    if same_session and current.status == u.status == CORRECT and u.updated_by in RESTATED:
+        quote = current.evidence_quote or quote  # câu nói lại ngắn không thay lời giảng
     return MemoryItem(
         ku_id=u.ku_id,
         status=u.status,
         misconception_id=u.misconception_id if u.status == WRONG else None,
-        evidence_quote=u.evidence_quote if u.status != NOT_TAUGHT else None,
+        evidence_quote=quote if u.status != NOT_TAUGHT else None,
         last_session_id=session_id,
         source_turn_seq=u.turn_seq,
     )
