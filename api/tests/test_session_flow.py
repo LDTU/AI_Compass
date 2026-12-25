@@ -228,6 +228,19 @@ async def test_second_session_gate_needs_new_teaching(api):
     assert t.done["state"] == "TEACHING"
 
 
+async def test_sessions_of_one_lesson_do_not_repeat_themselves(api):
+    kid, opened, fakes = await api.kid(), [], []
+    for _ in range(4):
+        await kid.start()
+        opened.append((await kid.turn("con chào Bơ")).said[0])
+        await kid.turn("cùng mẫu số thì tử số nào lớn hơn thì phân số đó lớn hơn")
+        t = await kid.turn("cùng tử số thì mẫu số lớn hơn thì phân số bé hơn")
+        fakes.append(t.done["fake_fact"]["text"])
+        await kid.end("abandoned")
+    assert len(set(opened)) == 4
+    assert fakes[0] != fakes[1] and fakes[:2] == fakes[2:]  # hai phần đã dạy, hai lỗi thay phiên
+
+
 @pytest.mark.parametrize(
     ("lesson", "say"),
     [

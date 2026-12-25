@@ -99,11 +99,11 @@ def test_gate_opens_challenge_with_fact_the_child_taught(ss):
     assert "challenge_announce" in cats(d)
 
 
-def test_challenge_prefers_unused_fake_fact(ss):
-    mem = memory(ss, **RULES)
-    first = decide(turn(ss, "ừm mẫu lớn thì phần bé", mem=mem)).fake_fact
-    second = decide(turn(ss, "ừm mẫu lớn thì phần bé", mem=mem, used_misconceptions={first.id})).fake_fact
-    assert second.id != first.id
+def test_challenge_uses_the_fake_fact_unheard_for_longest(ss):
+    mem, used = memory(ss, **RULES, ku_ss_vi_du=CORRECT), []
+    for _ in range(6):
+        used.insert(0, decide(turn(ss, "ừm mẫu lớn thì phần bé", mem=mem, used_misconceptions=used)).fake_fact.id)
+    assert len(set(used[:3])) == 3 and used[:3] == used[3:]  # đi hết ba lỗi rồi mới quay vòng
 
 
 def test_teaching_budget_exhausted_goes_to_hint(ss):

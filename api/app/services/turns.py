@@ -15,7 +15,7 @@ from datetime import timedelta
 from typing import Any
 from uuid import UUID, uuid4
 
-from sqlalchemy import or_, select, update
+from sqlalchemy import func, or_, select, update
 
 from app.core import logging as log
 from app.core.cost_logger import Budget, family_spent, llm_row, voice_row
@@ -315,7 +315,8 @@ class _Processor:
         if line.source == "template" and line.text:
             await self._say(line.text, "template", audio_ref=line.audio_ref, action=d.action)
             return
-        stock = self.app.stock.pick(line.category or "", history.next_seq, history.recent_stock)
+        seed = history.next_seq + history.past_sessions  # mỗi buổi mở đầu bằng một câu khác
+        stock = self.app.stock.pick(line.category or "", seed, history.recent_stock)
         await self._say(
             stock.text, "stock", audio_ref=self.app.stock.audio_ref(stock), action=d.action, stock_line_id=stock.id
         )
@@ -577,7 +578,8 @@ class _History:
     help_streak: int
     last_echo_seq: int
     recent_stock: set[str]
-    used_misconceptions: set[UUID]
+    past_sessions: int
+    used_misconceptions: list[UUID]  # buổi gần nhất trước
 
 
 async def _history(db, s: LearningSession) -> _History:
@@ -586,10 +588,13 @@ async def _history(db, s: LearningSession) -> _History:
     replies = [t.reply_json or {} for t in kid]
     widget = kid[0].widget_payload_json if kid else None
     asked = next((r["asked_ku"] for r in replies if r.get("asked_ku")), None)
+    others = (LearningSession.student_id == s.student_id, LearningSession.id != s.id, LearningSession.is_demo.is_(False))
+    past = await db.scalar(select(func.count()).select_from(LearningSession).where(*others))
     used = await db.scalars(
         select(Challenge.misconception_id)
         .join(LearningSession, LearningSession.id == Challenge.session_id)
-        .where(LearningSession.student_id == s.student_id, Challenge.misconception_id.is_not(None))
+        .where(*others, Challenge.misconception_id.is_not(None))
+        .order_by(LearningSession.started_at.desc())
     )
     return _History(
         next_seq=turns[0].seq + 1 if turns else 1,
@@ -598,7 +603,8 @@ async def _history(db, s: LearningSession) -> _History:
         help_streak=next((r.get("help") or 0 for t, r in zip(kid, replies, strict=True) if t.input_mode != "silence"), 0),
         last_echo_seq=max((r["echo"] for r in replies if r.get("echo")), default=0),
         recent_stock={t.stock_line_id for t in turns[:8] if t.stock_line_id},
-        used_misconceptions=set(used),
+        past_sessions=past,
+        used_misconceptions=list(used),
     )
 
 

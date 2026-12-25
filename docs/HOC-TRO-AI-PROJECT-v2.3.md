@@ -1638,6 +1638,8 @@ Với mọi loại KU: mệnh đề **sai** khớp detector → `taught_wrong(mc
 
 **Quy trình build:** `scripts/build_stock_tts.py` đọc YAML, gọi TTS một lần, xuất `web/public/audio/stock/{voice_id}/{line_id}.mp3` (và `/audio/{anchor,ku,fake}/{voice_id}/`, `/audio/cards/narrator_v1/`) làm **tài sản tĩnh** của PWA, kèm `/audio/manifest.json` liệt kê file đã dựng. Client chỉ tải file có trong manifest; chưa có file nào thì vẫn hiện chữ và giữ nhịp theo thời gian đọc, nên app chạy được trước khi chốt giọng ở Q1. Không dùng S3. Audio của `knowledge_cards` (giọng người dẫn) dựng theo cùng cách khi phát hành nội dung.
 
+**Chọn biến thể:** tất định, theo `số thứ tự lượt + số buổi trước của bé` (không tính phiên trình diễn), né các câu vừa dùng trong phiên. Nhờ cộng số buổi, buổi sau không mở đầu bằng đúng câu của buổi trước.
+
 **Đo chỉ tiêu ≥ 50%:** `stock_hit_ratio = (số lượt Bơ/system dùng stock_line_id) / (tổng lượt Bơ/system)`, tính trên mỗi phiên từ `turns`, ghi log JSON có cấu trúc (`event = 'session_stock_ratio'`; đẩy vào `analytics_events` từ GĐ2). Ở M4 phải đạt trung vị ≥ 0,5. Nếu chưa đạt, mở rộng biến thể `ask_example` / `praise_ack`.
 
 #### 11.3.4. Output Rule Check theo câu
@@ -1813,8 +1815,9 @@ def pick_fake_fact(concept_id, memory, history) -> Misconception | None:
                   if (mem := memory.get(m.ku_id)) and mem.status == "taught_correct"]
     if not candidates:
         return None                                                # S3 chuyển HINT_REVIEW (không tạo challenge fake_fact)
-    used = history.misconception_ids_used(last_n_sessions=3)       # tránh lặp lại
-    return sorted(candidates, key=lambda m: (m.id in used, m.difficulty, m.code))[0]
+    used = history.misconception_ids_used()                        # buổi gần nhất trước, không tính phiên trình diễn
+    ago = {m.id: used.index(m.id) if m.id in used else len(used) for m in candidates}
+    return min(candidates, key=lambda m: (-ago[m.id], m.difficulty, m.code))   # chưa dùng, rồi lâu chưa dùng nhất
 ```
 
 **Ràng buộc an toàn sư phạm:**

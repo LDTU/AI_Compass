@@ -6,7 +6,7 @@ thoát khỏi CHALLENGE_ACTIVE (hết lượt, chạm trần phiên) và khỏi 
 
 from __future__ import annotations
 
-from collections.abc import Collection, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from uuid import UUID
 
@@ -91,7 +91,7 @@ class TurnContext:
     analysis: TurnAnalysis | None = None
     challenge: ChallengeView | None = None
     repair: RepairView | None = None
-    used_misconceptions: Collection[UUID] = ()
+    used_misconceptions: Sequence[UUID] = ()  # buổi gần nhất trước
     last_asked_ku: UUID | None = None
     help_streak: int = 0  # số lần xin giúp liền trước lượt này, về cùng một KU
     last_echo_seq: int = 0  # lượt của câu dạy sai gần nhất mà Bơ đã nhắc lại
@@ -132,12 +132,14 @@ def needs_sync_analysis(
     return session.state is State.TEACHING and (last_turn or one_step_from_gate(session_memory, concept.core_ku_ids))
 
 
-def pick_fake_fact(concept: Concept, session_memory: Memory, used: Collection[UUID]) -> Misconception | None:
-    """Lỗi đã duyệt, thuộc KU bé vừa dạy đúng trong phiên. Chọn tất định, né lỗi đã dùng gần đây."""
+def pick_fake_fact(concept: Concept, session_memory: Memory, used: Sequence[UUID]) -> Misconception | None:
+    """Lỗi đã duyệt, thuộc KU bé vừa dạy đúng trong phiên. Chọn tất định: lỗi chưa dùng trước, hết thì lấy lỗi lâu
+    chưa dùng nhất. `used` xếp từ buổi gần nhất về trước."""
     candidates = [
         m for m in concept.misconceptions if m.type == "fake_fact" and status_of(session_memory, m.ku_id) == CORRECT
     ]
-    return min(candidates, key=lambda m: (m.id in used, m.difficulty, m.code), default=None)
+    ago = {m.id: used.index(m.id) if m.id in used else len(used) for m in candidates}
+    return min(candidates, key=lambda m: (-ago[m.id], m.difficulty, m.code), default=None)
 
 
 # --------------------------------------------------------------------------------------------------
