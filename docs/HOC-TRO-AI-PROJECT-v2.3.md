@@ -1521,7 +1521,8 @@ def verify(c: Claim) -> bool | str | None:
 | `"1/4 + 1/4 = 2/4"`, `"tổng của 1/4 và 1/4 là 2/4"` | mệnh đề `add`, `verify = True` | Số hạng của phép tính không phải một vế so sánh |
 | `"1/2 + 1/4 = 2/4 + 1/4 = 3/4"` | hai mệnh đề `add`, đều đúng | Mỗi bước được kiểm riêng, nên quy đồng nhầm ở giữa vẫn bị bắt |
 | `"1/5 + 2/5 = 3/10"` | `verify = False`, detector `OP_ON_DENOMINATORS` | |
-| `"một và một phần hai bằng ba phần hai"`, `"1/4 + 1/4 + 1/4 = 3/4"` | không có mệnh đề | Hỗn số, phép tính ba số hạng hay lẫn số tự nhiên: code không đọc, không phạt |
+| `"một và một phần hai bằng ba phần hai"`, `"1/4 + 1/4 + 1/4 = 3/4"` | không có mệnh đề | Hỗn số, phép tính ba số hạng hay lẫn số tự nhiên khác 1: code không đọc, không phạt |
+| `"1/2 + 1/2 = 1"`, `"1 - 1/4 = 3/4"` | mệnh đề `add` / `sub`, `verify = True` | Số 1 chỉ đọc trong phép tính như vậy và chỉ khi bé đúng. *"bằng 1 cái bánh"* là số đếm; *"1/4 cộng 1/4 bằng một"* có thể là nói dở *"một phần hai"* nên bỏ qua |
 | `"đổi 1/2 và 1/3 thành 3/6 và 2/6"` | `1/2 = 3/6`, `1/3 = 2/6` | Quy đồng là khẳng định hai phân số bằng nhau. "Đổi 1/2 thành 1/3 đi" là xin ví dụ khác nên không tính |
 | `"1/2 công 1/6 bằng 4/6"` | không có mệnh đề | Một từ lạ giữa hai phân số thường là dấu phép tính gõ hoặc nghe nhầm. Không được đọc thành `1/6 = 4/6` rồi ghi là bé dạy sai |
 | `"1/3 bé hơn 1/2, Bơ sai rồi"` và `"1/3 lớn hơn 1/2, Bơ sai rồi"` | bé đúng ở cả hai câu | Câu hiểu được hai cách (khẳng định, hoặc nhắc lại để bác) thì chọn cách mà bé đúng. Không cần dấu phẩy, vì tiếng nói chuyển thành chữ không có dấu câu |

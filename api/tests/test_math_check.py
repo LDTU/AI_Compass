@@ -468,10 +468,39 @@ def test_each_step_of_a_long_sum_is_checked():
 
 @pytest.mark.parametrize(
     "text",
-    ["1/4 + 1/4 + 1/4 = 3/4", "1 + 1/4 + 2/4 = 7/4", "1/5 + 2/5 lớn hơn 2/5", "1/2 cộng 1/2 bằng 1", "1/5 cộng 2/5 dễ lắm"],
+    ["1/4 + 1/4 + 1/4 = 3/4", "1 + 1/4 + 2/4 = 7/4", "1/5 + 2/5 lớn hơn 2/5", "1/5 cộng 2/5 dễ lắm"],
 )
 def test_sums_the_code_cannot_read_are_left_alone(text):
     assert extract_claims(text) == []
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("1/2 + 1/2 = 1", "1/2 + 1/2 = 1/1"),
+        ("một phần hai cộng một phần hai bằng một vì hai nửa là cả cái", "1/2 + 1/2 = 1/1"),
+        ("cong 1/4 voi 3/4 duoc 1 do Bo", "1/4 + 3/4 = 1/1"),
+        ("1/2 + 1/4 = 1 là sai", None),
+        ("1 - 1/4 = 3/4", "1/1 − 1/4 = 3/4"),
+        ("Bơ ơi, một trừ một phần tư còn ba phần tư", "1/1 − 1/4 = 3/4"),
+        ("mình lấy 1 trừ đi 1/4 thì còn 3/4 nha", "1/1 − 1/4 = 3/4"),
+        # Số đếm, hoặc câu nói dở: để nguyên, không đoán
+        ("1/2 cộng 1/2 bằng 1 cái bánh", None),
+        ("1/4 + 1/4 = 1 phần mấy ta", None),
+        ("1/4 cộng 1/4 bằng một", None),  # đang nói dở "bằng một phần hai"
+        ("1/2 với 1/2 thì mình cộng 1 miếng thêm 1 miếng", None),
+        ("bài 1 - 1/4 cộng 2/4 bằng 3/4", None),
+        ("2 1 - 1/4 = 3/4", None),
+        ("1 - 1/4 = 2/4", None),
+        ("4/4 bằng 1", None),
+        ("6/8 chia cả hai cho 2 được 3/4, 2 chia 2 bằng 1", "6/8 = 3/4"),
+    ],
+)
+def test_the_whole_cake_in_a_sum(text, expected):
+    """Số 1 chỉ được đọc trong phép cộng ra 1 hoặc phép "1 trừ …", và chỉ để ghi nhận bé đúng."""
+    claims = extract_claims(text)
+    assert [(str(c), child_is_right(c)) for c in claims] == ([(expected, True)] if expected else [])
+    assert (1, 1) not in fractions(text)
 
 
 @pytest.mark.parametrize(

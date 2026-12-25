@@ -12,7 +12,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 from enum import StrEnum
 from fractions import Fraction
 from itertools import pairwise
@@ -370,6 +370,16 @@ class _Vocab:
         self.sum_of, self.minus_of = rx(rf"\b(?:tổng|cộng){of}"), rx(rf"\b(?:hiệu|trừ){of}")
         self.with_ = rx(r"\s*(?:và|với|cho|cùng)\s*")
         self.together = rx(r"\s*(?:cộng|gộp)\s+(?:lại|vào nhau|với nhau)\b")
+        # Số tự nhiên duy nhất đọc được: 1 ở "1/2 + 1/2 = 1" và "1 − 1/4 = 3/4". Theo sau phải hết câu hoặc là từ nối, để
+        # không nhầm với "1 cái bánh", "1 phần 4"
+        self.sum_is_one = rx(
+            rf"([{_MARKS}][^{_MARKS}.?!;]{{1,20}}[{_MARKS}][^{_MARKS}.?!;]{{0,30}}?(?:=|\b(?:bằng|là|được|ra|còn|thành))\s*)(?:1|một)"
+            r"(?=\s*(?:$|[;!?…)]|[.,](?!\d)|(?:vì|nên|mà|nhưng|tại|do|đó|nha|nhé|nè|ạ|bơ|rồi|luôn|chứ|đúng|sai|là|hả)\b))"
+        )
+        self.one_minus = rx(
+            r"((?:^|[.,;!?…]|\b(?:lấy|thì|là|vì|dụ|tính|bơ|ơi|nha|nè|có))\s*)(?:1|một)"
+            rf"(?=\s*(?:[-−–]|trừ(?:\s+đi)?)\s*[{_MARKS}])"
+        )
         # Lời nối dài tùy ý ("thì mình được kết quả là") đọc theo từng từ: biểu thức lồng nhau sẽ chạy rất lâu
         # với câu lặp từ, mà đây là lời gõ tự do
         self.gives_words = words("được thành là ra còn bằng về tới đến = -> →")
@@ -472,7 +482,7 @@ class _Parsed:
     shaded: set[int]  # chỉ số phân số đến từ "chia N phần, tô M phần"
     marked: str  # câu đã thay phân số bằng ký tự đánh dấu
     normalized: str  # câu đã thay phân số bằng "a/b"
-    spans: list[tuple[int, int]] = field(default_factory=list)
+    ones: list[RawFraction]  # số 1 trong phép cộng, trừ; đánh dấu tiếp sau `fractions`
 
 
 def _parse(text: str) -> _Parsed:
@@ -532,19 +542,25 @@ def _parse(text: str) -> _Parsed:
     things = [vocab.thing.match(low, end) for _, end, *_ in found]
     if len({strip_accents(m.group(1)) for m in things if m}) > 1:
         things = [None] * len(found)  # "1/3 quả dưa lớn hơn 1/2 quả cam": hai vật khác nhau thì không so được
-    fractions, shaded, marked, normalized, spans, pos, skip = [], set(), [], [], [], 0, 0
+    fractions, shaded, marked, normalized, pos, skip = [], set(), [], [], 0, 0
     for index, (start, end, num, den, is_shade) in enumerate(found):
         fractions.append(RawFraction(num, den, (start, end)))
         if is_shade:
             shaded.add(index)
-        spans.append((start, end))
         marked += [low[skip:start], chr(ord(_MARK) + index)]
         normalized += [text[pos:start], f"{num}/{den}"]
         pos = end
         skip = m.end() if (m := things[index]) else end
     marked.append(low[skip:])
     normalized.append(text[pos:])
-    return _Parsed(vocab, fractions, shaded, "".join(marked), "".join(normalized), spans)
+    ones: list[RawFraction] = []
+
+    def whole(match: re.Match[str]) -> str:
+        ones.append(RawFraction(1, 1))
+        return match.group(1) + chr(ord(_MARK) + len(fractions) + len(ones) - 1)
+
+    sentence = vocab.one_minus.sub(whole, vocab.sum_is_one.sub(whole, "".join(marked)))
+    return _Parsed(vocab, fractions, shaded, sentence, "".join(normalized), ones)
 
 
 def _read_number(
@@ -608,7 +624,7 @@ def extract_claims(text: str) -> list[Claim]:
 
 
 def _sentence_claims(sentence: str, parsed: _Parsed) -> list[Claim]:
-    v, fr = parsed.vocab, parsed.fractions
+    v, fr, count = parsed.vocab, [*parsed.fractions, *parsed.ones], len(parsed.fractions)
     marks = [(m.start(), ord(m.group()) - ord(_MARK)) for m in re.finditer(f"[{_MARKS}]", sentence)]
     out: list[Claim] = []
     full = v.full.search(sentence) is not None
@@ -628,12 +644,17 @@ def _sentence_claims(sentence: str, parsed: _Parsed) -> list[Claim]:
 
     for kind, i, j, k, negated in operations:
         first, last = min(marks[i][0], marks[k][0]), max(marks[j][0], marks[k][0])
-        add(Claim(kind, fr[marks[i][1]], right=fr[marks[j][1]], target=fr[marks[k][1]]), first, last + 1, negated)
+        claim = Claim(kind, fr[marks[i][1]], right=fr[marks[j][1]], target=fr[marks[k][1]])
+        # Kết quả là 1 mà sai thì có thể bé nói dở ("bằng một… phần hai"), nên chỉ ghi nhận khi đúng
+        if verify(claim) is True or all(marks[n][1] < count for n in (i, j, k)):
+            add(claim, first, last + 1, negated)
     for i, j in _conversions(sentence, marks, v):
         claim = Claim("compare", fr[marks[i][1]], "=", fr[marks[j][1]])
         # "đổi 1/2 thành 1/3 đi" là đổi ví dụ khác, không phải bé bảo hai phân số bằng nhau
         if verify(claim) is True or v.den_talk.search(sentence):
             add(claim, marks[i][0], marks[j][0] + 1)
+
+    marks = [(pos, i) for pos, i in marks if i < count]
 
     def after_stray_word(n: int) -> bool:
         m = v.stray.fullmatch(sentence[marks[n - 1][0] + 1 : marks[n][0]]) if n else None
@@ -688,7 +709,7 @@ def _operations(
 ) -> tuple[list[tuple[str, int, int, int, bool]], set[int]]:
     """Phép cộng, trừ hai phân số có nêu kết quả: (kind, số thứ nhất, số thứ hai, kết quả, bị phủ định), theo vị trí
     trong `marks`; kèm mọi phân số đang là số hạng. "1/2 + 1/4 = 2/4 + 1/4 = 3/4" cho hai phép tính cùng kết quả 3/4.
-    Phép tính có từ ba số hạng hoặc lẫn số tự nhiên thì bỏ qua."""
+    Phép tính có từ ba số hạng hoặc lẫn số tự nhiên khác 1 thì bỏ qua."""
     gaps = [sentence[a + 1 : b] for (a, _), (b, _) in pairwise(marks)]
     ops: list[str | None] = []
     for i, gap in enumerate(gaps):
