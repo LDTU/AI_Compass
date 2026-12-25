@@ -285,13 +285,16 @@ class _Vocab:
 
         self.clause = rx(r"[,;:]|\b(?:nhưng|mà|còn|vì|nên|tại|bởi|do)\b")
         not_so = rf"(?:{no}|đâu) phải(?=\s*(?:đâu|bơ|vậy|thế|mà|nha|vì|$|[.,;!?…]))"  # "không phải lớn hơn" là nói tiếp
-        wrong = rf"(?:(?:sai|nhầm)(?!\s+(?:sao|đâu|gì|ở|chỗ nào|hồi nào))|{no} đúng|{not_so}|chưa đúng)"  # "sai đâu mà sai"
+        wrong = (  # "sai đâu mà sai" thì không phải là bác
+            r"(?:(?:sai|nhầm)(?!\s+(?:sao|đâu|gì|ở|chỗ nào|hồi nào))"
+            rf"|(?:{no}|chưa|đâu|đâu có|chẳng|chả) đúng|có đúng đâu|{not_so})"
+        )
         so = r"\s*(?:(?:,\s*)?(?:như\s+)?(?:vậy|thế|đó|nha|nhé)\b)?\s*"  # "1/3 lớn hơn 1/2 như vậy là sai"
         bo = r"bơ\s+(?:ơi\s+)?(?:(?:nói|bị|lại)\s+)?"
         self.deny_after = rx(
             rf"{so}(?:(?:hả|hở|à|ư)\s*,?)?\s*(?:là|thì|nghe|bị)?\s*(?:(?:là\s+)?{bo})?(?:{wrong}|{no} được)"
         )
-        self.not_at_all = rx(r"\s*(?:đâu\b(?!\s+(?:phải|có|sai|nhầm))|hồi nào|bao giờ đâu)")  # "1/3 có lớn hơn 1/2 đâu"
+        self.not_at_all = rx(r"\s*(?:đâu\b(?!\s+(?:phải|có|sai|nhầm|đúng))|hồi nào|bao giờ đâu)")  # "1/3 có lớn hơn 1/2 đâu"
         # "1/3 bé hơn 1/2 Bơ sai rồi": bé nói điều đúng rồi chê Bơ, hay nhắc câu sai của Bơ để bác? Cả hai đều có.
         # Tiếng nói chuyển thành chữ không có dấu phẩy, nên không dựa vào chỗ ngắt
         self.two_ways = rx(rf"{so}(?:,\s*{wrong}|,?\s*(?:là\s+)?{bo}{wrong}|{wrong}\s+(?:rồi|bét))")
@@ -680,16 +683,14 @@ def _stance(sentence: str, start: int, end: int, v: _Vocab) -> Stance | None:
     near = before[cuts[-1] :] if cuts else before
     if v.two_ways.match(after):
         return None
+    asks = v.or_op.match(after) or (v.question_after.search(after.rstrip(" .!?…")) and not v.clause.search(after))
     if v.deny_after.match(after):
-        return Stance.DENIED
+        return Stance.QUESTION if asks else Stance.DENIED  # "1/2 lớn hơn 1/3 là sai hả Bơ?"
     if v.affirm_after.match(after):
         return Stance.ASSERTED
     if v.deny_before.search(near):
         return Stance.DENIED
-    tail = after.rstrip(" .!…")
-    if tail.endswith("?") or v.question_before.search(near):
-        return Stance.QUESTION
-    if v.or_op.match(after) or (v.question_after.search(tail) and not v.clause.search(tail)):
+    if asks or after.rstrip(" .!…").endswith("?") or v.question_before.search(near):
         return Stance.QUESTION
     if v.hypothetical.search(near) and not v.rule_then.search(near):
         return Stance.HYPOTHETICAL

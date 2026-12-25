@@ -286,6 +286,9 @@ def _read_out(text: str) -> str:
         ("1/3 có lớn hơn 1/2 đâu", True),
         ("1/3 không lớn hơn 1/2 đâu Bơ", True),
         ("1/3 lớn hơn 1/2 hồi nào", True),
+        ("1/3 lớn hơn 1/2 đâu có đúng", True),
+        ("1/3 lớn hơn 1/2 có đúng đâu", True),
+        ("1/3 đâu có lớn hơn 1/2", True),
         ("1/5 cộng 2/5 bằng 3/10 đâu", True),
         # "đâu", "nhầm" mà không phải là bác
         ("1/2 lớn hơn 1/3 đâu có sai", True),
@@ -296,6 +299,7 @@ def _read_out(text: str) -> str:
         # Bé hiểu sai thật
         ("1/3 lớn hơn 1/2", False),
         ("1/3 bé hơn 1/2 là sai", False),
+        ("1/3 bé hơn 1/2 đâu có đúng", False),
         ("1/3 không bé hơn 1/2 đâu", False),
         ("1/3 lớn hơn 1/2, Bơ đúng rồi", False),
         ("1/3 lớn hơn 1/2 chứ sao", False),
@@ -304,6 +308,7 @@ def _read_out(text: str) -> str:
         ("1/2 cái bánh nhỏ hơn 1/3 cái bánh", False),
         # Câu hỏi
         ("1/3 lớn hơn 1/2 đúng ko", None),
+        ("1/2 lớn hơn 1/3 là sai hả Bơ?", None),
         ("1/3 lớn hơn hay bé hơn 1/2", None),
         ("1/3 lớn hơn 1/2 hay bé hơn", None),
         ("1/2 hay 1/3 lớn hơn", None),

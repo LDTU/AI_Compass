@@ -1521,15 +1521,15 @@ def verify(c: Claim) -> bool | str | None:
 | `"1/3 bé hơn 1/2, Bơ sai rồi"` và `"1/3 lớn hơn 1/2, Bơ sai rồi"` | bé đúng ở cả hai câu | Câu hiểu được hai cách (khẳng định, hoặc nhắc lại để bác) thì chọn cách mà bé đúng. Không cần dấu phẩy, vì tiếng nói chuyển thành chữ không có dấu câu |
 | `"1/3 bé hơn 1/2 là sai"` | bé bác bỏ → bé sai | Chỉ "… là sai" mới chắc chắn là bác |
 | `"1/3 lớn hơn 1/2 là hông đúng"`, `"1/3 ko lớn hơn 1/2"`, `"1/3 không thể lớn hơn 1/2"` | bé bác bỏ → bé đúng | *không, hông, hổng, hong, hem, ko, k* là một nhóm, dùng chung cho mọi luật |
-| `"1/3 có lớn hơn 1/2 đâu"`, `"1/3 lớn hơn 1/2 hồi nào"` | bé bác bỏ → bé đúng | Phủ định đứng sau |
-| `"1/2 lớn hơn 1/3 đâu có sai"`, `"1/2 lớn hơn 1/3 đâu phải nhỏ hơn"`, `"1/2 lớn hơn 1/3 nhầm sao được"` | khẳng định → bé đúng | "đâu có", "đâu phải", "nhầm sao", "sai đâu" không bác điều vừa nói |
-| `"1/3 lớn hơn 1/2 đúng ko"`, `"1/3 lớn hơn hay bé hơn 1/2"`, `"1/2 hay 1/3 lớn hơn"` | câu hỏi → không phải khẳng định | |
+| `"1/3 có lớn hơn 1/2 đâu"`, `"1/3 lớn hơn 1/2 hồi nào"`, `"1/3 lớn hơn 1/2 đâu có đúng"` | bé bác bỏ → bé đúng | Phủ định đứng sau |
+| `"1/2 lớn hơn 1/3 đâu có sai"`, `"1/2 lớn hơn 1/3 đâu phải nhỏ hơn"`, `"1/2 lớn hơn 1/3 nhầm sao được"` | khẳng định → bé đúng | "đâu có sai", "đâu phải", "nhầm sao", "sai đâu" không bác điều vừa nói |
+| `"1/3 lớn hơn 1/2 đúng ko"`, `"1/3 lớn hơn hay bé hơn 1/2"`, `"1/2 hay 1/3 lớn hơn"`, `"1/2 lớn hơn 1/3 là sai hả Bơ?"` | câu hỏi → không phải khẳng định | |
 | `"1/3 cái bánh ít hơn 1/2 cái bánh"` | `1/3 < 1/2`, bé đúng | Tên vật đi liền phân số được bỏ qua |
 | `"1/2 cái bánh nhỏ bé hơn 1/3 cái bánh to"`, `"1/3 quả dưa lớn hơn 1/2 quả cam"` | không có mệnh đề | Hai vật khác cỡ hoặc khác loại thì không phải so sánh hai phân số |
 
 Mỗi câu về thái độ trong bảng chạy ở bốn dạng: gõ có dấu câu; đọc thành lời, không dấu câu; và hai dạng đó bỏ dấu tiếng Việt. Câu lặp dài 500 ký tự phải đọc xong dưới 20 ms.
 
-**Giới hạn đã biết:** *"1/3 thua 1/2"* không đọc được (không ghi gì). *"1/3 lớn hơn 1/2 hay 1/2 lớn hơn 1/3"* là câu hỏi nhưng vẫn đọc thành hai khẳng định.
+**Giới hạn đã biết:** *"1/3 thua 1/2"* không đọc được (không ghi gì). *"1/3 lớn hơn 1/2 hay 1/2 lớn hơn 1/3"* là câu hỏi nhưng vẫn đọc thành hai khẳng định. *"Không phải 1/2 lớn hơn 1/3 hả Bơ?"* là câu hỏi ngược nhưng vẫn đọc là bác bỏ.
 
 **Thái độ của câu nói (`Claim.stance`):** mỗi mệnh đề mang một trong năm thái độ: khẳng định, bác bỏ, trích lời Bơ, hỏi, giả định. Chỉ hai loại đầu được dùng làm bằng chứng. Thiếu bước này, pha Bắt lỗi AI sẽ phạt đúng em bé bắt lỗi giỏi nhất, vì em nhắc lại câu sai của Bơ để bác nó.
 
