@@ -10,8 +10,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from uuid import UUID
 
-from app.engine.analyzer import TurnAnalysis, claims_for_ku
-from app.engine.evidence import quote_of, widget_matches
+from app.engine.analyzer import TurnAnalysis
+from app.engine.evidence import quote_of, shows_example, widget_matches
 from app.engine.intents import gives_reason, local_intent, wants_answer
 from app.engine.math_check import Claim, child_is_right, extract_claims, same_topic
 from app.engine.stock_lines import ku_audio_ref, misconception_audio_ref
@@ -477,9 +477,7 @@ def restated_well(ctx: TurnContext, ku: KnowledgeUnit | None) -> bool:
     """Bé nói lại đạt: Analyzer thấy đúng KU, hoặc math_check xác nhận ví dụ đúng thuộc KU đó."""
     if ku is None or any(child_is_right(c) is False for c in ctx.kid.claims):
         return False
-    if any(child_is_right(c) for c in claims_for_ku(ku, ctx.kid.claims)):
-        return True
-    return bool(ctx.analysis and ctx.analysis.verdict_for(ku.id) == CORRECT)
+    return shows_example(ku, ctx.kid.claims) or bool(ctx.analysis and ctx.analysis.verdict_for(ku.id) == CORRECT)
 
 
 def _reinforce(ctx: TurnContext) -> Decision:
@@ -497,7 +495,7 @@ def _reinforce(ctx: TurnContext) -> Decision:
         status = "spoken"
         updates = [MemoryUpdate(ku.id, CORRECT, None, ctx.quote, "reinforce", ctx.seq)] if ku else []
     if status:
-        d = _start_quiz(ctx, [_stock("praise_ack")])
+        d = _start_quiz(ctx, [_stock("praise_ack" if updates else "quiz_move_on")])
     elif ch.reinforce_attempts + 1 >= MAX_REINFORCE_ATTEMPTS:
         status = "skipped_low_evidence"
         d = _start_quiz(ctx, [])
@@ -527,9 +525,10 @@ def _quiz_repair(ctx: TurnContext) -> Decision:
         good = teaches = restated_well(ctx, ku)
     out_of_tries = rp.attempts + 1 >= MAX_REPAIR_ATTEMPTS
     status = "explained" if good else ("skipped" if out_of_tries else "pending")
-    lines = [_stock("praise_ack" if good else "repair_retry")]
+    # Câu khen thường kèm "Bơ ghi vào vở": chỉ dùng khi ký ức được sửa thật
+    lines = [_stock("praise_ack" if teaches else "quiz_move_on" if good else "repair_retry")]
     if not rp.card_shown and rp.card:
-        d = _stay(ctx, "TRUTH_CARD", [lines[0]] if good else [_stock("truth_card_lead")], ui="show_truth_card")
+        d = _stay(ctx, "TRUTH_CARD", lines if teaches else [_stock("truth_card_lead")], ui="show_truth_card")
         d.phase_step, d.truth_card = Step.QUIZ_CARD, rp.card
     elif status == "pending":
         d = _stay(ctx, "QUIZ_REACT", lines)

@@ -7,7 +7,7 @@ from fractions import Fraction
 from uuid import UUID
 
 from app.engine.analyzer import TurnAnalysis, claims_for_ku, detect_misconception
-from app.engine.math_check import Claim, child_is_right, extract_claims
+from app.engine.math_check import Claim, Stance, child_is_right, claim_kind, extract_claims
 from app.engine.types import (
     CORRECT,
     NOT_TAUGHT,
@@ -15,6 +15,7 @@ from app.engine.types import (
     WRONG,
     Concept,
     KnowledgeCard,
+    KnowledgeUnit,
     Memory,
     MemoryItem,
     MemoryUpdate,
@@ -34,6 +35,14 @@ def quote_of(masked_text: str | None, limit: int = QUOTE_LIMIT) -> str | None:
     return text if len(text) <= limit else text[: limit - 1].rsplit(" ", 1)[0] + "…"
 
 
+def shows_example(ku: KnowledgeUnit, claims: Sequence[Claim]) -> bool:
+    """Bé nêu một ví dụ đúng thuộc KU. "1/2 không bằng 1/6" thì đúng, nhưng chưa cho thấy hai phân số nào bằng nhau."""
+    return any(
+        child_is_right(c) and not (c.stance is Stance.DENIED and claim_kind(c) == "equal" and "equal" in ku.claim_kinds)
+        for c in claims_for_ku(ku, claims)
+    )
+
+
 def math_updates(concept: Concept, claims: Sequence[Claim], quote: str | None, seq: int) -> list[MemoryUpdate]:
     """Cập nhật tất định, có ngay trong lượt, không chờ Analyzer."""
     out: dict[UUID, MemoryUpdate] = {}
@@ -43,7 +52,7 @@ def math_updates(concept: Concept, claims: Sequence[Claim], quote: str | None, s
     if any(child_is_right(c) is False for c in claims):
         return list(out.values())  # câu có mệnh đề sai thì không ghi nhận phần đúng
     for ku in concept.kus:
-        if ku.evidence_type in EXAMPLE_TYPES and any(child_is_right(c) for c in claims_for_ku(ku, claims)):
+        if ku.evidence_type in EXAMPLE_TYPES and shows_example(ku, claims):
             out[ku.id] = MemoryUpdate(ku.id, CORRECT, None, quote, "math_check", seq)
     return list(out.values())
 

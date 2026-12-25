@@ -6,7 +6,7 @@ from datetime import timedelta
 from uuid import UUID, uuid4
 
 import pytest
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 
 from app.core.mock_llm import RULES, MockLLMClient
 from app.engine.analyzer import TurnAnalysis
@@ -429,6 +429,28 @@ async def catch_and_restate(kid: Kid) -> tuple[list[str], list[dict]]:
     await kid.event("ack_truth_card")
     said += (await kid.turn("1/3 bé hơn 1/2")).said
     return said, await kid.quiz()
+
+
+async def test_late_grading_of_an_old_session_does_not_undo_the_new_one(api):
+    """Máy chủ tắt lúc còn lượt chưa chấm: chấm bù về sau thì không đè điều bé vừa dạy lại ở buổi mới."""
+    kid = await api.kid()
+    await kid.start()
+    for text in ("chào Bơ", "để mình dạy Bơ nha", "cùng mẫu số thì tử số nào bé hơn thì phân số đó lớn hơn"):
+        await kid.turn(text)
+    async with api.app.sessionmaker.begin() as db:
+        old = await db.get_one(LearningSession, UUID(kid.session["session_id"]))
+        assert await worker.pending_turns(db, old.id)
+        old.state, old.ended_at, old.end_reason = "ABORTED", func.now(), "idle_timeout"
+    await kid.start()
+    await kid.turn("chào Bơ")
+    for _ in range(2):
+        await kid.turn("cùng mẫu số thì tử số nào lớn hơn thì phân số đó lớn hơn")
+    book = (await kid.snapshot())["notebook"]
+    assert book[0]["display"] == "bo_da_hieu"
+    await sweep(api.app)
+    async with api.app.sessionmaker() as db:
+        assert not await worker.pending_turns(db, old.id)
+    assert (await kid.snapshot())["notebook"] == book
 
 
 async def test_every_rehearsal_is_the_same_and_leaves_no_report(api):

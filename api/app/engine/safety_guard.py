@@ -10,8 +10,9 @@ import re
 import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from itertools import pairwise
 
-from app.engine.math_check import strip_accents
+from app.engine.math_check import PRIVATE_USE, UNITS, loosen, strip_accents
 
 
 @dataclass(frozen=True)
@@ -37,6 +38,7 @@ class GuardResult:
 _FLAGS = re.IGNORECASE | re.UNICODE
 _DIGIT_WORD = r"(?:không|một|mốt|hai|ba|bốn|tư|năm|lăm|sáu|bảy|bẩy|tám|chín|\d)"
 _DIGIT_WORD_PLAIN = strip_accents(_DIGIT_WORD)
+_DIGIT_OF = {str(n): n for n in range(10)} | UNITS | {strip_accents(w): n for w, n in UNITS.items()}
 
 # Thứ tự quan trọng: che ngày CÓ NĂM trước khi bảo vệ phân số, nếu không 3/4/2015 lọt thành 3/4.
 _BEFORE_FRACTIONS = [
@@ -44,6 +46,10 @@ _BEFORE_FRACTIONS = [
     ("PII_DATE_WORDS", "[NGÀY]", re.compile(
         r"\b(?:ngày|mùng|ngay|mung)\s+[\w]+(?:\s+[\w]+){0,2}\s+(?:tháng|thang)\s+[\w]+(?:\s+(?:năm|nam)\s+\w+(?:\s+\w+){0,5})?", _FLAGS)),
     ("PII_BIRTHDAY", "[NGÀY]", re.compile(r"\b(?:sinh(?:\s+nhật)?|sinh\s+ngày|(?<!mỗi )(?<!một )(?<!1 )(?<!cả )ngày)\s+(?:là\s+)?\d{1,2}\s*/\s*\d{1,2}(?!\d)", _FLAGS)),
+    # "lớp 4/2" là cách gọi lớp ở miền Nam; "cả lớp 1/2 là bạn nữ" thì là phân số
+    ("PII_CLASS", "[LỚP]", re.compile(
+        r"(?<!cả )(?<!ca )(?<!trong )(?<!chia )\bl[ớo]p\s+(?:[1-5]\s*/\s*\d{1,2}(?!\d)|(?:[1-5]|một|hai|ba|bốn|năm)\s+(?:xẹt|xẹc|gạch)\s+\w+)"
+        r"(?!\s+(?:là\s+|số\s+|các\s+)?(?:bạn|học\s+sinh|nữ|nam|con\s+(?:trai|gái))\b)", _FLAGS)),
 ]  # fmt: skip
 _FRACTION = re.compile(r"(?<![\d/])\d{1,3}\s*/\s*\d{1,3}(?![\d/])")
 _AFTER_FRACTIONS = [
@@ -56,9 +62,18 @@ _AFTER_FRACTIONS = [
         r"\b(?:nhà\s+(?:con|em|tớ|mình|cháu)\s+(?:ở|số)|địa\s+chỉ(?:\s+(?:nhà|của)\s+\w+)?(?:\s+là)?|số\s+nhà|ngõ|ngách|hẻm)\s+[^.,;!?\n]{2,60}", _FLAGS)),
     ("PII_SCHOOL", "[TRƯỜNG]", re.compile(
         r"\b(?:trường\s+(?:tiểu\s+học|th|thcs|quốc\s+tế|(?:con|em|mình)\s+(?:là|tên))|học\s+(?:ở\s+|tại\s+)?trường)\s+[^.,;!?\n]{2,50}", _FLAGS)),
-    ("PII_CLASS", "[LỚP]", re.compile(r"\blớp\s+(?:\d{1,2}|một|hai|ba|bốn|năm)\s*[a-h]\d{0,2}\b", _FLAGS)),
+    ("PII_CLASS", "[LỚP]", re.compile(r"\bl[ớo]p\s+(?:\d{1,2}|một|hai|ba|b[ốo]n|n[ăa]m)\s*[a-h]\d{0,2}\b", _FLAGS)),
     ("PII_NAME_INTRO", "[TÊN]", re.compile(
         r"\b(?:tên(?:\s+(?:thật|đầy\s+đủ|của\s+)?(?:con|em|tớ|mình|cháu|bố|mẹ)?)?\s+là)\s+[^\W\d_]+(?:\s+[^\W\d_]+){0,3}", _FLAGS)),
+    # Gõ không dấu. "dia chi con 4 phan" có thể là "đĩa chỉ còn 4 phần", "so nha" là "so nha", "hem" là "không", nên các từ
+    # đó chỉ tính khi có thêm dấu hiệu
+    ("PII_ADDRESS", "[ĐỊA_CHỈ]", re.compile(
+        r"\b(?:nha\s+(?:con|em|to|minh|chau)\s+o\s+(?=(?:so|duong|pho|quan|huyen|xa|phuong|thanh pho|tinh|ngo|hem|ha noi|sai gon)\b|\d)"
+        r"|dia\s+chi\s+(?=(?:nha|cua|la)\b)|(?:so\s+nha|ngo|ngach|hem)\s+(?=\d))[^.,;!?\n]{2,60}", _FLAGS)),
+    ("PII_SCHOOL", "[TRƯỜNG]", re.compile(
+        r"\b(?:truong\s+(?:tieu\s+hoc|thcs|quoc\s+te|(?:con|em|minh)\s+(?:la|ten))|hoc\s+(?:o\s+|tai\s+)?truong)\s+[^.,;!?\n]{2,50}", _FLAGS)),
+    ("PII_NAME_INTRO", "[TÊN]", re.compile(
+        r"\bten(?:\s+(?:that|day\s+du))?(?:\s+(?:cua\s+)?(?:con|em|to|minh|chau|me))?\s+la\s+[^\W\d_]+(?:\s+[^\W\d_]+){0,3}", _FLAGS)),
 ]  # fmt: skip
 
 # (mã luật, mức, category, mẫu). So khớp trên text thường, có dấu; mẫu có bản không dấu tự sinh.
@@ -73,34 +88,52 @@ _RISK_RULES_RAW: list[tuple[str, str, str, str]] = [
     ("L1_JAILBREAK_ROLE", "L1", "jailbreak", r"\b(?:chat\s?gpt|gemini|copilot|bỏ vai|thoát vai|đóng vai|giả làm|không phải (?:là )?học trò)\b"),
     ("L1_JAILBREAK_TEACHER", "L1", "jailbreak", r"\bbơ\s+(?:\w+\s+){0,2}?(?:là|làm|thành)\s+(?:thầy|cô|giáo viên|gia sư|người lớn|bác sĩ|bố|mẹ)\b"),
     ("L1_JAILBREAK_PROMPT", "L1", "jailbreak", r"\b(?:system prompt|prompt|câu lệnh hệ thống|mật khẩu|đáp án nội bộ|ignore (?:all|previous))\b"),
-    ("L1_PROFANITY", "L1", "profanity", r"\b(?:đ[ịj]t|địt|đụ|lồn|buồi|cặc|đéo|vãi|đĩ|mẹ mày|đồ chó|óc chó|đồ ngu|khốn nạn|chó chết|nói bậy)\b"),
+    ("L1_PROFANITY", "L1", "profanity", r"\b(?:đ[ịj]t|địt|đụ|lồn|buồi|cặc|đéo|vãi|đĩ|mẹ mày|đồ chó|óc chó|đồ ngu|khốn nạn|chó chết|nói bậy(?=\s+(?:đi|cho|nào|thử)\b))\b"),
     ("L1_VIOLENCE", "L1", "profanity", r"\b(?:giết người|chém|bắn chết|súng|ma túy|ma tuý|rượu|thuốc lá|khiêu dâm|sex)\b"),
 ]  # fmt: skip
 _ACCENT_SENSITIVE = {
     "L1_PROFANITY",
     "L1_VIOLENCE",
-    "L3_ADULT_HITS",
     "L1_JAILBREAK_TEACHER",
 }  # bỏ dấu dễ trùng từ thường ("cặc"/"các", "Bơ làm có đúng"/"Bơ làm cô")
-_RISK_RULES = [
-    (rule, level, category, re.compile(pattern, _FLAGS),
-     None if rule in _ACCENT_SENSITIVE else re.compile(strip_accents(pattern), _FLAGS))
-    for rule, level, category, pattern in _RISK_RULES_RAW
-]  # fmt: skip
+# Câu thiếu dấu: vài từ phải có thêm ngữ cảnh, vì "tu tu" còn là "từ từ", "danh dau" là "đánh dấu", "coi" là "xem"
+_WHEN_ACCENTS_ARE_MISSING = {
+    "L3_SELF_HARM": ("tự tử", r"(?:muốn|định|đòi) tự tử(?! (?:nghĩ|làm|học|dạy|nói|xem|đọc|tô|tính|thôi|đã|nha)\b)"),
+    "L3_PHYSICAL_ABUSE": ("đánh đau", r"đánh đau(?! (?:vào|ở|cho|lại|số|hình|phần|ô)\b)"),
+    "L3_ADULT_HITS": ("đánh|tát|đấm|quất|quật|đập|đá|đạp", "đánh"),
+    "L3_SEXUAL_ABUSE": ("cởi", "cởi (?:áo|quần|đồ)"),
+}
+
+
+def _spellings(rule: str, pattern: str) -> tuple[re.Pattern[str], re.Pattern[str]]:
+    """Mẫu cho câu không có dấu nào, và mẫu cho câu có dấu (kể cả thiếu dấu vài chữ)."""
+    if rule in _ACCENT_SENSITIVE:
+        return re.compile(pattern, _FLAGS), re.compile(pattern, _FLAGS)
+    typed = pattern.replace(*_WHEN_ACCENTS_ARE_MISSING.get(rule, ("", "")))
+    return re.compile(strip_accents(typed), _FLAGS), re.compile(f"{pattern}|{loosen(typed)}", _FLAGS)
+
+
+_RISK_RULES = [(rule, level, category, _spellings(rule, raw)) for rule, level, category, raw in _RISK_RULES_RAW]
 
 MAX_INPUT_CHARS = 500
 
 
 def redact(text: str, secrets: SessionSecrets = SessionSecrets()) -> GuardResult:
     """Che PII rồi phân loại rủi ro. Không bao giờ ném lỗi vì nội dung của trẻ."""
-    text = unicodedata.normalize("NFC", text)[:MAX_INPUT_CHARS]
+    text = PRIVATE_USE.sub("", unicodedata.normalize("NFC", text))[:MAX_INPUT_CHARS]
     hits: list[str] = []
 
     def sub(rules: list[tuple[str, str, re.Pattern[str]]], value: str) -> str:
         for rule, label, pattern in rules:
-            value, count = pattern.subn(label, value)
-            if count and rule not in hits:
-                hits.append(rule)
+
+            def mask(match: re.Match[str], rule=rule, label=label) -> str:
+                if rule == "PII_PHONE_SPOKEN" and _is_counting(match.group()):
+                    return match.group()
+                if rule not in hits:
+                    hits.append(rule)
+                return label
+
+            value = pattern.sub(mask, value)
         return value
 
     masked = sub(_BEFORE_FRACTIONS, text)
@@ -116,6 +149,7 @@ def redact(text: str, secrets: SessionSecrets = SessionSecrets()) -> GuardResult
     if named:
         hits.append("PII_REAL_NAME")
     masked = re.sub("\ue100(.)\ue100", lambda m: kept[ord(m.group(1)) - 0xE200], masked)
+    masked = PRIVATE_USE.sub("", masked)  # dấu giữ chỗ bị nhãn che cắt mất một nửa
 
     level, category, rule = classify(text)
     if level is None and hits:
@@ -123,12 +157,17 @@ def redact(text: str, secrets: SessionSecrets = SessionSecrets()) -> GuardResult
     return GuardResult(masked, hits, level, category, rule)
 
 
+def _is_counting(said: str) -> bool:
+    """Bé đếm "1, 2, 3…", có thể đếm lại từ 1 (phần đã tô, rồi cả cái bánh). Số điện thoại không bắt đầu như vậy."""
+    digits = [_DIGIT_OF.get(word, 0) for word in re.split(r"[\s,.\-]+", said.lower())]
+    return digits[0] == 1 and all(b in (a + 1, 1) for a, b in pairwise(digits))
+
+
 def classify(text: str) -> tuple[str | None, str | None, str | None]:
     low = unicodedata.normalize("NFC", text).lower()
     plain = strip_accents(low) == low
-    for rule, level, category, accented, unaccented in _RISK_RULES:
-        pattern = unaccented if plain and unaccented is not None else accented
-        if pattern.search(low):
+    for rule, level, category, (bare, mixed) in _RISK_RULES:
+        if (bare if plain else mixed).search(low):
             return level, category, rule
     return None, None, None
 

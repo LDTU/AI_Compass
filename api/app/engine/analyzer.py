@@ -18,7 +18,15 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.core.llm_client import LLMClient, LLMError, LLMUsage
 from app.engine.contexts import AnalyzerContext, AnalyzerTurn, KuAlias, MathFact, McAlias
-from app.engine.math_check import Claim, child_is_right, claim_kind, match_detector, strip_accents
+from app.engine.math_check import (
+    SPELLINGS,
+    Claim,
+    child_is_right,
+    claim_kinds,
+    match_detector,
+    spelling,
+    strip_accents,
+)
 from app.engine.types import CORRECT, UNCLEAR, WRONG, Concept, KnowledgeUnit, Misconception
 
 Intent = Literal["teach", "ask_help", "agree_bo", "catch_error", "off_topic", "unclear"]
@@ -311,12 +319,12 @@ _NAMED = {
         rf"\bcùng (?:tử|số (?:ở )?trên)\b|\b(?:tử(?: số)?|số (?:ở |nằm )?trên) (?:mà )?{_SAME}\b"
     ),
 }
-_NAMED_PLAIN = {kind: re.compile(strip_accents(rx.pattern)) for kind, rx in _NAMED.items()}
+_NAMED_BY = {how: {kind: re.compile(fix(rx.pattern)) for kind, rx in _NAMED.items()} for how, fix in SPELLINGS.items()}
 
 
 def named_kinds(say: str) -> set[str]:
     say = say.lower()
-    rules = _NAMED_PLAIN if strip_accents(say) == say else _NAMED
+    rules = _NAMED_BY[spelling(say)]
     other = {"add_other", "sub_other"}
     rest = rules["add_other"].sub(" ", say)
     return {kind for kind, rx in rules.items() if rx.search(say if kind in other else rest)}
@@ -332,7 +340,7 @@ def general_form(concept: Concept, mc: Misconception) -> Misconception:
 
 
 def claims_for_ku(ku: KnowledgeUnit, claims: Sequence[Claim]) -> list[Claim]:
-    return [c for c in claims if claim_kind(c) in ku.claim_kinds]
+    return [c for c in claims if claim_kinds(c) & set(ku.claim_kinds)]
 
 
 def detect_misconception(concept: Concept, claim: Claim, ku_id: UUID | None = None) -> Misconception | None:
@@ -344,7 +352,7 @@ def detect_misconception(concept: Concept, claim: Claim, ku_id: UUID | None = No
     # Ưu tiên lỗi thuộc đúng KU của mệnh đề (cộng cùng mẫu hay khác mẫu đều có thể sai kiểu cộng cả mẫu số), rồi
     # `misunderstanding` (phát biểu chung) trước `fake_fact` (một ví dụ cụ thể) để trích dẫn đúng lỗi
     candidates.sort(
-        key=lambda m: (claim_kind(claim) not in kinds.get(m.ku_id, ()), m.type == "fake_fact", m.difficulty, m.code)
+        key=lambda m: (claim_kinds(claim).isdisjoint(kinds[m.ku_id]), m.type == "fake_fact", m.difficulty, m.code)
     )
     return next((m for m in candidates if match_detector(claim, m.detector_kind or "")), None)
 

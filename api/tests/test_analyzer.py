@@ -112,6 +112,7 @@ async def test_words_the_child_never_said_are_not_judged(ss, say, gist, status):
         ("số ở dưới bằng nhau thì so số ở trên", SAME_DEN),
         ("cùng số trên thì mẫu to là bé", {"compare_same_num"}),
         ("cung tu so thi mau to la be", {"compare_same_num"}),
+        ("cùng mau thì tử lớn hơn là lớn hon", SAME_DEN),
         ("cùng mẫu thì nhìn tử, cùng tử thì nhìn mẫu", SAME_DEN | {"compare_same_num"}),
         ("cùng mẫu thì cộng tử giữ nguyên mẫu", SAME_DEN),
         ("khác mẫu thì quy đồng rồi cộng", OTHER_DEN),
@@ -154,6 +155,7 @@ async def test_adding_like_and_unlike_fractions_are_told_apart(concepts):
         ("phep-cong-phan-so", "1/2 + 1/6 = 2/8", "misc_cong_khac_mau_ca_mau"),
         ("phep-cong-phan-so", "1/2 + 1/6 = 2/6", "misc_cong_khong_quy_dong"),
         ("phep-tru-phan-so", "5/8 trừ 2/8 bằng 3/16", "misc_tru_ca_mau"),
+        ("phep-tru-phan-so", "5/8 trừ 2/8 bằng 3/0", "misc_tru_ca_mau"),
         ("phep-tru-phan-so", "5/6 trừ 1/2 bằng 4/4", "misc_tru_khac_mau_ca_mau"),
         ("phep-tru-phan-so", "3/4 − 1/2 = 2/4", "misc_tru_khong_quy_dong"),
         ("quy-dong-mau-so", "1/2 quy đồng thành 1/6", "misc_qd_giu_tu"),
@@ -174,6 +176,34 @@ async def test_code_beats_llm(ss):
     # Lời trích để bác bỏ không phải bé dạy sai
     (r,) = await run(ss, [out(1, [("K2", CORRECT, None)])], "Bơ bảo 1/3 lớn hơn 1/2 là sai")
     assert r.verdict_for(ku2.id) == CORRECT
+
+
+@pytest.mark.parametrize(
+    ("lesson", "alias", "code", "say", "verdict"),
+    [
+        ("phan-so-bang-nhau-rut-gon", "K2", "ku_bang_nhau_chia", "chia tử số thôi, 6/8 = 3/8", WRONG),
+        ("phan-so-bang-nhau-rut-gon", "K1", "ku_bang_nhau_nhan", "1/4 bằng 2/4", WRONG),
+        ("quy-dong-mau-so", "K3", "ku_qd_thuc_hien", "2/3 bằng 2/9", WRONG),
+        # So sánh hai phân số cùng tử số mà bảo bằng nhau vẫn là chuyện của phần "cùng tử số"
+        ("so-sanh-phan-so", "K2", "ku_ss_cung_tu_quy_tac", "cùng tử số thì 1/3 bằng 1/2", WRONG),
+        ("so-sanh-phan-so", "K2", "ku_ss_cung_tu_quy_tac", "1/2 bằng 2/4", CORRECT),
+    ],
+)
+async def test_code_checks_claims_that_two_fractions_are_equal(concepts, lesson, alias, code, say, verdict):
+    concept = concepts[lesson]
+    (r,) = await run(concept, [out(1, [(alias, CORRECT, None)])], say)
+    assert r.verdict_for(ku(concept, code).id) == verdict
+
+
+@pytest.mark.parametrize(
+    ("say", "taught"),
+    [("1/2 quy đồng thành 3/6", True), ("1/2 = 3/6", True), ("1/2 không bằng 1/6", False), ("1/2 không bằng 2/3", False)],
+)
+def test_two_unequal_fractions_are_not_an_example_of_equal_ones(concepts, say, taught):
+    """ "1/2 không bằng 1/6" là đúng, nhưng bé chưa quy đồng được phân số nào."""
+    concept = concepts["quy-dong-mau-so"]
+    done = {u.ku_id: u.status for u in math_updates(concept, extract_claims(say), say, 1)}
+    assert done == ({ku(concept, "ku_qd_thuc_hien").id: CORRECT} if taught else {})
 
 
 async def test_caught_only_in_challenge(ss):

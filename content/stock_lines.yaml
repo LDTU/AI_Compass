@@ -1,6 +1,6 @@
 # Kho câu soạn sẵn của Bơ. Không chứa biến và không đoán giới tính của bé, để dùng chung một bộ audio.
 # Chờ giáo viên cố vấn duyệt.
-content_version: "0.3.0"
+content_version: "0.4.0"
 teacher_approved: false
 lines:
   - { id: FILLER_01, category: filler, text: "Ừmmm, để Bơ nghĩ xíu..." }
@@ -118,7 +118,7 @@ lines:
   - { id: QUIZ_TEACH_NOW_01, category: quiz_teach_now, text: "Phần này Bơ chưa được học. Bạn nhỏ dạy Bơ ngay bây giờ nha!" }
   - { id: QUIZ_TEACH_NOW_02, category: quiz_teach_now, text: "Vở của Bơ còn trống chỗ này. Bạn nhỏ giảng cho Bơ với!" }
   - { id: QUIZ_MOVE_ON_01, category: quiz_move_on, text: "Mình đi tiếp nha!" }
-  - { id: QUIZ_MOVE_ON_02, category: quiz_move_on, text: "Bơ ghi lại rồi, đi tiếp thôi!" }
+  - { id: QUIZ_MOVE_ON_02, category: quiz_move_on, text: "Được rồi, mình đi tiếp thôi!" }
   - { id: QUIZ_MOVE_ON_03, category: quiz_move_on, text: "Xong câu này rồi, mình xem tiếp nha!" }
   - { id: REPAIR_RETRY_01, category: repair_retry, text: "Bơ vẫn hơi lơ mơ, bạn nhỏ nói lại một cách khác nha!" }
   - { id: REPAIR_RETRY_02, category: repair_retry, text: "Bơ chưa nắm được, bạn nhỏ thử lấy ví dụ cái bánh nha!" }

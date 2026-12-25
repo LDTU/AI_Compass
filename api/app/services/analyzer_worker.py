@@ -40,12 +40,18 @@ async def record(db, app: Container, s: LearningSession, turns: Sequence[Turn], 
     """Ghi kết quả chấm và hợp nhất vào bộ nhớ theo thứ tự lượt."""
     before = await load_memory(db, s.ai_student_id)
     memory = before
+    # Chấm bù cho buổi đã đóng (máy chủ khởi động lại): không đè điều bé đã dạy lại ở buổi sau
+    later = select(LearningSession.id).where(
+        LearningSession.student_id == s.student_id, LearningSession.started_at > s.started_at
+    )
+    newer = set(await db.scalars(later)) if s.ended_at else set()
+    retaught = {ku_id for ku_id, item in before.items() if item.last_session_id in newer}
     for turn, result in zip(turns, results, strict=True):
         turn.eval_json = {**(turn.eval_json or {}), **result.to_json()}
         if result.safety:
             await _stop_for_safety(db, app, s, turn)
             continue
-        updates = analyzer_updates(result, quote_of(turn.masked_text), turn.seq)
+        updates = [u for u in analyzer_updates(result, quote_of(turn.masked_text), turn.seq) if u.ku_id not in retaught]
         after = apply_updates(memory, updates, s.id)
         await save_memory(db, s.ai_student_id, memory, after, updates, turn.id)
         memory = after

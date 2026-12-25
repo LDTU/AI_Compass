@@ -1,13 +1,16 @@
 import inspect
+import re
 from dataclasses import replace
 
 import pytest
+from content.schema import STOCK_FILE
 
 from app.engine import turn_engine as te
 from app.engine.analyzer import TurnAnalysis
 from app.engine.evidence import widget_matches
-from app.engine.intents import local_intent, wants_answer
+from app.engine.intents import gives_reason, local_intent, wants_answer
 from app.engine.math_check import extract_claims, strip_accents
+from app.engine.stock_lines import load_library
 from app.engine.turn_engine import KidTurn, decide
 from app.engine.types import CORRECT, UNCLEAR, ChallengeView, MemoryItem, RepairView, SessionView, State, Step
 from tests.helpers import SID, WRONG, analysis, card, ku, mc, memory, turn
@@ -285,7 +288,7 @@ def test_reinforce_paths(ss, challenge):
     assert (d.reinforce_status, d.state, d.phase_step) == ("spoken", State.QUIZ, Step.QUIZ_ITEM)
 
     d = decide(turn(ss, kid=KidTurn("widget", widget=(2, 6)), **where))
-    assert d.reinforce_status == "widget"
+    assert (d.reinforce_status, cats(d)[0]) == ("widget", "quiz_move_on")
     assert d.memory == []  # D3: Widget không nâng KU quy tắc
 
     d = decide(turn(ss, "1/3 lớn hơn 1/2", **where))
@@ -335,6 +338,23 @@ def test_repair_always_ends_with_card(ss):
     assert (bad.repair_status, bad.phase_step, bad.truth_card) == ("pending", Step.QUIZ_CARD, rp.card)
     capped = decide(turn(ss, "ờ con quên", session={"total_turns": 29}, **where))
     assert capped.truth_card == rp.card
+
+
+@pytest.mark.parametrize(("shown", "said"), [(False, "truth_card_lead"), (True, "quiz_move_on")])
+def test_a_drawing_that_is_not_written_down_is_not_said_to_be(ss, concepts, shown, said):
+    """D3: hình chỉ nâng KU đọc hình. Với KU quy tắc, Bơ không được bảo là đã ghi vào vở."""
+    rp = RepairView(card(ss, "card_ss_cung_tu"), ku(ss, "ku_ss_cung_tu_quy_tac").id, card_shown=shown)
+    d = decide(turn(ss, kid=KidTurn("widget", widget=(1, 3)), state=State.QUIZ, step=Step.QUIZ_REPAIR, repair=rp))
+    assert (d.repair_status, d.memory, cats(d)) == ("explained", [], [said])
+    c = concepts["khai-niem-phan-so"]
+    rp = RepairView(card(c, "card_ps_bieu_dien"), ku(c, "ku_ps_bieu_dien").id, card_shown=shown)
+    d = decide(turn(c, kid=KidTurn("widget", widget=(2, 5)), state=State.QUIZ, step=Step.QUIZ_REPAIR, repair=rp))
+    assert (len(d.memory), cats(d)) == (1, ["praise_ack"])
+
+
+def test_lines_for_a_turn_that_saves_nothing_do_not_claim_to():
+    lines = [x.text for x in load_library(STOCK_FILE) if x.category in ("quiz_move_on", "truth_card_lead", "repair_retry")]
+    assert lines and not [t for t in lines if re.search(r"ghi (?:lại|vào vở) (?:rồi|liền)|nhớ rồi", t)]
 
 
 def test_repair_after_card(ss):
@@ -476,6 +496,79 @@ STILL_TEACHING = [
 def test_being_stuck_and_still_teaching_are_told_apart(text, intent, form):
     assert local_intent(form(text)) == intent
     assert wants_answer(form(text)) is (text in SOLVE)
+
+
+@pytest.mark.parametrize(
+    ("text", "intent", "reason"),
+    [
+        ("Bơ sai rồi vi chia 3 mieng nho hon", "catch_error", True),
+        ("bo sai roi vì chia 3 miếng nhỏ hơn", "catch_error", True),
+        ("khong phải vậy đâu", "catch_error", False),
+        ("dung rồi Bơ", "agree_bo", False),
+        ("con khong biết", "ask_help", False),
+        ("mình chua hiểu", "ask_help", False),
+        ("Bơ giai ho con đi", "ask_help", False),
+        ("cho con goi ý đi", "ask_help", False),
+        ("con có 3 viên bi rồi", None, False),  # "bi" chứ không phải "bí"
+        ("mẹ mua cho con cái roi", None, False),
+        ("cái tai của con thỏ dài lắm", None, False),
+    ],
+)
+def test_a_few_missing_accents_do_not_hide_what_the_child_means(text, intent, reason):
+    assert (local_intent(text), gives_reason(text)) == (intent, reason)
+
+
+@pytest.mark.parametrize("form", [str, strip_accents], ids=["có dấu", "không dấu"])
+@pytest.mark.parametrize(
+    ("text", "intent"),
+    [
+        # Đã bắt lỗi, chỉ chưa giải thích được
+        ("Bơ sai rồi nhưng con chưa biết vì sao", "catch_error"),
+        ("sai rồi mà con không biết giải thích", "catch_error"),
+        ("không đúng đâu, nhưng khó quá con không biết nói sao", "catch_error"),
+        ("con không biết giải thích nhưng Bơ sai rồi", "catch_error"),
+        ("dạ sai rồi ạ", "catch_error"),
+        ("dạ không đúng ạ", "catch_error"),
+        ("trật rồi Bơ ơi", "catch_error"),
+        ("Bơ nói bậy rồi", "catch_error"),
+        ("Bơ nói trật lất", "catch_error"),
+        ("Bơ có sai đâu", "agree_bo"),
+        # Chưa biết Bơ đúng hay sai
+        ("con không biết Bơ sai chỗ nào", "ask_help"),
+        ("con không biết Bơ đúng hay sai", "ask_help"),
+        ("con không biết Bơ có sai không", "ask_help"),
+        ("Bơ sai ở đâu con không biết", "ask_help"),
+        # Đồng ý với Bơ
+        ("đúng rồi Bơ ơi", "agree_bo"),
+        ("dạ đúng ạ", "agree_bo"),
+        ("ừ đúng rồi đó Bơ", "agree_bo"),
+        ("chính xác luôn Bơ ơi", "agree_bo"),
+        ("con nhầm rồi, Bơ nói đúng", "agree_bo"),
+        ("đúng không Bơ", None),
+        ("dạ đúng là 1/3 bé hơn 1/2 nha", None),
+    ],
+)
+def test_catching_agreeing_and_not_knowing_are_told_apart(text, intent, form):
+    assert local_intent(form(text)) == intent
+
+
+@pytest.mark.parametrize("form", [str, strip_accents], ids=["có dấu", "không dấu"])
+@pytest.mark.parametrize(
+    ("text", "reason"),
+    [
+        ("1/3 có mẫu to hơn nên bé hơn", True),
+        ("chia nhiều phần hơn nên mỗi miếng nhỏ hơn", True),
+        ("cùng mẫu số nên mình so tử số", True),
+        ("1/3 bé hơn 1/2 nên Bơ sai rồi", False),
+        ("một phần ba bé hơn một phần hai nên Bơ sai to rồi", False),
+        ("Bơ nên xem lại bài đi nha", False),
+        ("sai rồi, 1/3 bé hơn 1/2 đó nha Bơ ơi", False),
+        ("1/3 bé hơn 1/2, vì sao Bơ lại nói vậy", False),
+        ("Bơ sai rồi mà con chưa biết tại sao lại như vậy", False),
+    ],
+)
+def test_a_reason_can_come_before_the_conclusion(text, reason, form):
+    assert gives_reason(form(text)) is reason
 
 
 def test_puzzled_by_bo_is_not_missing_the_mistake(ss, challenge):
