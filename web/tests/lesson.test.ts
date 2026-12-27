@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi as mock } from "vitest";
 import { speak, stopSpeaking, unlockAudio, useTalk } from "@/lib/audio";
-import { currentItem, judge, resetLearn, sendTurn, takeBreak, useLearn, whyNot } from "@/lib/learn-store";
+import { currentItem, judge, resetLearn, sendEvent, sendTurn, takeBreak, useLearn, whyNot } from "@/lib/learn-store";
 import { ApiError } from "@/lib/api";
+import { setAuth } from "@/lib/auth";
 import type { QuizItemData, Session, TruthCardData } from "@/lib/schemas";
 
 const card: TruthCardData = { card_code: "k", rule_text: "Quy tắc", example_text: "1/3 < 1/2", common_trap: null, source_ref: "SGK", audio_ref: "/audio/k.mp3", reinforce_widget: null };
@@ -45,6 +46,62 @@ describe("lượt của bé", () => {
     const { lines, problem, kidText } = useLearn.getState();
     expect([lines[0]?.text, problem?.message, !!problem?.retry, kidText]).toEqual(["Mẫu số là gì?", "slowDown", true, "1/2"]);
   });
+  it("hình bé vừa tô còn trên màn tới khi bé nói được về nó hoặc tới khi Bơ sang câu khác", async () => {
+    const widget = { parts: 4, shaded: 3 };
+    const answer = (action: string) => fetcher.mockImplementation(async () => sse(["sentence", { text: "Hình này là mấy phần mấy?" }], done({ action })));
+    open({});
+    answer("ASK_NAIVE");
+    await sendTurn({ kind: "widget", widget });
+    expect(useLearn.getState()).toMatchObject({ kidShape: widget, kidText: null });
+    answer("NUDGE");
+    await sendTurn({ kind: "silence" });
+    answer("ASK_REPEAT");
+    await sendTurn({ kind: "audio", clip: { blob: new Blob(["x"]), durationMs: 900, mime: "audio/webm" } });
+    fetcher.mockRejectedValue(new TypeError("mất mạng"));
+    await sendTurn({ kind: "utterance", text: "3/4" });
+    expect(useLearn.getState()).toMatchObject({ kidShape: widget, kidText: "3/4" });
+    answer("ASK_NAIVE");
+    await useLearn.getState().problem!.retry!();
+    expect(useLearn.getState()).toMatchObject({ kidShape: null, kidText: "3/4" });
+    await sendTurn({ kind: "widget", widget });
+    fetcher.mockResolvedValue(new Response(JSON.stringify({ next_action: "", bo_reply: { text: "Tới giờ làm bài!" }, truth_card: null, state: "QUIZ", phase_step: "QUIZ_ITEM" })));
+    await sendEvent("skip_reinforce");
+    expect(useLearn.getState().kidShape).toBeNull();
+  });
+  /** Nối được máy chủ rồi thì im bặt: mạng rớt mà trình duyệt không báo lỗi. */
+  const silentLine = (_: string, init?: RequestInit) =>
+    Promise.resolve(new Response(new ReadableStream({ start: (c) => init!.signal!.addEventListener("abort", () => c.error(init!.signal!.reason)) })));
+
+  it("mạng rớt mà không báo lỗi: màn không treo, bé gửi lại được đúng câu đó", async () => {
+    mock.useFakeTimers();
+    try {
+      open({});
+      fetcher.mockImplementation(silentLine);
+      const turn = sendTurn({ kind: "utterance", text: "1/2" });
+      await mock.advanceTimersByTimeAsync(19_000);
+      expect(useLearn.getState().busy).toBe("turn");
+      await mock.advanceTimersByTimeAsync(2_000);
+      await turn;
+      expect(useLearn.getState()).toMatchObject({ busy: null, kidText: "1/2", problem: { message: "offline" }, lines: [{ text: "Mẫu số là gì?" }] });
+      const first = sent().client_turn_id;
+      fetcher.mockResolvedValue(sse(done({})));
+      await useLearn.getState().problem!.retry!();
+      expect(sent().client_turn_id).toBe(first);
+    } finally {
+      mock.useRealTimers();
+    }
+  });
+  it("Bơ còn đang nghĩ mà bé bấm nghỉ: nghỉ được ngay, lượt đang chờ không kéo bé trở lại", async () => {
+    open({});
+    fetcher.mockImplementationOnce(silentLine);
+    const turn = sendTurn({ kind: "utterance", text: "1/2" });
+    await mock.waitFor(() => expect(fetcher).toHaveBeenCalledTimes(1));
+    fetcher.mockResolvedValue(new Response(JSON.stringify({ session_id: "s", state: "PAUSED", truth_card: null, resume_expires_at: null, summary: null, report: null })));
+    await takeBreak();
+    await turn;
+    expect(sent()).toEqual({ reason: "user_exit" });
+    expect(useLearn.getState()).toMatchObject({ busy: null, problem: null, session: { state: "PAUSED" } });
+  });
   it("câu quiz vừa khép còn nằm trên màn cùng đáp án đúng", async () => {
     open({ state: "QUIZ", phase_step: "QUIZ_REPAIR" }, { items: [item("q1"), item("q2")] });
     const closed = item("q1", { resolved: true, correct_option_id: "B" });
@@ -85,6 +142,13 @@ it("không mở được bài thì nói đúng lý do", () => {
   expect(whyNot(new ApiError("OFFLINE", ""))).toContain("kiểm tra mạng");
   expect(whyNot(new ApiError("UNAUTHENTICATED", "x"))).toContain("đăng nhập");
   expect(whyNot(new ApiError("CONSENT_REQUIRED", "Cần bố mẹ đồng ý."))).toBe("Cần bố mẹ đồng ý.");
+});
+
+it("đổi người dùng thì buổi học của hồ sơ trước không còn trên máy", () => {
+  sessionStorage.setItem("hta.done", "{}");
+  sessionStorage.setItem("hta.open", "{}");
+  setAuth(null);
+  expect([sessionStorage.getItem("hta.done"), sessionStorage.getItem("hta.open")]).toEqual([null, null]);
 });
 
 it("dọn màn học không cắt lời Bơ ở màn Tổng kết", async () => {

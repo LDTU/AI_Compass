@@ -3,7 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useSyncExternalStore } from "react";
 import { vi } from "@/copy/vi";
-import { speak, stopSpeaking, useTalk } from "@/lib/audio";
+import { voiceOf } from "@/lib/api";
+import { speak, speakBlob, stopSpeaking, useTalk } from "@/lib/audio";
 import { readFinished, resetLearn, type Finished } from "@/lib/learn-store";
 import { Bo } from "../bo/Bo";
 import { Button, focusHere } from "../ui/ui";
@@ -19,7 +20,7 @@ export function DoneScreen() {
   useEffect(() => {
     const finished = readFinished();
     if (!finished) return router.replace("/pick/");
-    speak(finished.summary.text);
+    speakBlob(finished.summary.text, voiceOf(finished.session, "summary"));
     if (finished.summary.ai_lesson) speak(finished.summary.ai_lesson.text, finished.summary.ai_lesson.audio_ref);
     speak(finished.summary.closing.text, finished.summary.closing.audio_ref);
     return stopSpeaking;

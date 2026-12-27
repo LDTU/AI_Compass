@@ -121,6 +121,14 @@ async def event(session_id: UUID, body: EventBody, app: App, who: Student):
     return await sessions.handle_event(app, who.user_id, session_id, body.event)
 
 
+@router.get("/sessions/{session_id}/voice/{line}")
+async def voice(session_id: UUID, line: str, app: App, who: Student):
+    app.limiter.hit(f"voice:{session_id}", 30)
+    audio = await sessions.read_aloud(app, who.user_id, session_id, line)
+    headers = {"Cache-Control": "no-store"}
+    return Response(audio, media_type="audio/mpeg", headers=headers) if audio else Response(status_code=204)
+
+
 @router.patch("/sessions/{session_id}/memory/{ku_ref}")
 async def patch_memory(session_id: UUID, ku_ref: str, body: MemoryBody, app: App, who: Student):
     app.limiter.hit(f"event:{session_id}", 30)

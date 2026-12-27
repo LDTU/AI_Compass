@@ -16,9 +16,9 @@
 |---|---|---|---|---|
 | Tên thật của bé (không bắt buộc) | Để bộ lọc nhận ra và che | Mã hóa AES-256-GCM | Tới khi xóa tài khoản | Không |
 | Email/SĐT phụ huynh | Đăng nhập | Mã hóa; tra cứu bằng HMAC | Tới khi xóa tài khoản | Không |
-| Biệt danh, năm sinh | Gọi bé; biết có cần bé tự đồng ý | Bản rõ | Tới khi xóa | Biệt danh gửi cho LLM, và cho nhà cung cấp giọng nói khi mở lời nhắn thoại |
-| Giọng nói | Chuyển thành chữ | **Không lưu**, chỉ ở RAM vài giây | — | Nhà cung cấp giọng nói, chỉ khi có `voice_stt` |
-| Lời bé (đã che thông tin riêng) | Bơ trả lời, trích trong Sổ tay và báo cáo | Bản rõ trong DB | 12 tháng, hoặc kết thúc pilot + 3 tháng nếu sớm hơn | LLM |
+| Biệt danh, năm sinh | Gọi bé; biết có cần bé tự đồng ý | Bản rõ | Tới khi xóa | Biệt danh gửi cho LLM. Giọng Bơ đọc ngay trên máy chủ |
+| Giọng nói | Chuyển thành chữ | **Không lưu**, chỉ ở RAM vài giây | — | Không. Nghe ngay trên máy chủ (`VOICE_PROVIDER=local`), chỉ khi có `voice_stt` |
+| Lời bé (đã che thông tin riêng) | Bơ trả lời, trích trong Sổ tay và báo cáo | Bản rõ trong DB | 12 tháng, hoặc kết thúc pilot + 3 tháng nếu sớm hơn; buổi có tín hiệu nguy cấp thì giữ tới khi người phụ trách đóng mục | LLM |
 | Tín hiệu luyện tập, báo cáo | Cho phụ huynh, giáo viên | Bản rõ | Tới khi xóa | CSV cho đúng giáo viên được đồng ý |
 | Sự kiện an toàn | Bảo vệ trẻ | Chỉ mã luật | Tới khi xóa | Không |
 
@@ -29,7 +29,7 @@ Không thu ảnh, vị trí, danh bạ, định danh quảng cáo. Không có SD
 | Bên | Nhận gì | Cần xác nhận trước khi dùng |
 |---|---|---|
 | Nhà cung cấp LLM (cấu hình sẵn: Anthropic; đã thử bằng câu mẫu: Agnes AI) | Biệt danh, lời bé đã che, tên bài | Điều khoản về **sản phẩm cho trẻ em**, thời gian lưu, có dùng để huấn luyện không, nơi xử lý. Đây là chuyển dữ liệu ra nước ngoài |
-| Nhà cung cấp giọng nói (chưa chọn, Q1) | Đoạn ghi âm, lời Bơ | Như trên; thêm: có lưu giọng trẻ không |
+| Nhà cung cấp giọng nói (hiện không có; nghe và nói đều chạy trên máy chủ của mình) | Nếu sau này chọn bên ngoài: đoạn ghi âm, lời Bơ | Như trên; thêm: có lưu giọng trẻ không. Phải sửa chữ xin đồng ý và tăng `POLICY_VERSION` trước khi bật |
 | Máy chủ/DB (chưa chọn) | Toàn bộ dữ liệu ở bảng trên | Nơi đặt, mã hóa đĩa, ai có quyền vào |
 | Giáo viên champion | CSV theo biệt danh, ZIP có mật khẩu | Cam kết không chuyển tiếp |
 
@@ -37,7 +37,7 @@ Không thu ảnh, vị trí, danh bạ, định danh quảng cáo. Không có SD
 
 | Rủi ro | Mức | Đã làm trong code | Còn hở |
 |---|---|---|---|
-| Bé nói ra thông tin riêng | Cao | Bộ lọc chạy trước LLM và trước khi ghi DB; lượt có thông tin riêng không gửi đi đâu | Bộ lọc là luật, không bắt được hết. **Bộ lọc chạy sau khi chuyển giọng thành chữ**, nên nhà cung cấp giọng nói nghe được nguyên văn |
+| Bé nói ra thông tin riêng | Cao | Bộ lọc chạy trước LLM và trước khi ghi DB; lượt có thông tin riêng không gửi đi đâu | Bộ lọc là luật, không bắt được hết. **Bộ lọc chạy sau khi chuyển giọng thành chữ**, nên chọn nhà cung cấp giọng nói bên ngoài thì họ nghe được nguyên văn |
 | Lộ cơ sở dữ liệu | Cao | Tên và liên hệ mã hóa; tiến trình API không có quyền xóa người dùng hay sửa nội dung | Biệt danh và lời bé là bản rõ; dựa vào mã hóa đĩa của nơi đặt máy chủ |
 | Phụ huynh gây hại đọc được lời bé kể | Cao | `abuse_signal` không vào báo cáo, CSV | Cần người thật xem hàng đợi ([safeguarding-runbook](./safeguarding-runbook.md)) |
 | CSV gửi nhầm | Trung bình | Chỉ gồm bé có đồng ý cho đúng giáo viên; nhóm dưới 3 em bị ẩn số | Người gửi vẫn có thể nhầm |
@@ -50,7 +50,7 @@ Xem, tắt từng mục, xóa toàn bộ ngay trong mục "Dữ liệu của con
 
 ## Phải xong trước khi có trẻ thật
 - [ ] Điền bên kiểm soát dữ liệu và đầu mối.
-- [ ] Đối chiếu bản gốc: Luật 91/2025/QH15, NĐ 356/2025, NĐ 330/2026, Luật AI 134/2025/QH15 (plan §15.1).
+- [ ] Đối chiếu bản gốc: Luật 91/2025/QH15, NĐ 356/2025, NĐ 330/2026, Luật AI 134/2025/QH15, Luật Trẻ em 102/2016/QH13 và NĐ 56/2017 (plan §15.1).
 - [ ] Hỏi cố vấn: có phải nộp hồ sơ đánh giá tác động, hồ sơ chuyển dữ liệu ra nước ngoài không; sản phẩm có thuộc nhóm AI rủi ro cao trong giáo dục không.
 - [ ] Lưu điều khoản của từng nhà cung cấp vào `docs/`.
 - [ ] Voice Spike và Wizard-of-Oz: phiếu đồng ý giấy riêng (`research_voice_spike`, `wizard_of_oz`), xóa mẫu sau khi chốt cổng.

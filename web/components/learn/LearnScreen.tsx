@@ -1,9 +1,12 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { vi } from "@/copy/vi";
+import { DEMO } from "@/lib/api";
 import { setMuted, stopSpeaking, unlockAudio, useTalk } from "@/lib/audio";
+import { OPEN } from "@/lib/auth";
 import { bubble } from "@/lib/bubble";
 import {
   currentItem, finish, forgetNote, judge, nextItem, openQuiz, openSession, pauseOnLeave, resetLearn, sendEvent, takeBreak, useLearn, whyNot,
@@ -14,6 +17,7 @@ import type { Note } from "@/lib/schemas";
 import { useMedia } from "@/lib/use-media";
 import { Bo, type Mood } from "../bo/Bo";
 import { Button, cx, focusHere, IconButton, MathText, Notice, Sheet } from "../ui/ui";
+import { StaticBar } from "./FractionBar";
 import { LessonBar } from "./LessonBar";
 import { Notebook } from "./Notebook";
 import { JudgeButtons, QuizSheet } from "./QuizPanel";
@@ -21,6 +25,7 @@ import { TalkControls } from "./TalkControls";
 import { CardActions, CardPage, TruthCard } from "./TruthCard";
 
 const t = vi.learn;
+const RestartKey = dynamic(() => import("./DemoKeys").then((m) => m.RestartKey), { ssr: false });
 let leavingPage: ReturnType<typeof setTimeout> | undefined;
 
 export function LearnScreen() {
@@ -36,8 +41,12 @@ export function LearnScreen() {
   }, []);
   if (!session) return <Welcome />;
   if (session.state === "SAFETY_PAUSED") return <Safety />;
-  if (session.state === "PAUSED" || session.state === "ABORTED") return <Paused />;
-  return <Lesson />;
+  return (
+    <>
+      {session.state === "PAUSED" || session.state === "ABORTED" ? <Paused /> : <Lesson key={session.session_id} />}
+      {DEMO && session.is_demo && <RestartKey />}
+    </>
+  );
 }
 
 /** Mở lại trang: cần một cú chạm để trình duyệt cho phát tiếng, tiện thể chào lại bé. */
@@ -46,7 +55,7 @@ function Welcome() {
   const [problem, setProblem] = useState("");
   const options = useRememberedOpen();
   useEffect(() => {
-    if (!sessionStorage.getItem("hta.open")) router.replace("/pick/");
+    if (!sessionStorage.getItem(OPEN)) router.replace("/pick/");
   }, [router]);
   return (
     <Center mood="happy">
@@ -121,7 +130,7 @@ function Lesson() {
   const s = useLearn();
   const session = s.session!;
   const { state, phase_step: step } = session;
-  const talk = useTalk();
+  const [talking, current, muted] = [useTalk((x) => x.talking), useTalk((x) => x.current), useTalk((x) => x.muted)];
   const [attending, setAttending] = useState(false);
   const [book, setBook] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -136,19 +145,19 @@ function Lesson() {
   const detective = step === "CHALLENGE_ACTIVE";
   const mood = moodOf({
     state, step, action: s.boAction, hint: s.hint, attending, waiting,
-    talking: talk.talking, broken: !!s.problem?.retry, celebrate,
+    talking, broken: !!s.problem?.retry, celebrate,
   });
   const item = s.settled ?? currentItem(s);
   const notebookOpen = state === "WARMUP" || state === "TEACHING" || step === "HINT_REVIEW";
   const news = notebookOpen ? learned : ""; // Sổ tay đang khóa thì không mời bé mở
   const inQuiz = !!item && (state === "QUIZ" ? step !== "QUIZ_ITEM" : !!s.settled);
   const claim = detective ? session.fake_fact : null;
-  const said = bubble(s.lines, talk, claim, !!card);
+  const said = bubble(s.lines, { talking, current }, claim, !!card);
   const claimed = !claim || said.some((l) => l.text === claim.text); // Bơ đã nói tới câu sai chưa
 
-  // Lời cũ của bé nhường chỗ cho câu Bơ vừa nói sai và cho thẻ
-  const kidText = card || s.lines.some((l) => l.text === claim?.text) ? null : s.kidText;
-  const wordy = Math.max(...s.lines.map((l) => l.text.length), 0) + (kidText?.length ?? 0) > 90;
+  // Lời và hình cũ của bé nhường chỗ cho câu Bơ vừa nói sai và cho thẻ
+  const { kidText, kidShape } = card || s.lines.some((l) => l.text === claim?.text) ? { kidText: null, kidShape: null } : s;
+  const wordy = Math.max(...s.lines.map((l) => l.text.length), 0) + (kidShape ? 30 : (kidText?.length ?? 0)) > 90; // hình cao bằng một dòng chữ
   const side = !!card || inQuiz || restating || step === "HINT_REVIEW";
   // Màn thấp thì Bơ cũng đứng cạnh bong bóng: đứng trên thì mặt Bơ bị đẩy khỏi màn
   const low = useMedia("(max-height: 45rem)");
@@ -191,7 +200,7 @@ function Lesson() {
           <header className="flex items-center gap-1 px-2 pt-[max(.25rem,env(safe-area-inset-top))] flat:min-w-0 flat:flex-1">
             <IconButton name="back" label={t.leave} onPress={() => setLeaving(true)} />
             <h1 className="min-w-0 flex-1 truncate text-xl">{session.concept.name}</h1>
-            <IconButton name={talk.muted ? "mute" : "sound"} label={talk.muted ? t.unmute : t.mute} onPress={() => setMuted(!talk.muted)} />
+            <IconButton name={muted ? "mute" : "sound"} label={muted ? t.unmute : t.mute} onPress={() => setMuted(!muted)} />
             <IconButton name={notebookOpen ? "notebook" : "lock"} news={!!news} label={news ? t.notebookNews : t.notebook} onPress={() => { markSeen(); setBook(true); }} className={cx(notebookOpen && "lg:hidden")} />
           </header>
           <p aria-live="polite" className="sr-only">{news && t.learned(news)}</p>
@@ -200,7 +209,7 @@ function Lesson() {
 
         <div ref={stage} role="region" aria-label={vi.phase[state as keyof typeof vi.phase]} tabIndex={0} className={cx("flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto border-t-2 border-line px-4 py-4 -outline-offset-4", detective ? "bg-detective-50" : "paper-grid")}>
           <div className={cx("mx-auto flex w-full max-w-2xl gap-3", !side && "mt-auto", small ? "flex-row items-start" : "flex-col items-center")}>
-            <Bo mood={mood} talk={talk.level} className={cx("shrink-0", small ? cx("sticky top-0 h-28", !side && "lg:h-40") : wordy ? "h-[25dvh] min-h-36" : "h-[36dvh] min-h-40 max-h-96")} />
+            <LiveBo mood={mood} className={cx("shrink-0", small ? cx("sticky top-0 h-28", !side && "lg:h-40") : wordy ? "h-[25dvh] min-h-36" : "h-[36dvh] min-h-40 max-h-96")} />
             <Bubble side={small ? "left" : "top"} detective={detective}>
               {waiting || said.length === 0 ? (
                 <p className="text-ink-soft">{slow ? t.slow : t.waiting}</p>
@@ -209,13 +218,14 @@ function Lesson() {
               )}
             </Bubble>
           </div>
-          {kidText && (
-            <p className="mx-auto w-full max-w-2xl text-right text-kid">
-              <span className="inline-block rounded-bubble rounded-br-tail border-2 border-line bg-white px-4 py-2 text-left">
-                <span className="sr-only">{t.you}: </span>
-                <MathText inline>{kidText}</MathText>
-              </span>
-            </p>
+          {(kidText || kidShape) && (
+            <div className="mx-auto w-full max-w-2xl text-right text-kid">
+              <div className="inline-block rounded-bubble rounded-br-tail border-2 border-line bg-white px-4 py-2 text-left">
+                {kidText && <><span className="sr-only">{t.you}: </span><MathText inline>{kidText}</MathText></>}
+                {/* Không ghi phân số cạnh hình: đó là điều bé phải tự nói ra */}
+                {kidShape && <div className="w-52"><StaticBar n={kidShape.shaded} d={kidShape.parts} tone="bg-bo-600" label={vi.widget.sent} /></div>}
+              </div>
+            </div>
           )}
           <div className={cx("mx-auto flex w-full max-w-2xl flex-col gap-3", !side && "mb-auto")}>
             {card && <TruthCard card={card} />}
@@ -265,10 +275,15 @@ function Lesson() {
       <Sheet title={vi.leaveDialog.title} open={leaving} onClose={() => setLeaving(false)}>
         <p className="text-kid">{vi.leaveDialog.body}</p>
         <Button onPress={() => setLeaving(false)}>{vi.leaveDialog.no}</Button>
-        <Button tone="paper" isDisabled={!!s.busy} onPress={() => { setLeaving(false); void takeBreak(); }}>{vi.leaveDialog.yes}</Button>
+        <Button tone="paper" isDisabled={s.busy === "action"} onPress={() => { setLeaving(false); void takeBreak(); }}>{vi.leaveDialog.yes}</Button>
       </Sheet>
     </main>
   );
+}
+
+/** Miệng Bơ đổi khoảng 15 lần mỗi giây: chỉ vẽ lại riêng Bơ, không vẽ lại cả màn. */
+function LiveBo(props: Omit<ComponentProps<typeof Bo>, "talk">) {
+  return <Bo {...props} talk={useTalk((s) => s.level)} />;
 }
 
 function BookPages({ open, canForget, onDone }: { open: boolean; canForget: boolean; onDone?: () => void }) {

@@ -11,11 +11,11 @@ import base64
 import time
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field, replace
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid4
 
-from sqlalchemy import or_, select, update
+from sqlalchemy import func, or_, select, update
 
 from app.core import logging as log
 from app.core.cost_logger import Budget, family_spent, llm_row, voice_row
@@ -28,7 +28,7 @@ from app.engine.contexts import SpeakerContext
 from app.engine.evidence import analyzer_updates, apply_updates, math_updates, quote_of
 from app.engine.math_check import Claim, extract_claims, normalize, reading_of
 from app.engine.safety_guard import GuardResult, SessionSecrets, redact
-from app.engine.types import Decision, Line, RepairView, State, Step, taught_this_session
+from app.engine.types import CORRECT, Decision, Line, RepairView, State, Step, taught_this_session
 from app.models import Challenge, Family, LearningSession, LlmUsage, SafetyEvent, Turn, User
 from app.services import analyzer_worker as worker
 from app.services import views
@@ -48,14 +48,15 @@ from app.services.state import (
     save_memory,
     view,
 )
-from app.voice import VoiceError
+from app.voice import VoiceError, read_out
 
 MAX_AUDIO_BYTES = 1_000_000
 MIN_AUDIO_MS, MAX_AUDIO_MS = 400, 15_500
 STT_TIMEOUT_S = 6.0
 SPEAKER_TIMEOUT_S = 4.0
-SPEAKER_ACTIONS = {"ASK_NAIVE", "ASK_EXAMPLE", "ECHO_CHECK"}
+SPEAKER_ACTIONS = {"ASK_NAIVE", "ASK_EXAMPLE"}
 _CAUGHT_ORDER = ["na", "missed", "suspected_only", "caught_and_explained"]
+_RESTATING = {Step.REINFORCE: "reinforce", Step.QUIZ_REPAIR: "quiz_repair"}
 
 
 @dataclass
@@ -95,21 +96,22 @@ async def open_turn(app: Container, student_id: UUID, session_id: UUID, turn: Tu
         ensure_open(s)
         if (s.state, s.phase_step) not in te.TURN_STEPS:
             raise ApiError("INVALID_PHASE", {"state": s.state, "phase_step": s.phase_step})
-        expired = now() - timedelta(seconds=LOCK_EXPIRES_S)
+        locked_at = now()
+        expired = locked_at - timedelta(seconds=LOCK_EXPIRES_S)
         claimed = await db.execute(
             update(LearningSession)
             .where(
                 LearningSession.id == session_id,
                 or_(LearningSession.turn_lock_at.is_(None), LearningSession.turn_lock_at < expired),
             )
-            .values(turn_lock_at=now())
+            .values(turn_lock_at=locked_at)
         )
         if claimed.rowcount != 1:
             raise ApiError("TURN_IN_PROGRESS")
 
     queue: asyncio.Queue[Event | None] = asyncio.Queue()
     # Chạy ở task riêng: bé tắt màn hình giữa chừng thì lượt vẫn được ghi trọn vẹn
-    app.spawn(_run(app, session_id, turn, queue), "turn")
+    app.spawn(_run(app, session_id, turn, queue, locked_at), "turn")
     return _drain(queue)
 
 
@@ -123,9 +125,11 @@ async def _drain(queue: asyncio.Queue[Event | None]) -> AsyncIterator[Event]:
         yield event
 
 
-async def _run(app: Container, session_id: UUID, turn: TurnInput, queue: asyncio.Queue[Event | None]) -> None:
+async def _run(
+    app: Container, session_id: UUID, turn: TurnInput, queue: asyncio.Queue[Event | None], locked_at: datetime
+) -> None:
     try:
-        await _Processor(app, session_id, turn, queue).run()
+        await _Processor(app, session_id, turn, queue, locked_at).run()
     except Exception as exc:
         if isinstance(exc, ApiError):
             code = exc.code
@@ -135,7 +139,8 @@ async def _run(app: Container, session_id: UUID, turn: TurnInput, queue: asyncio
         line = app.stock.pick("error_sorry", turn.client_turn_id.int)
         await queue.put(("error", {"code": code, "message": line.text, "retryable": True}))
         async with app.sessionmaker.begin() as db:
-            await db.execute(update(LearningSession).where(LearningSession.id == session_id).values(turn_lock_at=None))
+            mine = (LearningSession.id == session_id, LearningSession.turn_lock_at == locked_at)
+            await db.execute(update(LearningSession).where(*mine).values(turn_lock_at=None))
     finally:
         await queue.put(None)
 
@@ -146,6 +151,7 @@ class _Processor:
     session_id: UUID
     turn: TurnInput
     queue: asyncio.Queue[Event | None]
+    locked_at: datetime
     started: float = field(default_factory=time.monotonic)
     turn_id: UUID = field(default_factory=uuid4)
     usage: list[LlmUsage] = field(default_factory=list)
@@ -191,6 +197,9 @@ class _Processor:
         quote = quote_of(guard.masked_text)
         updates = [] if kid.blocked or not kid.heard else math_updates(snap.active_concept, claims, quote, seq)
         updates += analyzer_updates(analysis, quote, seq)
+        # Bé nói lại sau khi xem thẻ: ghi đúng nguồn để câu ngắn này không thay lời giảng (`evidence.merge`)
+        if source := _RESTATING.get(snap.session.phase_step):
+            updates = [replace(u, updated_by=source) if u.status == CORRECT else u for u in updates]
         if analysis and analysis.safety:  # lời kể chuyện buồn không vào Sổ tay, vì báo cáo phụ huynh trích Sổ tay
             updates, quote = [], None
         memory = apply_updates(snap.memory, updates, self.session_id)
@@ -206,6 +215,7 @@ class _Processor:
             repair=_repair_view(snap),
             used_misconceptions=history.used_misconceptions,
             last_asked_ku=history.last_asked_ku,
+            help_streak=history.help_streak,
             last_echo_seq=history.last_echo_seq,
             quote=quote,
         )
@@ -314,7 +324,8 @@ class _Processor:
         if line.source == "template" and line.text:
             await self._say(line.text, "template", audio_ref=line.audio_ref, action=d.action)
             return
-        stock = self.app.stock.pick(line.category or "", history.next_seq, history.recent_stock)
+        seed = history.next_seq + history.past_sessions  # mỗi buổi mở đầu bằng một câu khác
+        stock = self.app.stock.pick(line.category or "", seed, history.recent_stock)
         await self._say(
             stock.text, "stock", audio_ref=self.app.stock.audio_ref(stock), action=d.action, stock_line_id=stock.id
         )
@@ -337,7 +348,7 @@ class _Processor:
             usages: list[LLMUsage] = []
             failed = False
             try:
-                async with asyncio.timeout(SPEAKER_TIMEOUT_S):
+                async with asyncio.timeout(SPEAKER_TIMEOUT_S) as limit:
                     async for sentence in speak(
                         self.app.llm,
                         system_prompt=self.app.speaker_prompt,
@@ -350,7 +361,11 @@ class _Processor:
                             category = "output_leak" if sentence.violation in ("R3", "R4") else "output_rule"
                             self._add_safety("output", "L1", category, sentence.violation, "sentence_replaced")
                             break
+                        # Thời gian dựng tiếng không tính vào hạn của LLM
+                        left = (limit.when() or 0) - (now := asyncio.get_running_loop().time)()
+                        limit.reschedule(None)
                         await self._say(sentence.text, "llm", action=d.action)
+                        limit.reschedule(now() + left)
             except (TimeoutError, LLMError) as exc:
                 failed = isinstance(exc, LLMError)
                 log.warning("speaker_fallback", session_id=self.session_id)
@@ -382,11 +397,11 @@ class _Processor:
     async def _synthesize(self, idx: int, text: str) -> None:
         voice, settings = self.app.voice, self.app.settings
         try:
-            chunks = [c async for c in voice.synthesize_stream(text, settings.voice_id)]
+            audio = await read_out(voice, text, settings.voice_id)
         except VoiceError:
             self._add_usage(voice_row(settings, "tts", voice.name, chars=len(text), status="error"))
             return  # mất tiếng thì vẫn còn chữ
-        if audio := b"".join(chunks):
+        if audio:
             self._add_usage(voice_row(settings, "tts", voice.name, chars=len(text)))
             data = {"idx": idx, "format": "mp3", "b64": base64.b64encode(audio).decode()}
             await self.emit("audio", data, keep=False)  # phát lại lượt cũ thì chỉ cần chữ
@@ -397,6 +412,8 @@ class _Processor:
         app, turn = self.app, self.turn
         async with app.sessionmaker.begin() as db:
             s = await db.get_one(LearningSession, self.session_id, with_for_update=True)
+            if s.turn_lock_at != self.locked_at:  # máy quá tải, khóa đã hết hạn và lượt gửi lại đang chạy: nhường lượt đó
+                raise ApiError("TURN_IN_PROGRESS")
             snap = await load_snapshot(db, app, s)
             # Bé có thể đã bấm thoát trong lúc Bơ nói: giữ PAUSED/ABORTED, chỉ ghi lại lượt
             moved = s.state != ctx.session.state or s.phase_step != ctx.session.phase_step
@@ -474,7 +491,8 @@ class _Processor:
             kid_turn.reply_json = {
                 "events": [*self.events, ("done", done)],
                 "asked_ku": str(asked) if asked else None,
-                "echo": bool(d.extra.get("echo")),
+                "echo": d.extra.get("echo"),
+                "help": d.extra.get("help"),
             }
         if s.cost_vnd_accum > app.settings.session_cost_warn_vnd:
             log.warning("session_cost_high", session_id=s.id, cost_vnd=float(s.cost_vnd_accum))
@@ -572,29 +590,38 @@ class _History:
     next_seq: int
     last_widget: tuple[int, int] | None
     last_asked_ku: UUID | None
+    help_streak: int
     last_echo_seq: int
     recent_stock: set[str]
-    used_misconceptions: set[UUID]
+    past_sessions: int
+    used_misconceptions: list[UUID]  # buổi gần nhất trước
 
 
 async def _history(db, s: LearningSession) -> _History:
     turns = list(await db.scalars(select(Turn).where(Turn.session_id == s.id).order_by(Turn.seq.desc()).limit(40)))
     kid = [t for t in turns if t.speaker == "kid"]
-    replies = [(t.seq, t.reply_json or {}) for t in kid]
-    widget = kid[0].widget_payload_json if kid else None
-    asked = next((r["asked_ku"] for _, r in replies if r.get("asked_ku")), None)
+    replies = [t.reply_json or {} for t in kid]
+    # Bé im lặng hay Bơ nghe chưa rõ thì chưa có lời mới: hình tô trước đó vẫn là chuyện đang nói
+    no_answer = {t.reply_to_turn_id for t in turns if t.action in ("NUDGE", "ASK_REPEAT")}
+    widget = next((t.widget_payload_json for t in kid if t.widget_payload_json or t.id not in no_answer), None)
+    asked = next((r["asked_ku"] for r in replies if r.get("asked_ku")), None)
+    others = (LearningSession.student_id == s.student_id, LearningSession.id != s.id, LearningSession.is_demo.is_(False))
+    past = 0 if s.is_demo else await db.scalar(select(func.count()).select_from(LearningSession).where(*others))
     used = await db.scalars(
         select(Challenge.misconception_id)
         .join(LearningSession, LearningSession.id == Challenge.session_id)
-        .where(LearningSession.student_id == s.student_id, Challenge.misconception_id.is_not(None))
+        .where(*others, Challenge.misconception_id.is_not(None))
+        .order_by(LearningSession.started_at.desc())
     )
     return _History(
         next_seq=turns[0].seq + 1 if turns else 1,
         last_widget=(widget["shaded"], widget["parts"]) if widget else None,
         last_asked_ku=UUID(asked) if asked else None,
-        last_echo_seq=max((seq for seq, r in replies if r.get("echo")), default=0),
+        help_streak=next((r.get("help") or 0 for t, r in zip(kid, replies, strict=True) if t.input_mode != "silence"), 0),
+        last_echo_seq=max((r["echo"] for r in replies if r.get("echo")), default=0),
         recent_stock={t.stock_line_id for t in turns[:8] if t.stock_line_id},
-        used_misconceptions=set(used),
+        past_sessions=past,
+        used_misconceptions=list(used),
     )
 
 

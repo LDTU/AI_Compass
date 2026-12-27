@@ -18,7 +18,15 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.core.llm_client import LLMClient, LLMError, LLMUsage
 from app.engine.contexts import AnalyzerContext, AnalyzerTurn, KuAlias, MathFact, McAlias
-from app.engine.math_check import Claim, child_is_right, claim_kind, match_detector, strip_accents
+from app.engine.math_check import (
+    SPELLINGS,
+    Claim,
+    child_is_right,
+    claim_kinds,
+    match_detector,
+    spelling,
+    strip_accents,
+)
 from app.engine.types import CORRECT, UNCLEAR, WRONG, Concept, KnowledgeUnit, Misconception
 
 Intent = Literal["teach", "ask_help", "agree_bo", "catch_error", "off_topic", "unclear"]
@@ -294,22 +302,32 @@ def added_words(gist: str, turn: TurnToAnalyze) -> set[str]:
 
 # Bé gọi tên trường hợp nào thì lời đó thuộc KU của trường hợp ấy (`claim_kinds`, §11.2.6), khỏi hỏi model.
 _SAME = r"(?:(?:giống|như|y chang)(?: nhau| hết)?|bằng nhau)"
+_SAME_DEN = re.compile(rf"\bcùng (?:mẫu|số (?:ở )?dưới)\b|\b(?:mẫu(?: số)?|số (?:ở |nằm )?dưới) (?:mà )?{_SAME}\b")
+# "không cùng mẫu", "đổi cho cùng mẫu rồi cộng" là nói về hai phân số KHÁC mẫu, dù có chữ "cùng mẫu"
+_OTHER_DEN = re.compile(
+    r"\b(?:khác|không cùng|không giống|chưa cùng) mẫu\b|\bmẫu(?: số)? (?:mà )?(?:khác|không giống)\b|\bquy đồng\b"
+    r"|\b(?:đổi|đưa|biến|làm (?:cho|sao))\b[^.?!]{0,30}?\b(?:cùng|giống) mẫu\b"
+)
 _NAMED = {
     "reduce": re.compile(r"\brút gọn\b"),
-    "compare_same_den": re.compile(
-        rf"\bcùng (?:mẫu|số (?:ở )?dưới)\b|\b(?:mẫu(?: số)?|số (?:ở |nằm )?dưới) (?:mà )?{_SAME}\b"
-    ),
+    "compare_same_den": _SAME_DEN,
+    "add_same_den": _SAME_DEN,
+    "sub_same_den": _SAME_DEN,
+    "add_other": _OTHER_DEN,
+    "sub_other": _OTHER_DEN,
     "compare_same_num": re.compile(
         rf"\bcùng (?:tử|số (?:ở )?trên)\b|\b(?:tử(?: số)?|số (?:ở |nằm )?trên) (?:mà )?{_SAME}\b"
     ),
 }
-_NAMED_PLAIN = {kind: re.compile(strip_accents(rx.pattern)) for kind, rx in _NAMED.items()}
+_NAMED_BY = {how: {kind: re.compile(fix(rx.pattern)) for kind, rx in _NAMED.items()} for how, fix in SPELLINGS.items()}
 
 
 def named_kinds(say: str) -> set[str]:
     say = say.lower()
-    rules = _NAMED_PLAIN if strip_accents(say) == say else _NAMED
-    return {kind for kind, rx in rules.items() if rx.search(say)}
+    rules = _NAMED_BY[spelling(say)]
+    other = {"add_other", "sub_other"}
+    rest = rules["add_other"].sub(" ", say)
+    return {kind for kind, rx in rules.items() if rx.search(say if kind in other else rest)}
 
 
 def general_form(concept: Concept, mc: Misconception) -> Misconception:
@@ -322,7 +340,7 @@ def general_form(concept: Concept, mc: Misconception) -> Misconception:
 
 
 def claims_for_ku(ku: KnowledgeUnit, claims: Sequence[Claim]) -> list[Claim]:
-    return [c for c in claims if claim_kind(c) in ku.claim_kinds]
+    return [c for c in claims if claim_kinds(c) & set(ku.claim_kinds)]
 
 
 def detect_misconception(concept: Concept, claim: Claim, ku_id: UUID | None = None) -> Misconception | None:
@@ -330,8 +348,12 @@ def detect_misconception(concept: Concept, claim: Claim, ku_id: UUID | None = No
     if child_is_right(claim) is not False:
         return None
     candidates = [m for m in concept.misconceptions if m.detector_kind and (ku_id is None or m.ku_id == ku_id)]
-    # Ưu tiên `misunderstanding` (phát biểu chung) trước `fake_fact` (một ví dụ cụ thể) để trích dẫn đúng lỗi
-    candidates.sort(key=lambda m: (m.type == "fake_fact", m.difficulty, m.code))
+    kinds = {k.id: k.claim_kinds for k in concept.kus}
+    # Ưu tiên lỗi thuộc đúng KU của mệnh đề (cộng cùng mẫu hay khác mẫu đều có thể sai kiểu cộng cả mẫu số), rồi
+    # `misunderstanding` (phát biểu chung) trước `fake_fact` (một ví dụ cụ thể) để trích dẫn đúng lỗi
+    candidates.sort(
+        key=lambda m: (claim_kinds(claim).isdisjoint(kinds[m.ku_id]), m.type == "fake_fact", m.difficulty, m.code)
+    )
     return next((m for m in candidates if match_detector(claim, m.detector_kind or "")), None)
 
 

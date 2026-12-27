@@ -30,7 +30,8 @@ def select_quiz_items(
     review: Concept | None = None,
     recent_item_ids: Collection[UUID] = (),
 ) -> list[PickedItem]:
-    """1–2 câu của khái niệm hiện tại + 1 câu ôn. Cùng đầu vào luôn cho cùng kết quả.
+    """1–2 câu của khái niệm hiện tại + 1 câu ôn (`pick_review`; không có thì thêm câu của khái niệm hiện tại).
+    Cùng đầu vào luôn cho cùng kết quả.
 
     `recent_item_ids` (câu đã ra trong 3 phiên gần nhất) đẩy câu cũ xuống sau câu mới cùng mức ưu tiên,
     để buổi thứ hai của cùng khái niệm không lặp lại y nguyên bộ câu.
@@ -74,6 +75,22 @@ def _spread_over_kus(ranked: Sequence[QuizItem], count: int, taken: Sequence[Qui
         if len(chosen) < count and item not in chosen:
             chosen.append(item)
     return chosen
+
+
+def pick_review(concept: Concept, lessons: Sequence[Concept], memory: Memory) -> Concept | None:
+    """Bài để lấy câu ôn: chỉ bài đứng trước mà bé đã dạy. Ưu tiên bài còn phần sai hoặc mờ, rồi bài tiên quyết,
+    rồi bài gần nhất. Chưa dạy bài nào thì không ôn, kẻo Bơ bí ở bài bé chưa học."""
+
+    def rank(lesson: Concept) -> tuple[bool, bool, int]:
+        fuzzy = any(status_of(memory, k.id) in (WRONG, UNCLEAR) for k in lesson.kus)
+        return (not fuzzy, lesson.id != concept.prerequisite_id, -lesson.order_index)
+
+    taught = [
+        lesson
+        for lesson in lessons
+        if lesson.order_index < concept.order_index and any(status_of(memory, k.id) != NOT_TAUGHT for k in lesson.kus)
+    ]
+    return min(taught, key=rank, default=None)
 
 
 def decide_bo_answer(item: QuizItem, memory: Memory, ku_orders: Mapping[UUID, int]) -> BoAnswer:

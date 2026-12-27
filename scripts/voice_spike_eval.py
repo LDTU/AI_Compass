@@ -1,6 +1,6 @@
 """Cổng STT Tuần 2 (§11.6.4): đo độ đúng cụm phân số và độ trễ của một nhà cung cấp.
 
-    uv run python ../scripts/voice_spike_eval.py --provider zen --samples <thư mục>
+    uv run python ../scripts/voice_spike_eval.py --provider local --samples <thư mục>
 
 Thư mục chứa `labels.csv` (file,fractions,duration_ms; fractions cách nhau bởi dấu cách, vd "1/3 1/2") và audio.
 Chỉ dùng mẫu có đồng ý `research_voice_spike`. Audio phải mã hóa khi lưu và xóa sau khi chốt cổng.
@@ -14,7 +14,6 @@ from _common import ROOT  # thêm repo vào sys.path nên phải đứng trướ
 import argparse
 import asyncio
 import csv
-import mimetypes
 import statistics
 import time
 from collections import Counter
@@ -22,16 +21,18 @@ from pathlib import Path
 
 from app.engine.math_check import normalize
 from app.voice import VoiceError, make_voice
+from fetch_voice_models import DEFAULT_DIR
 
 MIN_ACCURACY = 0.85
 MIN_SAMPLES = 30
+MIMES = {".m4a": "audio/mp4", ".mp4": "audio/mp4", ".ogg": "audio/ogg", ".mp3": "audio/mpeg", ".wav": "audio/wav"}
 
 
 async def main(args: argparse.Namespace) -> int:
     folder = args.samples.resolve()
     if ROOT in folder.parents:
         raise SystemExit("Để giọng trẻ em ngoài repo, tránh commit nhầm")
-    voice = make_voice(args.provider)
+    voice = make_voice(args.provider, DEFAULT_DIR)
     hit = total = 0
     seconds, failures = [], 0
     with (folder / "labels.csv").open(encoding="utf-8-sig") as f:
@@ -39,7 +40,7 @@ async def main(args: argparse.Namespace) -> int:
     for row in rows:
         want = Counter(row["fractions"].split())
         path = folder / row["file"]
-        mime = mimetypes.guess_type(path.name)[0] or "audio/webm"
+        mime = MIMES.get(path.suffix.lower(), "audio/webm")
         started = time.monotonic()
         try:
             result = await voice.transcribe(path.read_bytes(), mime, int(row["duration_ms"]))

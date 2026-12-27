@@ -21,8 +21,8 @@ Trong Quiz, mỗi câu đi như sau:
 ```mermaid
 stateDiagram-v2
   [*] --> QUIZ_VERIFY: Bơ đã chọn đáp án
-  QUIZ_VERIFY --> KhepCau: Bơ đúng, bé bấm "đúng" hoặc bỏ qua
-  QUIZ_VERIFY --> QUIZ_CARD: Bơ sai mà bé bấm "đúng"/bỏ qua · Bơ đúng mà bé bấm "sai"
+  QUIZ_VERIFY --> KhepCau: Bơ đúng, bé bấm "đúng"
+  QUIZ_VERIFY --> QUIZ_CARD: Bơ sai mà bé bấm "đúng" · Bơ đúng mà bé bấm "sai" · bé bấm "chưa chắc"
   QUIZ_VERIFY --> QUIZ_REPAIR: Bơ sai và bé bấm "sai" · Bơ chưa được dạy
   QUIZ_REPAIR --> QUIZ_CARD: lần đầu, đạt hay chưa đều xem thẻ
   QUIZ_CARD --> QUIZ_REPAIR: bé chưa nói lại đạt

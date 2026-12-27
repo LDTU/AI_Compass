@@ -32,7 +32,8 @@ test("gia đình mới: đăng ký, đồng ý, học trọn buổi, đọc báo
 
   for (let i = 0; i < 12 && !page.url().includes("/done"); i++) {
     const next = page.getByRole("button", { name: /^(Bơ làm đúng|Câu tiếp theo|Dạy Bơ câu này|Đã xem xong|Xem tổng kết|Để sau)$/ }).first();
-    await next.click();
+    // Bấm "Xem tổng kết" xong nút còn đó một nhịp trước khi sang màn mới: đừng đuổi theo nó
+    await Promise.race([next.click(), page.waitForURL("**/done/")]);
     await page.waitForTimeout(250);
   }
   await expect(page.getByRole("heading", { name: "Cảm ơn bạn nhỏ đã dạy Bơ!" })).toBeVisible();
@@ -103,8 +104,42 @@ test("bé kể chuyện không an toàn: dừng bài, hiện 111, báo cáo khô
   await expect(page.getByText("Đó không phải lỗi của bạn nhỏ")).toBeVisible();
   await expect(page.locator("textarea")).toHaveCount(0);
   await expect
-    .poll(async () => (await call<{ reports: { content: { safety_notice: unknown } }[] }>("GET", `/students/${studentId}/reports`, undefined, parent)).reports.map((r) => r.content.safety_notice))
+    .poll(async () => (await call<{ reports: { content: { safety_notice: unknown } | null }[] }>("GET", `/students/${studentId}/reports`, undefined, parent)).reports.map((r) => r.content?.safety_notice))
     .toEqual([null]);
+});
+
+test("con dạy sai rồi nghỉ: báo cáo nêu điều đang nhầm, buổi sau nói khác gì lần trước", async ({ page, context }) => {
+  const { kid, login, parent, studentId } = await family();
+  const leave = async () => {
+    const { session_id } = await call<{ session_id: string }>("POST", "/sessions", { concept_code: "so-sanh-phan-so" }, kid.access_token);
+    await call("POST", `/sessions/${session_id}/end`, { reason: "abandoned" }, kid.access_token);
+  };
+  await startLesson(page, kid);
+  await say(page, "chào Bơ");
+  await say(page, "1/3 lớn hơn 1/2 đó Bơ");
+  await leave();
+  await startLesson(page, kid);
+  await toChallenge(page);
+  await leave();
+  await expect.poll(async () => (await call<{ reports: unknown[] }>("GET", `/students/${studentId}/reports`, undefined, parent)).reports.length).toBe(2);
+
+  const adult = await context.newPage();
+  await adult.setViewportSize({ width: 360, height: 740 });
+  await signIn(adult, login);
+  await adult.getByRole("link", { name: "Báo cáo" }).click();
+  await expect(adult.getByText(/^So với lần trước con dạy bài này \(\d+\/\d+\): con giảng rõ thêm phần .*“So sánh hai phân số cùng tử số”/)).toBeVisible();
+  await expect(adult.getByText("Bơ hiểu lời con dạy là")).toHaveCount(0);
+  const which = adult.getByLabel("Buổi học");
+  await expect(which.locator("option").first()).toHaveText(/^So sánh phân số, \d+\/\d+ lúc \d+:\d+$/);
+  await expect(adult.getByText(/^\d+\/\d+ lúc \d+:\d+, khoảng \d+ phút, con nghỉ giữa chừng$/)).toBeVisible();
+  await which.selectOption({ index: 1 });
+  await expect(adult.getByText("Bơ hiểu lời con dạy là: Khi tử số giống nhau")).toBeVisible();
+  await expect(adult.getByText("Điều đúng là: Hai phân số có cùng tử số")).toBeVisible();
+  await expect(adult.getByText("So với lần trước")).toHaveCount(0);
+  await expect(adult.getByText("đó Bơ")).toHaveCount(0); // không in nguyên văn câu con dạy sai
+  expect(await adult.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  const { violations } = await new AxeBuilder({ page: adult }).analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
 });
 
 test("phiên trình diễn vào thẳng phần Bắt lỗi", async ({ page }) => {
@@ -113,6 +148,61 @@ test("phiên trình diễn vào thẳng phần Bắt lỗi", async ({ page }) =>
   await expect(page.getByText("Thám tử ơi")).toBeVisible();
   await button(page, "Bơ sai, vì…").click();
   await expect(page.locator("textarea")).toHaveValue("Bơ nói sai, vì ");
+});
+
+test("phím tắt sân khấu: Alt+1 điền câu mẫu, Alt+2 diễn lại từ đầu", async ({ page }) => {
+  await enter(page, (await family()).kid);
+  await button(page, /Phiên trình diễn/).click();
+  const [asked, box] = [page.getByText("Thám tử ơi"), page.locator("textarea")];
+  await expect(asked).toBeVisible();
+  // Phần nghe phím tải riêng nên có thể tới sau màn học một chút
+  const fill = () => expect(async () => {
+    await page.keyboard.press("Alt+Digit1");
+    await expect(box).toHaveValue(/^Bơ sai rồi, 1\/3 bé hơn 1\/2/, { timeout: 300 });
+  }).toPass();
+  await fill();
+  await page.keyboard.press("Alt+Digit2"); // đổi ý khi chưa gửi: câu điền sẵn không nằm lại ở lượt diễn mới
+  await expect(box).toHaveValue("");
+  await fill();
+  await expect(box).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: "Thẻ Sự Thật" })).toBeVisible();
+  await expect(page.locator("main[aria-busy=true]")).toHaveCount(0); // Bơ đang trả lời thì phím bị bỏ qua
+  await page.keyboard.press("Alt+Digit2");
+  await expect(asked).toBeVisible();
+  await expect(box).toHaveValue("");
+});
+
+test("phím tắt sân khấu không có tác dụng ở buổi học thường", async ({ page }) => {
+  await startLesson(page, (await family()).kid);
+  await toChallenge(page);
+  let opened = 0;
+  page.on("request", (r) => { if (r.method() === "POST" && r.url().endsWith("/sessions")) opened++; });
+  for (const key of ["Alt+Digit1", "Alt+Digit2"]) await page.keyboard.press(key);
+  await page.waitForTimeout(500);
+  await expect(page.locator("textarea")).toHaveValue("");
+  expect(opened).toBe(0);
+});
+
+test("tô 3/4 rồi gửi: hình còn trên màn lúc Bơ hỏi tiếp và lúc bé còn đang nghĩ, không ghi sẵn phân số", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.clock.install();
+  await startLesson(page, (await family()).kid, /Khái niệm phân số/);
+  await button(page, "Tô hình").click();
+  for (const i of [1, 2, 3]) await button(page, new RegExp(`^Phần ${i},`)).click();
+  await button(page, "Cho Bơ xem hình").click();
+  await expect(page.locator("main[aria-busy=true]")).toHaveCount(0);
+  const shape = page.getByRole("img", { name: "Hình bạn nhỏ vừa tô" });
+  await expect(shape).toBeInViewport({ ratio: 0.98 });
+  await expect(shape.locator(".bg-bo-600")).toHaveCount(3);
+  await expect(shape.locator("..").locator("..")).toHaveText("");
+  const nudged = page.waitForResponse((r) => r.url().endsWith("/turn") && r.request().postDataJSON().kind === "silence", { timeout: 25_000 }); // Bơ nói hết câu rồi mới bắt đầu đếm
+  await expect(async () => { await page.clock.runFor(9000); await expect(page.locator("main[aria-busy=true]")).toHaveCount(1, { timeout: 100 }); }).toPass(); // bé im 35 giây
+  await nudged;
+  await expect(page.locator("main[aria-busy=true]")).toHaveCount(0);
+  await expect(shape).toBeInViewport({ ratio: 0.98 });
+  await say(page, "ba phần tư");
+  await expect(shape).toHaveCount(0);
 });
 
 test("rút đồng ý thì con không vào học được nữa", async ({ page }) => {
@@ -257,7 +347,40 @@ test("điện thoại: Bơ hiểu thêm một phần thì icon Sổ tay có dấ
   await expect(button(page, "Sổ tay Bơ")).toBeVisible();
 });
 
-test("giáo viên tạo lớp rồi chép được tin nhắn mời phụ huynh", async ({ page, context }) => {
+test("hàng ký hiệu: chạm rồi gõ tiếp ngay, con trỏ không nhảy", async ({ page }) => {
+  await startLesson(page, (await family()).kid);
+  const box = page.locator("textarea");
+  await expect(button(page, "mẫu số")).toHaveCount(0); // chưa gõ thì chưa chiếm chỗ
+  await box.fill("1");
+  await button(page, "/").click();
+  await page.keyboard.type("3");
+  await button(page, "<").click();
+  await page.keyboard.type("1/2 ");
+  await button(page, "vì").click();
+  await expect(box).toHaveValue("1/3 < 1/2 vì ");
+  await expect(box).toBeFocused();
+});
+
+test("bé bí trên máy nhỏ: lần đầu có gợi ý, lần sau có thanh phân số, phần cuối lời Bơ luôn trong màn", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await startLesson(page, (await family()).kid);
+  const stage = page.getByRole("region", { name: "Dạy Bơ" });
+  const spoken = stage.locator("[aria-live=polite] p");
+  const endInView = () => expect.poll(async () => {
+    const [box, line] = [await stage.boundingBox(), await spoken.last().boundingBox()];
+    return !!box && !!line && line.y + line.height <= box.y + box.height + 1 && line.y >= box.y - line.height;
+  }).toBe(true);
+  await say(page, "con không biết");
+  await expect(spoken.filter({ hasText: "Sổ tay ghi nè" })).toBeVisible();
+  await expect(spoken.last()).toHaveText(/giống mẫu số thì mình xem số nào/, { timeout: 15_000 }); // Bơ hỏi lại câu đang hỏi
+  await endInView();
+  await say(page, "em chịu");
+  await expect(button(page, "Cho Bơ xem hình")).toBeVisible();
+  await expect(spoken.last()).toHaveText(/tô/);
+  await endInView();
+});
+
+test("giáo viên tạo lớp rồi chép được tin nhắn giao bài cho phụ huynh", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/register/");
   await page.getByLabel("Bạn là").selectOption("teacher");
@@ -268,11 +391,21 @@ test("giáo viên tạo lớp rồi chép được tin nhắn mời phụ huynh"
   await button(page, "Tạo tài khoản").click();
   await page.getByLabel("Thêm lớp").fill("4A3");
   await button(page, "Tạo lớp").click();
-  await button(page, "Chép tin nhắn mời phụ huynh").click();
-  await expect(page.getByRole("status")).toContainText("Đã chép");
+  const copied = async () => {
+    await button(page, "Chép tin nhắn mời phụ huynh").click();
+    await expect(page.getByRole("status")).toContainText("Đã chép");
+    return page.evaluate(() => navigator.clipboard.readText());
+  };
+  const lesson = page.getByLabel("Bài lớp vừa học");
+  await expect(lesson).toHaveValue("");
+  const home = new URL("/", page.url()).href;
   const code = (await page.locator("strong").textContent())!;
-  const sent = await page.evaluate(() => navigator.clipboard.readText());
-  for (const part of ["lớp 4A3", code, "Cô Hoa", new URL("/", page.url()).href]) expect(sent).toContain(part);
+  const general = await copied();
+  for (const part of ["lớp 4A3", code, "Cô Hoa", `${home} `]) expect(general).toContain(part);
+  await lesson.selectOption("So sánh phân số");
+  await expect(page.getByLabel("Tin nhắn mời")).toHaveCount(0); // tin cũ không còn khớp với bài đang chọn
+  const sent = await copied();
+  for (const part of ["bài “So sánh phân số”", `${home}?bai=so-sanh-phan-so `]) expect(sent).toContain(part);
   await expect(page.getByText(sent.split("\n")[0]!)).toBeVisible();
 
   // Máy không cho chép (trình duyệt trong Zalo): vẫn đưa tin nhắn ra để chép tay
@@ -282,6 +415,34 @@ test("giáo viên tạo lớp rồi chép được tin nhắn mời phụ huynh"
   await expect(page.getByText(sent.split("\n")[0]!)).toBeVisible();
   const { violations } = await new AxeBuilder({ page }).analyze();
   expect(violations.map((v) => v.id)).toEqual([]);
+
+  // Không tải được danh sách bài: mất ô chọn, tin nhắn chung vẫn chép được
+  await page.route("**/topics*", (route) => route.abort());
+  await page.reload();
+  expect(await copied()).toBe(general);
+  await expect(lesson).toHaveCount(0);
+});
+
+test("mở link giao bài: bài đó đứng đầu màn chọn bài, các bài khác vẫn mở được", async ({ page }) => {
+  const { kid } = await family();
+  const lessons = page.getByRole("listitem");
+  const follow = async (code: string) => {
+    await page.goto(`/?bai=${code}`);
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("hta.lesson"))).toBe(code);
+    await enter(page, kid);
+    await expect(lessons).toHaveCount(6);
+  };
+  await follow("so-sanh-phan-so");
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText(["Bài thầy cô giao", "Bài khác"]);
+  await expect(lessons.nth(0)).toContainText("So sánh phân số");
+  await expect(lessons.nth(1)).toContainText("Khái niệm phân số");
+  for (const lesson of await lessons.getByRole("button").all()) await expect(lesson).toBeEnabled();
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
+
+  await follow("bai-khong-co");
+  await expect(page.getByRole("heading", { level: 2 })).toHaveCount(0);
+  await expect(lessons.nth(0)).toContainText("Khái niệm phân số");
 });
 
 test("trang đầu: trả lời xong thấy Thẻ Sự Thật, xem được báo cáo mẫu khi chưa có tài khoản", async ({ page }) => {

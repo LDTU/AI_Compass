@@ -33,7 +33,8 @@ MAX_MISCONCEPTIONS = 9  # alias M1..M9 của Analyzer
 STOCK_MINIMUM = {
     "filler": 6, "phase_teaching_intro": 3, "ask_repeat": 6, "ask_rephrase": 2, "nudge": 4, "pause_bye": 1, "ask_example": 6,
     "ask_naive_generic": 6, "ask_widget_meaning": 2, "echo_check": 3, "redirect": 6, "redirect_firm": 2,
-    "refuse_help": 4, "safety_pii": 3, "safety_distress": 1, "safety_abuse": 1, "praise_ack": 8,
+    "refuse_help": 4, "stuck_hint": 2, "stuck_draw": 2, "stuck_next": 2,
+    "safety_pii": 3, "safety_distress": 1, "safety_abuse": 1, "praise_ack": 8,
     "challenge_announce": 3, "challenge_probe": 4, "truth_card_lead": 3, "reinforce_prompt": 3, "reinforce_retry": 2,
     "hint_review": 3, "quiz_intro": 3, "quiz_react_correct": 2, "quiz_react_bo_right": 2, "quiz_react_wrong": 2,
     "quiz_react_check_card": 2, "quiz_teach_now": 2, "quiz_move_on": 2, "repair_retry": 2, "repair_restate": 2,
@@ -145,7 +146,7 @@ def audit_bundle(b: Bundle) -> list[Finding]:
         if card.reinforce_widget_json and card.reinforce_widget_json.target_shaded > card.reinforce_widget_json.parts:
             fail("A9", where, "tô nhiều hơn số phần")
         if "chờ" in card.source_ref:
-            warn("A8", where, "source_ref chưa có số trang")
+            warn("A8", where, "số trang SGK chờ ghi hoặc đối chiếu")
 
     for q in b.quiz_items:
         where = q.quiz_item_id

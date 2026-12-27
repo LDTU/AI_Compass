@@ -2,6 +2,9 @@
 import { auth, type Auth } from "./schemas";
 
 const KEY = "hta.auth";
+/** Buổi vừa học xong và bài đang mở: của riêng một hồ sơ, đổi người dùng thì bỏ. */
+export const DONE = "hta.done";
+export const OPEN = "hta.open";
 let current: Auth | null | undefined;
 const listeners = new Set<() => void>();
 
@@ -28,6 +31,7 @@ export function setAuth(value: Auth | null): void {
   try {
     if (value) sessionStorage.setItem(KEY, JSON.stringify({ ...value, expires_at: Date.now() + value.expires_in * 1000 }));
     else sessionStorage.removeItem(KEY);
+    for (const key of [DONE, OPEN]) sessionStorage.removeItem(key);
   } catch {
     // vẫn dùng được trong bộ nhớ
   }

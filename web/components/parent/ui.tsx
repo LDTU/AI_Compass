@@ -53,6 +53,7 @@ export const toFamily = { href: "/family/", label: adult.toFamily };
 export const goTo = (id: string) => document.getElementById(id)?.focus();
 
 export const day = (iso: string) => new Date(iso).toLocaleDateString("vi-VN");
+export const shortDay = (iso: string) => new Date(iso).toLocaleDateString("vi-VN", { day: "numeric", month: "numeric" });
 
 export function Problem({ error }: { error: unknown }) {
   if (!error) return null;

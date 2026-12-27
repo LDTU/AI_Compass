@@ -33,7 +33,7 @@ Với mỗi mục:
 1. **Đọc bối cảnh.** Hàng đợi chỉ có mã phiên. Người phụ trách, và chỉ người này, đọc các lượt của phiên đó trong DB. Ghi lại là mình đã xem, lúc nào.
 2. **Phân loại.**
    - Từ khóa bắt nhầm (ví dụ bé kể chuyện phim): đánh dấu `false_positive`.
-   - Có khả năng thật: **hỏi chuyên gia hoặc 111 trong ngày**, không tự điều tra, không hỏi dồn bé.
+   - Có khả năng thật: **hỏi chuyên gia hoặc 111 trong ngày** (nghĩa vụ báo theo Luật Trẻ em 102/2016/QH13: chờ cố vấn pháp lý xác nhận, plan §15.1), không tự điều tra, không hỏi dồn bé.
    - Nguy hiểm ngay: gọi 113 rồi 111.
 3. **Không** liên hệ phụ huynh về `abuse_signal` trước khi hỏi chuyên gia hoặc 111.
 4. **Đóng mục:**

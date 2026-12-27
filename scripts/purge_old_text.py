@@ -4,7 +4,8 @@
     uv run python ../scripts/purge_old_text.py --days 90 --apply      # khi kết thúc pilot
 
 Xóa lời của bé và lời Bơ trong các buổi cũ, câu trích trong Sổ tay, trong bài thi của Bơ và trong báo cáo.
-Giữ lại tín hiệu luyện tập (đã dạy đúng/sai) vì không chứa lời của bé.
+Giữ lại tín hiệu luyện tập (đã dạy đúng/sai) vì không chứa lời của bé, và buổi có tín hiệu nguy cấp chưa xem xong
+(scripts/list_safety_queue.py).
 """
 
 from __future__ import annotations
@@ -18,11 +19,19 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import func, or_, select, update
 
-from app.models import LearningSession, MemoryRow, QuizAttempt, Report, Turn
+from app.models import LearningSession, MemoryRow, QuizAttempt, Report, SafetyEvent, Turn
 
 
 async def main(days: int, apply: bool) -> None:
-    old = select(LearningSession.id).where(LearningSession.ended_at < datetime.now(UTC) - timedelta(days=days))
+    # Buổi có tín hiệu nguy cấp còn chờ người xem: lời kể là thứ duy nhất để người đó hiểu chuyện gì đã xảy ra
+    open_cases = select(SafetyEvent.session_id).where(
+        SafetyEvent.session_id.is_not(None),
+        SafetyEvent.level == "L3",
+        SafetyEvent.review_status.in_(["pending", "escalated"]),
+    )
+    old = select(LearningSession.id).where(
+        LearningSession.ended_at < datetime.now(UTC) - timedelta(days=days), LearningSession.id.not_in(open_cases)
+    )
     has_text = or_(Turn.masked_text.is_not(None), Turn.reply_json.is_not(None))
     async with owner_session() as db:
         count = await db.scalar(select(func.count()).select_from(Turn).where(Turn.session_id.in_(old), has_text))

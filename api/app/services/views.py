@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from app.engine.stock_lines import StockLibrary, StockLine, card_audio_ref, misconception_audio_ref
@@ -9,6 +10,7 @@ from app.engine.types import CORRECT, NOT_TAUGHT, Concept, KnowledgeCard, Memory
 from app.models import QuizAttempt
 from app.services.state import Snapshot
 
+_PENDING = re.compile(r"\s*\(chờ [^)]*\)")  # ghi chú cho giáo viên duyệt nội dung, không phải cho bé
 DISPLAY = {NOT_TAUGHT: "chua_hoc", CORRECT: "bo_da_hieu"}  # sai và mờ đều hiện "đang mờ": không lộ, không chê
 
 
@@ -41,7 +43,7 @@ def truth_card(card: KnowledgeCard) -> dict[str, Any]:
         "rule_text": card.rule_text,
         "example_text": card.example_text,
         "common_trap": card.common_trap,
-        "source_ref": card.source_ref,
+        "source_ref": _PENDING.sub("", card.source_ref),
         "audio_ref": card_audio_ref(card.code),
         "reinforce_widget": dict(card.reinforce_widget) if card.reinforce_widget else None,
     }

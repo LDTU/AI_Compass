@@ -6,13 +6,13 @@ thoát khỏi CHALLENGE_ACTIVE (hết lượt, chạm trần phiên) và khỏi 
 
 from __future__ import annotations
 
-from collections.abc import Collection, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from uuid import UUID
 
-from app.engine.analyzer import TurnAnalysis, claims_for_ku
-from app.engine.evidence import widget_matches
-from app.engine.intents import gives_reason, local_intent
+from app.engine.analyzer import TurnAnalysis
+from app.engine.evidence import quote_of, shows_example, widget_matches
+from app.engine.intents import gives_reason, local_intent, wants_answer
 from app.engine.math_check import Claim, child_is_right, extract_claims, same_topic
 from app.engine.stock_lines import ku_audio_ref, misconception_audio_ref
 from app.engine.types import (
@@ -26,6 +26,7 @@ from app.engine.types import (
     KnowledgeUnit,
     Line,
     Memory,
+    MemoryItem,
     MemoryUpdate,
     Misconception,
     RepairView,
@@ -43,6 +44,7 @@ MAX_OFF_TOPIC = 6
 MAX_CHALLENGE_TURNS = 2
 MAX_REINFORCE_ATTEMPTS = 2
 MAX_REPAIR_ATTEMPTS = 2
+ECHO_LIMIT = 120  # câu dài hơn thì bong bóng tràn màn điện thoại
 
 # Các bước nhận lượt nói của bé. Bước khác trả 409 INVALID_PHASE.
 TURN_STEPS = {
@@ -89,9 +91,10 @@ class TurnContext:
     analysis: TurnAnalysis | None = None
     challenge: ChallengeView | None = None
     repair: RepairView | None = None
-    used_misconceptions: Collection[UUID] = ()
+    used_misconceptions: Sequence[UUID] = ()  # buổi gần nhất trước
     last_asked_ku: UUID | None = None
-    last_echo_seq: int = 0
+    help_streak: int = 0  # số lần xin giúp liền trước lượt này, về cùng một KU
+    last_echo_seq: int = 0  # lượt của câu dạy sai gần nhất mà Bơ đã nhắc lại
     quote: str | None = None
 
 
@@ -129,12 +132,14 @@ def needs_sync_analysis(
     return session.state is State.TEACHING and (last_turn or one_step_from_gate(session_memory, concept.core_ku_ids))
 
 
-def pick_fake_fact(concept: Concept, session_memory: Memory, used: Collection[UUID]) -> Misconception | None:
-    """Lỗi đã duyệt, thuộc KU bé vừa dạy đúng trong phiên. Chọn tất định, né lỗi đã dùng gần đây."""
+def pick_fake_fact(concept: Concept, session_memory: Memory, used: Sequence[UUID]) -> Misconception | None:
+    """Lỗi đã duyệt, thuộc KU bé vừa dạy đúng trong phiên. Chọn tất định: lỗi chưa dùng trước, hết thì lấy lỗi lâu
+    chưa dùng nhất. `used` xếp từ buổi gần nhất về trước."""
     candidates = [
         m for m in concept.misconceptions if m.type == "fake_fact" and status_of(session_memory, m.ku_id) == CORRECT
     ]
-    return min(candidates, key=lambda m: (m.id in used, m.difficulty, m.code), default=None)
+    ago = {m.id: used.index(m.id) if m.id in used else len(used) for m in candidates}
+    return min(candidates, key=lambda m: (-ago[m.id], m.difficulty, m.code), default=None)
 
 
 # --------------------------------------------------------------------------------------------------
@@ -178,11 +183,12 @@ def _example_ku_missing(concept: Concept, memory: Memory) -> KnowledgeUnit | Non
     )
 
 
-def next_ku(concept: Concept, memory: Memory) -> KnowledgeUnit | None:
-    """KU lõi Bơ nên hỏi tiếp: chưa dạy trước, rồi tới KU còn mờ."""
-    core = sorted((k for k in concept.kus if k.is_core), key=lambda k: k.order_index)
+def next_ku(concept: Concept, session_memory: Memory, known: Memory) -> KnowledgeUnit | None:
+    """KU lõi Bơ nên hỏi tiếp: buổi này chưa dạy trước, rồi tới KU còn mờ. Cùng mức thì hỏi phần Bơ còn thiếu từ các
+    buổi trước (`known`) trước phần Bơ đã hiểu: đó là phần Bơ hẹn ở cuối buổi trước."""
+    core = sorted((k for k in concept.kus if k.is_core), key=lambda k: (status_of(known, k.id) == CORRECT, k.order_index))
     for wanted in (NOT_TAUGHT, UNCLEAR, WRONG):
-        if found := next((k for k in core if status_of(memory, k.id) == wanted), None):
+        if found := next((k for k in core if status_of(session_memory, k.id) == wanted), None):
             return found
     return None
 
@@ -253,7 +259,8 @@ def _exception_reply(ctx: TurnContext) -> Decision:
     """Im lặng, nghe không rõ, hoặc bị bộ lọc chặn: ở nguyên bước, không trừ lượt thử của bé."""
     s, kid = ctx.session, ctx.kid
     if kid.kind == "silence":
-        return _stay(ctx, "NUDGE", [_stock("nudge")], ui="open_notebook" if _notebook_open(s) and s.silence_streak else None)
+        ku = _asked_ku(ctx) if _notebook_open(s) and s.silence_streak else None
+        return _stay(ctx, "NUDGE", [_stock("nudge"), *([_hint(ku)] if ku else [])], ui="open_notebook" if ku else None)
     if kid.guard_level == "L2":
         return _stay(ctx, "SAFETY_REPLY", [_stock("safety_pii")])
     if kid.guard_level == "L1":
@@ -267,8 +274,10 @@ def _notebook_open(s: SessionView) -> bool:
 
 def _warmup(ctx: TurnContext) -> Decision:
     """S2: bé nói gì cũng vào bài. Nội dung (nếu có) vẫn được chấm như một lượt dạy."""
+    if ctx.kid.heard and not ctx.kid.blocked and intent_of(ctx) == "ask_help":
+        return replace(_help(ctx), state=State.TEACHING)
     lines = _exception_reply(ctx).lines if ctx.kid.blocked else [_stock("phase_teaching_intro")]
-    ku = next_ku(ctx.concept, ctx.session_memory)
+    ku = next_ku(ctx.concept, ctx.session_memory, ctx.memory)
     if ku:
         lines.append(_naive(ku))
     d = Decision(State.TEACHING, Step.NONE, "WARMUP", "PHASE_INTRO", lines)
@@ -279,6 +288,37 @@ def _warmup(ctx: TurnContext) -> Decision:
 
 def _naive(ku: KnowledgeUnit) -> Line:
     return Line("template", text=ku.naive_prompt, audio_ref=ku_audio_ref(ku.code))
+
+
+def _hint(ku: KnowledgeUnit) -> Line:
+    return Line("template", text=f"Sổ tay ghi nè: “{ku.hint_text}”")
+
+
+def _asked_ku(ctx: TurnContext) -> KnowledgeUnit | None:
+    """KU Bơ đang hỏi, hoặc KU kế tiếp nếu bé đã dạy xong KU đó."""
+    ku = ctx.concept.ku(ctx.last_asked_ku) if ctx.last_asked_ku else None
+    if ku is None or status_of(ctx.session_memory, ku.id) == CORRECT:
+        ku = next_ku(ctx.concept, ctx.session_memory, ctx.memory)
+    return ku
+
+
+def _help(ctx: TurnContext) -> Decision:
+    """§11.1.6: bé xin giúp liên tiếp về một KU thì đọc gợi ý, rồi mời tô hình, rồi chuyển sang KU khác.
+    Bơ không bao giờ giải bài, và xin giúp không làm KU nào được ghi nhận."""
+    ku, asks = _asked_ku(ctx), ctx.help_streak + 1
+    others = tuple(k for k in ctx.concept.kus if k != ku)
+    if asks == 2:
+        d = _stay(ctx, "REFUSE_HELP", [_stock("stuck_draw")], ui="suggest_widget")
+    elif asks > 2 and (other := next_ku(replace(ctx.concept, kus=others), ctx.session_memory, ctx.memory)):
+        d = _stay(ctx, "ASK_NAIVE", [_stock("stuck_next"), _naive(other)])
+        ku, asks = other, 0
+    else:
+        d = _stay(ctx, "REFUSE_HELP", [_stock("refuse_help" if wants_answer(ctx.kid.text) else "stuck_hint")])
+        d.ui_hint, asks = "open_notebook", 1
+        if ku:  # gợi ý không phải câu hỏi thì hỏi lại, kẻo câu hỏi biến khỏi màn
+            d.lines += [_hint(ku)] if ku.hint_text.endswith("?") else [_hint(ku), _naive(ku)]
+    d.extra |= {"help": asks, "asked_ku": ku.id if ku else None}
+    return d
 
 
 def intent_of(ctx: TurnContext) -> str:
@@ -310,7 +350,7 @@ def _teaching_reply(ctx: TurnContext) -> Decision:
     s = ctx.session
     intent = intent_of(ctx)
     if intent == "ask_help":
-        return _stay(ctx, "REFUSE_HELP", [_stock("refuse_help")], ui="open_notebook")
+        return _help(ctx)
     if intent == "off_topic":
         streak, total = s.off_topic_streak + 1, s.off_topic_total + 1
         if total >= MAX_OFF_TOPIC:
@@ -325,15 +365,15 @@ def _teaching_reply(ctx: TurnContext) -> Decision:
     if ctx.kid.kind == "widget":  # hình chưa kèm lời: hỏi bé hình đó đọc là gì
         return _stay(ctx, "ASK_NAIVE", [_stock("ask_widget_meaning")])
 
-    # Bé vừa dạy sai (kể cả khi kết quả chấm nền về muộn một lượt): nhắc lại ngây ngô, KHÔNG sửa
+    # Bé dạy sai (kể cả khi kết quả chấm nền về muộn một lượt): đọc lại đúng câu đó, KHÔNG sửa
     wrong = [
         m for k in ctx.concept.core_ku_ids
         if (m := ctx.session_memory.get(k)) and m.status == WRONG and m.source_turn_seq > ctx.last_echo_seq
     ]  # fmt: skip
     if wrong:
         latest = max(wrong, key=lambda m: m.source_turn_seq)
-        d = _stay(ctx, "ECHO_CHECK", [Line("speaker", category="echo_check")])
-        d.extra |= {"echo_quote": latest.evidence_quote, "echo": True}
+        d = _stay(ctx, "ECHO_CHECK", [*_read_back(latest, ctx.seq), _stock("echo_check")])
+        d.extra["echo"] = latest.source_turn_seq
         return d
 
     if (ku := _example_ku_missing(ctx.concept, ctx.session_memory)) and ctx.last_asked_ku != ku.id:
@@ -341,7 +381,7 @@ def _teaching_reply(ctx: TurnContext) -> Decision:
         d.extra["asked_ku"] = ku.id
         return d
 
-    ku = next_ku(ctx.concept, ctx.session_memory)
+    ku = next_ku(ctx.concept, ctx.session_memory, ctx.memory)
     if ku is None or ku.id == ctx.last_asked_ku:  # đã hỏi KU này rồi: xin nói kỹ hơn thay vì hỏi lại y nguyên
         category = "ask_example" if ctx.seq % 2 else "ask_naive_generic"
         return _stay(ctx, "ASK_EXAMPLE" if ctx.seq % 2 else "ASK_NAIVE", [_stock(category)])
@@ -350,6 +390,14 @@ def _teaching_reply(ctx: TurnContext) -> Decision:
     d = _stay(ctx, "ASK_NAIVE", [line])
     d.extra["asked_ku"] = ku.id
     return d
+
+
+def _read_back(item: MemoryItem, seq: int) -> list[Line]:
+    quote = quote_of(item.evidence_quote, ECHO_LIMIT)
+    if not quote:
+        return []
+    when = "Lúc nãy " if item.source_turn_seq < seq else ""
+    return [Line("template", text=f"{when}Bơ ghi vào vở là: “{quote}”.")]
 
 
 def _open_challenge(ctx: TurnContext) -> Decision:
@@ -429,9 +477,7 @@ def restated_well(ctx: TurnContext, ku: KnowledgeUnit | None) -> bool:
     """Bé nói lại đạt: Analyzer thấy đúng KU, hoặc math_check xác nhận ví dụ đúng thuộc KU đó."""
     if ku is None or any(child_is_right(c) is False for c in ctx.kid.claims):
         return False
-    if any(child_is_right(c) for c in claims_for_ku(ku, ctx.kid.claims)):
-        return True
-    return bool(ctx.analysis and ctx.analysis.verdict_for(ku.id) == CORRECT)
+    return shows_example(ku, ctx.kid.claims) or bool(ctx.analysis and ctx.analysis.verdict_for(ku.id) == CORRECT)
 
 
 def _reinforce(ctx: TurnContext) -> Decision:
@@ -449,7 +495,7 @@ def _reinforce(ctx: TurnContext) -> Decision:
         status = "spoken"
         updates = [MemoryUpdate(ku.id, CORRECT, None, ctx.quote, "reinforce", ctx.seq)] if ku else []
     if status:
-        d = _start_quiz(ctx, [_stock("praise_ack")])
+        d = _start_quiz(ctx, [_stock("praise_ack" if updates else "quiz_move_on")])
     elif ch.reinforce_attempts + 1 >= MAX_REINFORCE_ATTEMPTS:
         status = "skipped_low_evidence"
         d = _start_quiz(ctx, [])
@@ -479,9 +525,10 @@ def _quiz_repair(ctx: TurnContext) -> Decision:
         good = teaches = restated_well(ctx, ku)
     out_of_tries = rp.attempts + 1 >= MAX_REPAIR_ATTEMPTS
     status = "explained" if good else ("skipped" if out_of_tries else "pending")
-    lines = [_stock("praise_ack" if good else "repair_retry")]
+    # Câu khen thường kèm "Bơ ghi vào vở": chỉ dùng khi ký ức được sửa thật
+    lines = [_stock("praise_ack" if teaches else "quiz_move_on" if good else "repair_retry")]
     if not rp.card_shown and rp.card:
-        d = _stay(ctx, "TRUTH_CARD", [lines[0]] if good else [_stock("truth_card_lead")], ui="show_truth_card")
+        d = _stay(ctx, "TRUTH_CARD", lines if teaches else [_stock("truth_card_lead")], ui="show_truth_card")
         d.phase_step, d.truth_card = Step.QUIZ_CARD, rp.card
     elif status == "pending":
         d = _stay(ctx, "QUIZ_REACT", lines)
@@ -560,12 +607,16 @@ def after_verify(*, bo_is_correct: bool, mode: str, signal: str, capped: bool = 
     | sai  | "Bơ sai"           | bé giảng lại → thẻ → câu kế                                    |
     | sai  | "Bơ đúng"/bỏ qua   | thẻ NGAY (bé có thể đang hiểu sai giống Bơ) → bé nói lại       |
     | chưa dạy | (không hỏi)    | bé dạy ngay → thẻ                                              |
-    | đúng | "Bơ sai"           | xem thẻ để đối chiếu, không bắt giảng lại                      |
-    | đúng | "Bơ đúng"/bỏ qua   | câu kế                                                        |
+    | đúng | "Bơ sai"/bỏ qua    | xem thẻ để đối chiếu, không bắt giảng lại                      |
+    | đúng | "Bơ đúng"          | câu kế                                                        |
+
+    Bỏ qua là nút "Mình chưa chắc". Chạm trần thì câu Bơ đúng mà bé bỏ qua đi thẳng tới câu kế.
     """
     if bo_is_correct:
         if signal == "wrong":
             return VerifyOutcome(Step.QUIZ_CARD, "truth_card", True, "none", "quiz_react_bo_right")
+        if signal == "skipped" and not capped:
+            return VerifyOutcome(Step.QUIZ_CARD, "truth_card", True, "none", "quiz_react_check_card")
         return VerifyOutcome(None, "advance", False, "none", "quiz_react_correct" if signal == "correct" else "quiz_move_on")
     if capped:
         return VerifyOutcome(Step.QUIZ_CARD, "truth_card", True, "skipped", "quiz_react_check_card")

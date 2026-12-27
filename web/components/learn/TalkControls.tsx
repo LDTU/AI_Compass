@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { vi } from "@/copy/vi";
+import { DEMO } from "@/lib/api";
 import { useTalk } from "@/lib/audio";
 import { inAppBrowser } from "@/lib/browser";
 import { checkMic, micDenied, useMic } from "@/lib/mic";
@@ -13,6 +15,7 @@ import { PttButton } from "./PttButton";
 
 type Mode = "voice" | "text" | "widget";
 const IDLE_MS = 35_000;
+const FillKey = dynamic(() => import("./DemoKeys").then((m) => m.FillKey), { ssr: false });
 
 /** `claimed`: Bơ đã nói tới câu cần bắt lỗi chưa, có rồi mới mời bé chọn đúng hay sai. */
 export function TalkControls({ onAttend, claimed }: { onAttend: (on: boolean) => void; claimed: boolean }) {
@@ -50,6 +53,7 @@ export function TalkControls({ onAttend, claimed }: { onAttend: (on: boolean) =>
     go({ kind: "utterance", text: value });
   }
   function start(opening: string) {
+    if (mic.status === "ask") useMic.setState({ status: "off" }); // Alt+1 lúc máy còn đang hỏi micro: gõ chữ luôn
     setPicked("text");
     setText(opening);
     requestAnimationFrame(() => input.current?.focus());
@@ -69,6 +73,7 @@ export function TalkControls({ onAttend, claimed }: { onAttend: (on: boolean) =>
 
   return (
     <div className="flex flex-col gap-3">
+      {DEMO && session?.is_demo && step === "CHALLENGE_ACTIVE" && <FillKey fill={start} />}
       {voiceAllowed && mic.denied && <Notice>{vi.mic.denied}</Notice>}
       {step === "CHALLENGE_ACTIVE" && mode !== "widget" && text === "" && (
         <div className={cx("flex flex-wrap justify-center gap-3", !claimed && "invisible")}>
@@ -77,7 +82,8 @@ export function TalkControls({ onAttend, claimed }: { onAttend: (on: boolean) =>
         </div>
       )}
       {mode === "text" && (
-        <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+        <form className="group flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+          {(step !== "CHALLENGE_ACTIVE" || text !== "") && <Symbols input={input} onType={setText} />}
           <textarea
             ref={input}
             value={text}
@@ -90,7 +96,7 @@ export function TalkControls({ onAttend, claimed }: { onAttend: (on: boolean) =>
             onBlur={() => onAttend(false)}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } }}
-            className="min-h-14 flex-1 resize-none rounded-card border-2 border-line-strong bg-white px-4 py-3 text-kid placeholder:text-ink-soft"
+            className="min-h-14 min-w-0 flex-1 resize-none rounded-card border-2 border-line-strong bg-white px-4 py-3 text-kid placeholder:text-ink-soft"
           />
           <Button type="submit" size="icon" icon="send" aria-label={t.send} isDisabled={!!busy || !text.trim()} />
         </form>
@@ -121,6 +127,34 @@ export function TalkControls({ onAttend, claimed }: { onAttend: (on: boolean) =>
         <div className="flex justify-center gap-6 typing:hidden">{switches}</div>
       )}
       <MicSheet open={voiceAllowed && mic.status === "ask"} onClose={(ok) => useMic.setState({ status: ok ? "ok" : "off" })} onDenied={micDenied} />
+    </div>
+  );
+}
+
+const SIGNS = ["/", ">", "<", "=", "+", "−"];
+
+/** Bàn phím điện thoại giấu ký hiệu toán ở trang khác. Chỉ hiện lúc bé đang gõ; là chữ để ghép câu, không gợi ý bé nên nói gì. */
+function Symbols({ input, onType }: { input: RefObject<HTMLTextAreaElement | null>; onType: (text: string) => void }) {
+  function put(piece: string) {
+    const box = input.current!;
+    let [from, to] = [box.selectionStart, box.selectionEnd];
+    const slash = piece === "/";
+    if (slash) while (box.value[from - 1] === " ") from--;
+    else while (box.value[to] === " ") to++;
+    const added = slash ? piece : `${from && box.value[from - 1] !== " " ? " " : ""}${piece} `;
+    if (box.value.length - (to - from) + added.length > box.maxLength) return;
+    box.setRangeText(added, from, to, "end"); // sửa thẳng trong ô: con trỏ đứng đúng chỗ ngay, gõ tiếp nhanh không bị nhảy
+    onType(box.value);
+    box.focus();
+  }
+  return (
+    <div role="group" aria-label={vi.learn.symbols} className="hidden w-full gap-1.5 overflow-x-auto p-0.5 group-focus-within:flex">
+      {[...SIGNS, ...vi.learn.terms].map((piece) => (
+        // Giữ con trỏ ở ô gõ, không thì bàn phím ảo cụp xuống rồi bật lên sau mỗi lần chạm
+        <button key={piece} type="button" onPointerDown={(e) => e.preventDefault()} onClick={() => put(piece)} className="min-h-touch min-w-touch shrink-0 rounded-field border-2 border-line-strong bg-paper px-2 text-kid font-bold active:bg-line">
+          {piece}
+        </button>
+      ))}
     </div>
   );
 }

@@ -218,3 +218,225 @@
     - { id: A, text: "8/10 rút gọn thành 4/5", maps_to_misconception_id: null }
     - { id: B, text: "8/10 rút gọn thành 6/8", maps_to_misconception_id: misc_bn_rut_gon_bang_tru }
     - { id: C, text: "Bơ chưa được dạy phần này", maps_to_misconception_id: not_taught }
+
+- quiz_item_id: q_qd_y_nghia_01
+  concept_id: quy-dong-mau-so
+  question_text: "Đổi 1/2 cái bánh thành 3/6 cái bánh. Cách viết nào đúng?"
+  required_ku_ids: [ku_qd_y_nghia]
+  correct_option_id: B
+  not_taught_option_id: C
+  difficulty: 1
+  options:
+    - { id: A, text: "3/6 > 1/2", maps_to_misconception_id: misc_qd_doi_gia_tri }
+    - { id: B, text: "3/6 = 1/2", maps_to_misconception_id: null }
+    - { id: C, text: "Bơ chưa được dạy phần này", maps_to_misconception_id: not_taught }
+
+- quiz_item_id: q_qd_y_nghia_02
+  concept_id: quy-dong-mau-so
+  question_text: "Quy đồng mẫu số xong thì hai phân số thế nào?"
+  required_ku_ids: [ku_qd_y_nghia]
+  correct_option_id: A
+  not_taught_option_id: C
+  difficulty: 2
+  options:
+    - { id: A, text: "Cùng mẫu số, mỗi phân số vẫn bằng lúc đầu", maps_to_misconception_id: null }
+    - { id: B, text: "Cùng mẫu số, phân số nào cũng lớn hơn lúc đầu", maps_to_misconception_id: misc_qd_doi_gia_tri }
+    - { id: C, text: "Bơ chưa được dạy phần này", maps_to_misconception_id: not_taught }
+
+- quiz_item_id: q_qd_mau_chung_01
+  concept_id: quy-dong-mau-so
+  question_text: "Quy đồng 2/5 và 3/10 thì chọn mẫu số chung là số nào?"
+  required_ku_ids: [ku_qd_mau_chung]
+  correct_option_id: A
+  not_taught_option_id: D
+  difficulty: 1
+  options:
+    - { id: A, text: "10", maps_to_misconception_id: null }
+    - { id: B, text: "5", maps_to_misconception_id: misc_qd_mau_be }
+    - { id: C, text: "15", maps_to_misconception_id: misc_qd_mau_tong }
+    - { id: D, text: "Bơ chưa được dạy phần này", maps_to_misconception_id: not_taught }
+
+- quiz_item_id: q_qd_mau_chung_02
+  concept_id: quy-dong-mau-so
+  question_text: "Quy đồng 1/3 và 5/12 thì chọn mẫu số chung là số nào?"
+  required_ku_ids: [ku_qd_mau_chung]
+  correct_option_id: B
+  not_taught_option_id: D
+  difficulty: 2
+  options:
+    - { id: A, text: "3", maps_to_misconception_id: misc_qd_mau_be }
+    - { id: B, text: "12", maps_to_misconception_id: null }
+    - { id: C, text: "15", maps_to_misconception_id: misc_qd_mau_tong }
+    - { id: D, text: "Bơ chưa được dạy phần này", maps_to_misconception_id: not_taught }
+
+- quiz_item_id: q_qd_thuc_hien_01
+  concept_id: quy-dong-mau-so
+  question_text: "Đổi 1/4 thành phân số có mẫu số 8. Cách viết nào đúng?"
+  required_ku_ids: [ku_qd_thuc_hien]
+  correct_option_id: A
+  not_taught_option_id: C
+  difficulty: 1
+  options:
+    - { id: A, text: "1/4 = 2/8", maps_to_misconception_id: null }
+    - { id: B, text: "1/4 = 1/8", maps_to_misconception_id: misc_qd_giu_tu }
+    - { id: C, text: "Bơ chưa được dạy phần này", maps_to_misconception_id: not_taught }
+
+- quiz_item_id: q_qd_thuc_hien_02
+  concept_id: quy-dong-mau-so
+  question_text: "Đổi 3/5 thành phân số có mẫu số 10. Cách viết nào đúng?"
+  required_ku_ids: [ku_qd_thuc_hien]
+  correct_option_id: B
+  not_taught_option_id: C
+  difficulty: 2
+  options:
+    - { id: A, text: "3/5 = 3/10", maps_to_misconception_id: misc_qd_giu_tu }
+    - { id: B, text: "3/5 = 6/10", maps_to_misconception_id: null }
+    - { id: C, text: "Bơ chưa được dạy phần này", maps_to_misconception_id: not_taught }
+
+- quiz_item_id: q_cong_cung_mau_01
+  concept_id: phep-cong-phan-so
+  question_text: "Tính 3/10 + 4/10. Cách viết nào đúng?"
+  required_ku_ids: [ku_cong_cung_mau]
+  correct_option_id: A
+  not_taught_option_id: C
+  difficulty: 1
+  options:
+    - { id: A, text: "3/10 + 4/10 = 7/10", maps_to_misconception_id: null }
+    - { id: B, text: "3/10 + 4/10 = 7/20", maps_to_misconception_id: misc_cong_ca_mau }
+    - { id: C, text: "Bơ chưa được dạy phần này", maps_to_misconception_id: not_taught }
+
+- quiz_item_id: q_cong_cung_mau_02
+  concept_id: phep-cong-phan-so
+  question_text: "Pizza cắt 6 miếng bằng nhau. Bơ ăn 1 miếng, Cà Rốt ăn 3 miếng. Cả hai ăn mấy phần?"
+  required_ku_ids: [ku_cong_cung_mau]
+  correct_option_id: B
+  not_taught_option_id: C
+  difficulty: 2
+  options:
+    - { id: A, text: "1/6 + 3/6 = 4/12", maps_to_misconception_id: misc_cong_ca_mau }
+    - { id: B, text: "1/6 + 3/6 = 4/6", maps_to_misconception_id: null }
+    - { id: C, text: "Bơ chưa được dạy phần này", maps_to_misconception_id: not_taught }
+
+- quiz_item_id: q_cong_khac_mau_01
+  concept_id: phep-cong-phan-so
+  question_text: "Tính 1/2 + 1/6. Cách viết nào đúng?"
+  required_ku_ids: [ku_cong_khac_mau]
+  correct_option_id: A
+  not_taught_option_id: D
+  difficulty: 1
+  options:
+    - { id: A, text: "1/2 + 1/6 = 4/6", maps_to_misconception_id: null }
+    - { id: B, text: "1/2 + 1/6 = 2/6", maps_to_misconception_id: misc_cong_khong_quy_dong }
+    - { id: C, text: "1/2 + 1/6 = 2/8", maps_to_misconception_id: misc_cong_khac_mau_ca_mau }
+    - { id: D, text: "Bơ chưa được dạy phần này", maps_to_misconception_id: not_taught }
+
+- quiz_item_id: q_cong_khac_mau_02
+  concept_id: phep-cong-phan-so
+  question_text: "Tính 1/3 + 2/9. Cách viết nào đúng?"
+  required_ku_ids: [ku_cong_khac_mau]
+  correct_option_id: B
+  not_taught_option_id: D
+  difficulty: 2
+  options:
+    - { id: A, text: "1/3 + 2/9 = 3/9", maps_to_misconception_id: misc_cong_khong_quy_dong }
+    - { id: B, text: "1/3 + 2/9 = 5/9", maps_to_misconception_id: null }
+    - { id: C, text: "1/3 + 2/9 = 3/12", maps_to_misconception_id: misc_cong_khac_mau_ca_mau }
+    - { id: D, text: "Bơ chưa được dạy phần này", maps_to_misconception_id: not_taught }
+
+- quiz_item_id: q_cong_vi_du_01
+  concept_id: phep-cong-phan-so
+  question_text: "Phép cộng nào đúng?"
+  required_ku_ids: [ku_cong_vi_du]
+  correct_option_id: B
+  not_taught_option_id: C
+  difficulty: 1
+  options:
+    - { id: A, text: "1/7 + 5/7 = 6/14", maps_to_misconception_id: misc_cong_tong_be_hon }
+    - { id: B, text: "1/7 + 5/7 = 6/7", maps_to_misconception_id: null }
+    - { id: C, text: "Bơ chưa được dạy phần này", maps_to_misconception_id: not_taught }
+
+- quiz_item_id: q_cong_vi_du_02
+  concept_id: phep-cong-phan-so
+  question_text: "Bạn Cà Rốt cộng thế nào là đúng?"
+  required_ku_ids: [ku_cong_vi_du]
+  correct_option_id: A
+  not_taught_option_id: C
+  difficulty: 2
+  options:
+    - { id: A, text: "1/4 + 1/2 = 3/4", maps_to_misconception_id: null }
+    - { id: B, text: "1/4 + 1/2 = 2/6", maps_to_misconception_id: misc_cong_tong_be_hon }
+    - { id: C, text: "Bơ chưa được dạy phần này", maps_to_misconception_id: not_taught }
+
+- quiz_item_id: q_tru_cung_mau_01
+  concept_id: phep-tru-phan-so
+  question_text: "Tính 6/7 − 2/7. Cách viết nào đúng?"
+  required_ku_ids: [ku_tru_cung_mau]
+  correct_option_id: A
+  not_taught_option_id: C
+  difficulty: 1
+  options:
+    - { id: A, text: "6/7 − 2/7 = 4/7", maps_to_misconception_id: null }
+    - { id: B, text: "6/7 − 2/7 = 4/14", maps_to_misconception_id: misc_tru_ca_mau }
+    - { id: C, text: "Bơ chưa được dạy phần này", maps_to_misconception_id: not_taught }
+
+- quiz_item_id: q_tru_cung_mau_02
+  concept_id: phep-tru-phan-so
+  question_text: "Chai nước còn 7/10. Bơ uống 3/10. Còn lại bao nhiêu?"
+  required_ku_ids: [ku_tru_cung_mau]
+  correct_option_id: B
+  not_taught_option_id: C
+  difficulty: 2
+  options:
+    - { id: A, text: "7/10 − 3/10 = 4/20", maps_to_misconception_id: misc_tru_ca_mau }
+    - { id: B, text: "7/10 − 3/10 = 4/10", maps_to_misconception_id: null }
+    - { id: C, text: "Bơ chưa được dạy phần này", maps_to_misconception_id: not_taught }
+
+- quiz_item_id: q_tru_khac_mau_01
+  concept_id: phep-tru-phan-so
+  question_text: "Tính 3/4 − 1/2. Cách viết nào đúng?"
+  required_ku_ids: [ku_tru_khac_mau]
+  correct_option_id: B
+  not_taught_option_id: D
+  difficulty: 1
+  options:
+    - { id: A, text: "3/4 − 1/2 = 2/4", maps_to_misconception_id: misc_tru_khong_quy_dong }
+    - { id: B, text: "3/4 − 1/2 = 1/4", maps_to_misconception_id: null }
+    - { id: C, text: "3/4 − 1/2 = 2/2", maps_to_misconception_id: misc_tru_khac_mau_ca_mau }
+    - { id: D, text: "Bơ chưa được dạy phần này", maps_to_misconception_id: not_taught }
+
+- quiz_item_id: q_tru_khac_mau_02
+  concept_id: phep-tru-phan-so
+  question_text: "Tính 7/9 − 1/3. Cách viết nào đúng?"
+  required_ku_ids: [ku_tru_khac_mau]
+  correct_option_id: A
+  not_taught_option_id: D
+  difficulty: 2
+  options:
+    - { id: A, text: "7/9 − 1/3 = 4/9", maps_to_misconception_id: null }
+    - { id: B, text: "7/9 − 1/3 = 6/9", maps_to_misconception_id: misc_tru_khong_quy_dong }
+    - { id: C, text: "7/9 − 1/3 = 6/6", maps_to_misconception_id: misc_tru_khac_mau_ca_mau }
+    - { id: D, text: "Bơ chưa được dạy phần này", maps_to_misconception_id: not_taught }
+
+- quiz_item_id: q_tru_vi_du_01
+  concept_id: phep-tru-phan-so
+  question_text: "Phép trừ nào đúng?"
+  required_ku_ids: [ku_tru_vi_du]
+  correct_option_id: B
+  not_taught_option_id: C
+  difficulty: 1
+  options:
+    - { id: A, text: "5/6 − 1/3 = 4/3", maps_to_misconception_id: misc_tru_hieu_lon_hon }
+    - { id: B, text: "5/6 − 1/3 = 3/6", maps_to_misconception_id: null }
+    - { id: C, text: "Bơ chưa được dạy phần này", maps_to_misconception_id: not_taught }
+
+- quiz_item_id: q_tru_vi_du_02
+  concept_id: phep-tru-phan-so
+  question_text: "Bạn Cà Rốt trừ thế nào là đúng?"
+  required_ku_ids: [ku_tru_vi_du]
+  correct_option_id: A
+  not_taught_option_id: C
+  difficulty: 2
+  options:
+    - { id: A, text: "8/9 − 3/9 = 5/9", maps_to_misconception_id: null }
+    - { id: B, text: "8/9 − 2/3 = 6/6", maps_to_misconception_id: misc_tru_hieu_lon_hon }
+    - { id: C, text: "Bơ chưa được dạy phần này", maps_to_misconception_id: not_taught }

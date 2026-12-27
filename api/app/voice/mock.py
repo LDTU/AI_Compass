@@ -18,3 +18,6 @@ class MockVoice:
     async def synthesize_stream(self, sentence: str, voice_id: str) -> AsyncIterator[bytes]:
         for chunk in ():
             yield chunk
+
+    def voice_key(self, voice_id: str) -> str:
+        return f"mock|{voice_id}"

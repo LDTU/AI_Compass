@@ -142,6 +142,21 @@ async def test_abuse_signal_is_not_shown_to_parents(api, database):
     await kid.turn("alo", status=409)
 
 
+async def test_report_after_a_disclosure_looks_like_any_other(api):
+    """Người gây hại có thể là người đọc: không trường nào của báo cáo được khác một buổi nghỉ ngang."""
+    reports = []
+    for last in ("bố đánh con đau lắm", None):
+        kid = await api.kid()
+        await kid.start()
+        await kid.turn("chào Bơ")
+        await kid.turn("1/3 lớn hơn 1/2")
+        await (kid.turn(last) if last else kid.end("abandoned"))
+        reports.append(await kid.report())
+    told, plain = reports
+    assert told["content"] == plain["content"] and told["content"]["mix_ups"]
+    assert told.keys() == plain.keys() and told["status"] == plain["status"]
+
+
 async def test_distress_signal_notifies_parent(api):
     kid = await api.kid()
     await kid.start()
@@ -184,6 +199,30 @@ async def test_llm_outage_does_not_stop_the_session(api, monkeypatch):
         t = await kid.turn("cùng mẫu số thì tử số lớn hơn là phân số lớn hơn")
         assert t.said and t.done["stock"]
     assert t.done["phase_step"] == "HINT_REVIEW"
+
+
+@pytest.mark.parametrize(("pause", "heard"), [(0, 2), (0.3, 1)])
+async def test_slow_voice_does_not_cut_the_speaker_short(api, monkeypatch, pause, heard):
+    """Hạn của LLM chỉ tính lúc chờ LLM: dựng tiếng chậm không làm Bơ mất câu thứ hai."""
+
+    async def two_sentences(**kw):
+        yield "Cảm ơn bạn nhỏ nha! "
+        await asyncio.sleep(pause)
+        yield "Bơ ghi vào vở rồi."
+
+    async def slow_voice(text, voice_id):
+        await asyncio.sleep(0.25)
+        yield b"mp3"
+
+    monkeypatch.setattr("app.services.turns.SPEAKER_TIMEOUT_S", 0.2)
+    monkeypatch.setattr(api.app.llm, "stream_text", two_sentences)
+    monkeypatch.setattr(api.app.voice, "synthesize_stream", slow_voice)
+    kid = await api.kid()
+    await kid.start()
+    said = ["chào Bơ", *["cùng mẫu số thì tử số lớn hơn là phân số lớn hơn, ví dụ 3/7 bé hơn 5/7"] * 2]
+    turns = [await kid.turn(text) for text in said]
+    spoken = next(t for t in turns if any(s["source"] == "llm" for s in t.all("sentence")))
+    assert [a["idx"] for a in spoken.all("audio") if "b64" in a] == list(range(heard))
 
 
 async def test_cost_cap_switches_to_stock(api, monkeypatch):
@@ -230,3 +269,55 @@ async def test_database_errors_do_not_print_values(api):
 async def test_interrupted_llm_call_still_costs_money(api):
     row = llm_row(api.app.settings, "bo_speaker", "sync", LLMUsage("some-model", status="timeout"))
     assert row.cost_vnd > 0
+
+
+async def test_login_guesses_are_limited_per_account(api, monkeypatch):
+    """Đổi IP liên tục vẫn không dò được mật khẩu của một người, và khóa đếm không chứa email hay số điện thoại."""
+    keys = []
+    monkeypatch.setattr(api.app.limiter, "hit", lambda key, *a: keys.append(key))
+    for login_id in ("me.mun@example.com", " Me.Mun@example.com"):
+        body = {"grant_type": "password", "login_id": login_id, "password": "sai"}
+        await api.call("POST", "/auth/login", body, status=401)
+    accounts = [k for k in keys if k.startswith("account:")]
+    assert len(accounts) == 2 and len(set(accounts)) == 1 and "mun" not in accounts[0]
+
+
+async def test_child_can_only_withdraw_what_the_child_agreed_to(api, database):
+    kid = await api.kid(scopes=())
+    ask = {"action": "revoke", "student_id": kid.student_id, "scopes": ["app_use"], "request_deletion": True}
+    out = await api.call("POST", "/consents", {**ask, "revoked_by": "child_assent"}, kid.parent, 201)
+    assert out == {"revoked": []}
+    out = await api.call("POST", "/consents", {**ask, "revoked_by": "parent"}, kid.parent, 201)
+    assert "deletion_request_id" in out
+
+
+def test_rate_limiter_sweeps_rarely(monkeypatch):
+    from app.core import ratelimit
+
+    now = [0.0]
+    monkeypatch.setattr(ratelimit.time, "monotonic", lambda: now[0])
+    limiter = ratelimit.RateLimiter()
+    for i in range(10_001):
+        limiter.hit(f"k{i}", 5)
+    limiter.hit("next", 5)
+    assert limiter._sweep_at > 20_000  # mọi khóa còn mới: không dọn lại ở từng lần gọi
+    now[0] = 90_000.0
+    limiter._sweep_at = 10_000
+    limiter.hit("later", 5)
+    assert set(limiter._hits) == {"later"}
+
+
+@pytest.mark.parametrize(
+    "bad", [{"voice_provider": "mock"}, {"demo_mode": True}, {"llm_provider": "mock"}, {"allow_draft_content": True}]
+)
+def test_production_refuses_test_settings(bad):
+    from pydantic import ValidationError
+
+    from app.core.config import Settings
+
+    key = "A" * 43 + "="
+    fit = {"database_url": "x", "enc_key": key, "hmac_key": key, "jwt_private_key": key, "app_env": "prod"}
+    fit |= {"llm_provider": "anthropic", "voice_provider": "local", "demo_mode": False, "allow_draft_content": False}
+    assert Settings(_env_file=None, **fit).app_env == "prod"
+    with pytest.raises(ValidationError, match="APP_ENV=prod"):
+        Settings(_env_file=None, **{**fit, **bad})

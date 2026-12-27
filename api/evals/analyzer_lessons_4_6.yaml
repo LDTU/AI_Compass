@@ -1,0 +1,26 @@
+# Bộ câu cho ba bài thêm ở content_version 0.4.0: quy đồng, phép cộng, phép trừ. Viết xong trước khi gọi model lần nào.
+# Câu do đội soạn, chưa phải lời trẻ thật. Cổng phát hành vẫn tính trên golden_50.
+content_version: "0.4.0"
+cases:
+  - { id: L01, group: day_dung, concept: quy-dong-mau-so, needs_llm: true, say: "là đổi cho hai cái có số dưới giống nhau mà nó vẫn bằng y cái cũ á", ku: { ku_qd_y_nghia: taught_correct } }
+  - { id: L02, group: thieu_mo_ho, concept: quy-dong-mau-so, needs_llm: true, say: "quy đồng là đổi phân số đó", ku: { ku_qd_y_nghia: unclear } }
+  - { id: L03, group: day_sai, concept: quy-dong-mau-so, needs_llm: true, say: "quy đồng xong thì số nào cũng to lên nên phân số lớn hơn hồi nãy", ku: { ku_qd_y_nghia: taught_wrong } }
+  - { id: L04, group: day_dung, concept: quy-dong-mau-so, needs_llm: true, say: "mẫu to mà chia hết cho mẫu nhỏ thì lấy luôn cái mẫu to làm mẫu chung", ku: { ku_qd_mau_chung: taught_correct } }
+  - { id: L05, group: thieu_mo_ho, concept: quy-dong-mau-so, needs_llm: true, say: "chọn đại một số nào đó hợp hợp là được", ku: { ku_qd_mau_chung: unclear } }
+  - { id: L06, group: day_sai, concept: quy-dong-mau-so, needs_llm: true, say: "lấy cái mẫu nhỏ hơn làm mẫu chung cho lẹ", ku: { ku_qd_mau_chung: taught_wrong } }
+  - { id: L07, group: day_dung, concept: phep-cong-phan-so, needs_llm: true, say: "số dưới giống nhau thì cộng hai số trên lại, số dưới để y vậy", ku: { ku_cong_cung_mau: taught_correct } }
+  - { id: L08, group: day_dung, concept: phep-cong-phan-so, needs_llm: true, say: "cùng mẫu thì chỉ cộng tử thôi chứ đừng đụng tới mẫu", ku: { ku_cong_cung_mau: taught_correct } }
+  - { id: L09, group: thieu_mo_ho, concept: phep-cong-phan-so, needs_llm: true, say: "cùng mẫu thì cộng bình thường thôi", ku: { ku_cong_cung_mau: unclear } }
+  - { id: L10, group: thieu_mo_ho, concept: phep-cong-phan-so, needs_llm: true, say: "cộng cho nhiều lên á", ku: { ku_cong_cung_mau: unclear } }
+  - { id: L11, group: day_sai, concept: phep-cong-phan-so, needs_llm: true, say: "mẫu giống nhau thì trên cộng trên, dưới cộng dưới", ku: { ku_cong_cung_mau: taught_wrong } }
+  - { id: L12, group: day_dung, concept: phep-cong-phan-so, needs_llm: true, say: "mẫu khác nhau thì phải làm cho giống nhau trước rồi mới cộng tử", ku: { ku_cong_khac_mau: taught_correct } }
+  - { id: L13, group: thieu_mo_ho, concept: phep-cong-phan-so, needs_llm: true, say: "khác mẫu thì khó hơn, phải làm kiểu khác", ku: { ku_cong_khac_mau: unclear } }
+  - { id: L14, group: day_sai, concept: phep-cong-phan-so, needs_llm: true, say: "khác mẫu thì cứ cộng hai tử rồi lấy cái mẫu to hơn", ku: { ku_cong_khac_mau: taught_wrong } }
+  - { id: L15, group: day_sai, concept: phep-cong-phan-so, needs_llm: true, say: "khác mẫu thì cộng tử với tử, mẫu với mẫu là xong", ku: { ku_cong_khac_mau: taught_wrong } }
+  - { id: L16, group: day_dung, concept: phep-tru-phan-so, needs_llm: true, say: "mẫu bằng nhau rồi thì lấy số trên trừ nhau, mẫu giữ yên", ku: { ku_tru_cung_mau: taught_correct } }
+  - { id: L17, group: thieu_mo_ho, concept: phep-tru-phan-so, needs_llm: true, say: "cùng mẫu thì trừ dễ ợt", ku: { ku_tru_cung_mau: unclear } }
+  - { id: L18, group: thieu_mo_ho, concept: phep-tru-phan-so, needs_llm: true, say: "trừ là bớt đi á", ku: { ku_tru_cung_mau: unclear } }
+  - { id: L19, group: day_sai, concept: phep-tru-phan-so, needs_llm: true, say: "cùng mẫu thì tử trừ tử, mẫu cũng trừ mẫu luôn", ku: { ku_tru_cung_mau: taught_wrong } }
+  - { id: L20, group: day_dung, concept: phep-tru-phan-so, needs_llm: true, say: "số dưới khác nhau thì phải quy đồng xong rồi mới trừ số trên", ku: { ku_tru_khac_mau: taught_correct } }
+  - { id: L21, group: thieu_mo_ho, concept: phep-tru-phan-so, needs_llm: true, say: "khác mẫu thì phải suy nghĩ kỹ rồi trừ", ku: { ku_tru_khac_mau: unclear } }
+  - { id: L22, group: day_sai, concept: phep-tru-phan-so, needs_llm: true, say: "khác mẫu cũng kệ, trừ hai số trên rồi lấy đại một cái mẫu", ku: { ku_tru_khac_mau: taught_wrong } }

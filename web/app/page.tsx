@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { CatchBo } from "@/components/landing/CatchBo";
+import { RememberLesson } from "@/components/landing/RememberLesson";
 import { SampleReport } from "@/components/landing/SampleReport";
 import { ButtonLink, Frac } from "@/components/ui/ui";
 import { shared } from "@/copy/shared";
@@ -8,6 +9,7 @@ import { landing as t } from "@/copy/site";
 export default function Home() {
   return (
     <main>
+      <RememberLesson />
       <header className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
         <span className="font-display text-2xl font-bold">{shared.brand}</span>
         <Link href="/login/" className="py-3 font-bold underline underline-offset-4">{t.login}</Link>

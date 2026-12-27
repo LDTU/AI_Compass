@@ -11,7 +11,7 @@ export const SCOPES: Record<Scope, { title: string; body: string; required?: boo
   },
   voice_stt: {
     title: "Nói chuyện bằng giọng",
-    body: "Tiếng của con được chuyển thành chữ rồi bỏ ngay. Chúng tôi không lưu bản ghi âm. Không đồng ý thì con vẫn học được bằng cách gõ chữ và tô hình.",
+    body: "Máy chủ Học Trò AI chuyển tiếng của con thành chữ rồi bỏ ngay: không lưu bản ghi âm, không gửi cho công ty nào khác. Không đồng ý thì con vẫn học được bằng cách gõ chữ và tô hình.",
     kid: "Bơ nghe con nói rồi đổi thành chữ. Bơ không giữ lại tiếng của con.",
     kidYes: "Con muốn nói cho Bơ nghe",
   },
@@ -35,6 +35,8 @@ export const CHALLENGE_TEXT: Record<string, string> = {
   missed: "Con chưa nhận ra câu Bơ nói sai. Con đã xem Thẻ Sự Thật để biết điều đúng.",
   na: "Buổi này chưa tới phần bắt lỗi.",
 };
+
+const named = (parts: string[]) => parts.map((p) => `“${p}”`).join(", ");
 
 export const adult = {
   signOut: "Đăng xuất",
@@ -137,9 +139,20 @@ export const adult = {
     empty: "Chưa có báo cáo. Báo cáo xuất hiện ở đây vài giây sau khi con học xong một buổi.",
     which: "Buổi học",
     writing: "Đang viết báo cáo của buổi này…",
+    listen: "Nghe Bơ kể lại buổi học",
+    listenSoon: "Bơ đang chuẩn bị, chờ vài giây…",
     alert: "Bố mẹ dành thời gian cho con hôm nay nhé",
     heading: (name: string, lesson: string) => `${name} dạy Bơ bài ${lesson}`,
-    duration: (minutes: number, completed: boolean) => `Khoảng ${minutes} phút${completed ? "" : ", con nghỉ giữa chừng"}`,
+    duration: (minutes: number, completed: boolean, when?: string) => `${when ? `${when}, khoảng` : "Khoảng"} ${minutes} phút${completed ? "" : ", con nghỉ giữa chừng"}`,
+    when: (day: string, time: string) => `${day} lúc ${time}`,
+    change: ({ day, clearer, slipped }: { day: string; clearer: string[]; slipped: string[] }) =>
+      `So với lần trước con dạy bài này (${day}): ${[clearer.length && `con giảng rõ thêm phần ${named(clearer)}`, slipped.length && `nên cùng con ôn lại phần ${named(slipped)}`].filter(Boolean).join("; ")}.`,
+    fixed: (parts: string[]) => `Lúc đầu con dạy chưa đúng phần ${named(parts)}, sau đó con đã giảng lại được.`,
+    mixUps: "Chỗ nên hỏi lại con",
+    heard: (text: string) => `Bơ hiểu lời con dạy là: ${text}`,
+    heardUnclear: "Bơ nghe con dạy phần này chưa đúng.",
+    truth: (rule: string) => `Điều đúng là: ${rule}`,
+    maybe: "Có thể Bơ nghe nhầm, bố mẹ hỏi lại con nhé.",
     aiCheck: "Con kiểm tra lời AI thế nào",
     judged: (right: number, total: number) => `Khi chấm bài của Bơ, con nhận xét đúng ${right} trong ${total} câu.`,
     lesson: (text: string) => `Điều con mang về: ${text}`,
@@ -155,17 +168,20 @@ export const adult = {
     addHint: "Ví dụ “4A3”.",
     create: "Tạo lớp",
     needName: "Nhập tên lớp.",
+    lesson: "Bài lớp vừa học",
+    lessonHint: "Bài này được nêu trong tin nhắn và nằm đầu màn chọn bài của con.",
+    anyLesson: "Không nêu bài cụ thể",
     copy: "Chép tin nhắn mời phụ huynh",
     copied: "Đã chép. Mở nhóm Zalo của lớp rồi dán vào ô tin nhắn.",
     notCopied: "Máy không cho chép tự động. Bấm vào tin nhắn bên dưới để chọn hết, rồi chép bằng tay.",
     message: "Tin nhắn mời",
     /** Không có tên hay dữ liệu của học sinh nào: tin này được dán vào nhóm chung. */
-    invite: (o: { className: string; teacher: string; code: string; link: string }) => `Kính gửi bố mẹ lớp ${o.className},
+    invite: (o: { className: string; teacher: string; code: string; link: string; lesson?: string }) => `Kính gửi bố mẹ lớp ${o.className},
 
-Mời các con dạy phân số cho Bơ, một học trò AI hay nói nhầm. Con giảng bài cho Bơ, tìm chỗ Bơ nói sai rồi chấm bài cho Bơ. Mỗi buổi 5 đến 8 phút.
+${o.lesson ? `Mời các con học bài “${o.lesson}”, bài lớp vừa học, bằng cách dạy lại cho Bơ,` : "Mời các con dạy phân số cho Bơ,"} một học trò AI hay nói nhầm. Con giảng bài cho Bơ, tìm chỗ Bơ nói sai rồi chấm bài cho Bơ. Mỗi buổi 5 đến 8 phút.
 
-1. Bố mẹ mở ${o.link} và tạo tài khoản.
-2. Thêm hồ sơ cho con bằng một biệt danh, không cần tên thật.
+1. Bố mẹ mở ${o.link} trên máy con sẽ học. Nếu trang hiện ra trong Zalo: bấm ⋯ rồi chọn “Mở bằng trình duyệt” để con nói được với Bơ.
+2. Tạo tài khoản và thêm hồ sơ cho con bằng một biệt danh, không cần tên thật. Đã có rồi thì chỉ cần đăng nhập.
 3. Bố mẹ và con cùng xem phần đồng ý, rồi đưa máy cho con.
 
 Nếu muốn cho giáo viên xem tiến độ của con, chọn mục “Chia sẻ tiến độ với giáo viên” và nhập mã lớp ${o.code}. Tên người nhận hiện ra phải là ${o.teacher}. Không chia sẻ thì con vẫn học bình thường.

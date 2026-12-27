@@ -5,6 +5,8 @@ ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy PYTHONUNBUFFERED=1 PATH=/srv/api/.ve
 WORKDIR /srv/api
 COPY api/pyproject.toml api/uv.lock ./
 RUN uv sync --frozen --no-dev
+COPY scripts/fetch_voice_models.py /srv/scripts/
+RUN python /srv/scripts/fetch_voice_models.py
 COPY content /srv/content
 COPY scripts /srv/scripts
 COPY api /srv/api

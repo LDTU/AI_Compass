@@ -1,6 +1,6 @@
 # Bản nháp do đội soạn. Giáo viên cố vấn CHƯA duyệt (teacher_approved: false), nên seed_content.py từ chối
 # nạp nếu không có --allow-draft. Sửa nội dung thì tăng content_version.
-content_version: "0.3.0"
+content_version: "0.4.0"
 textbook_series: ket-noi-tri-thuc
 subject: toan
 grade: 4
@@ -117,4 +117,115 @@ concepts:
         naive_prompt: "Rút gọn phân số là làm gì vậy bạn nhỏ? Bạn nhỏ rút gọn thử một phân số cho Bơ xem!"
         hint_text: "Tìm một số mà cả tử số và mẫu số đều chia hết cho nó."
         parent_prompt: "Vỉ trứng có 12 quả, nhà mình đã dùng 6 quả. Con viết phân số chỉ số trứng đã dùng, rồi rút gọn giúp bố mẹ nhé?"
+        is_core: true
+
+  - concept_id: quy-dong-mau-so
+    title: Quy đồng mẫu số
+    order_index: 4
+    prerequisite: phan-so-bang-nhau-rut-gon
+    teacher_approved: false
+    warmup:
+      prompt: "Bơ có nửa cái bánh. Bạn Cà Rốt có một miếng của cái bánh chia thành 6 miếng bằng nhau. Bơ phải cắt lại nửa cái bánh thế nào để các miếng của hai bạn to bằng nhau?"
+      widget: { parts: 6 }
+    knowledge_units:
+      - ku_id: ku_qd_y_nghia
+        title: Quy đồng mẫu số là gì
+        goal: Quy đồng mẫu số là đổi các phân số cho cùng mẫu số, mỗi phân số mới vẫn bằng phân số cũ.
+        evidence_type: rule
+        claim_kinds: []
+        naive_prompt: "Quy đồng mẫu số là làm gì vậy bạn nhỏ? Làm xong thì phân số có khác lúc đầu không?"
+        hint_text: "Cắt miếng bánh thành những miếng nhỏ hơn thì chỗ bánh của mình có nhiều lên hay ít đi không?"
+        parent_prompt: "Con có nửa cái bánh, bố mẹ cắt chỗ đó thành 3 miếng nhỏ bằng nhau. Con được nhiều bánh hơn, ít hơn hay vẫn vậy? Vì sao?"
+        is_core: true
+      - ku_id: ku_qd_mau_chung
+        title: Chọn mẫu số chung
+        goal: Khi mẫu số lớn chia hết cho mẫu số bé thì lấy mẫu số lớn làm mẫu số chung.
+        evidence_type: rule
+        claim_kinds: []
+        naive_prompt: "Hai phân số khác mẫu số thì mình chọn số nào làm mẫu số chung đây bạn nhỏ?"
+        hint_text: "Thử xem mẫu số lớn có chia hết cho mẫu số bé không nhé."
+        parent_prompt: "Một thanh kẹo chia thành 3 phần, một thanh như vậy chia thành 6 phần. Muốn các miếng to bằng nhau thì nên chia cả hai thành mấy phần hả con?"
+        is_core: true
+      - ku_id: ku_qd_thuc_hien
+        title: Quy đồng được hai phân số
+        goal: Nhân cả tử số và mẫu số của phân số có mẫu số bé với cùng một số để được mẫu số chung.
+        evidence_type: comparison
+        claim_kinds: [equal]
+        naive_prompt: "Bạn nhỏ quy đồng thử cho Bơ xem đi! Phân số cũ bằng phân số mới nào vậy?"
+        hint_text: "Mẫu số nhân với mấy thì tử số cũng nhân với đúng số đó nhé."
+        parent_prompt: "Con chọn hai phân số có mẫu số là 4 và 8, rồi đổi cho chúng cùng mẫu số giúp bố mẹ nhé? Con đã nhân với số nào?"
+        is_core: true
+
+  - concept_id: phep-cong-phan-so
+    title: Phép cộng phân số
+    order_index: 5
+    prerequisite: quy-dong-mau-so
+    teacher_approved: false
+    warmup:
+      prompt: "Cái bánh chia thành 8 miếng bằng nhau. Bơ ăn 1 miếng, bạn Cà Rốt ăn 3 miếng. Bạn nhỏ dạy Bơ tính xem cả hai bạn ăn mấy phần cái bánh nha?"
+      widget: { parts: 8 }
+    knowledge_units:
+      - ku_id: ku_cong_cung_mau
+        title: Cộng hai phân số cùng mẫu số
+        goal: "Hai phân số cùng mẫu số: cộng hai tử số với nhau, giữ nguyên mẫu số."
+        evidence_type: rule
+        claim_kinds: [add_same_den]
+        naive_prompt: "Hai phân số giống mẫu số thì mình cộng những số nào đây bạn nhỏ?"
+        hint_text: "Các miếng bánh to bằng nhau rồi, mình đếm xem có tất cả mấy miếng nhé."
+        parent_prompt: "Cái bánh cắt thành 8 miếng bằng nhau. Con ăn 2 miếng, bố mẹ ăn 3 miếng. Cả nhà ăn mấy phần cái bánh? Vì sao số ở dưới vẫn là 8?"
+        is_core: true
+      - ku_id: ku_cong_khac_mau
+        title: Cộng hai phân số khác mẫu số
+        goal: "Hai phân số khác mẫu số: quy đồng mẫu số rồi cộng hai phân số đó."
+        evidence_type: rule
+        claim_kinds: [add_other]
+        naive_prompt: "Hai phân số khác mẫu số thì mình có cộng luôn được không, hay phải làm gì trước hả bạn nhỏ?"
+        hint_text: "Miếng to với miếng nhỏ mà đếm chung thì có đúng không? Làm sao cho các miếng to bằng nhau nhỉ?"
+        parent_prompt: "Con có nửa cái bánh, bố mẹ cho thêm một miếng của cái bánh chia 4. Con được tất cả mấy phần cái bánh? Con cắt lại thế nào để đếm được?"
+        is_core: true
+      - ku_id: ku_cong_vi_du
+        title: Nêu được ví dụ phép cộng đúng
+        goal: Nêu được một phép cộng hai phân số có kết quả đúng, và thấy tổng lớn hơn từng phân số.
+        evidence_type: comparison
+        claim_kinds: [add_same_den, add_other]
+        naive_prompt: "Bạn nhỏ cho Bơ xin một phép cộng hai phân số có cả kết quả đi!"
+        hint_text: "Thử chọn hai phân số cùng mẫu số cho dễ. Cộng xong nhớ xem kết quả có lớn hơn từng phân số không nhé."
+        parent_prompt: "Con tự nghĩ một phép cộng hai phân số, rồi vẽ một thanh chia đều và tô màu để chỉ cho bố mẹ thấy kết quả nhé?"
+        is_core: true
+
+  - concept_id: phep-tru-phan-so
+    title: Phép trừ phân số
+    order_index: 6
+    prerequisite: phep-cong-phan-so
+    teacher_approved: false
+    warmup:
+      prompt: "Cái bánh chia thành 8 phần bằng nhau, trên đĩa còn 7 phần. Bơ lỡ ăn mất 3 phần rồi. Bạn nhỏ dạy Bơ tính xem còn mấy phần cái bánh nha?"
+      widget: { parts: 8 }
+    knowledge_units:
+      - ku_id: ku_tru_cung_mau
+        title: Trừ hai phân số cùng mẫu số
+        goal: "Hai phân số cùng mẫu số: lấy tử số thứ nhất trừ tử số thứ hai, giữ nguyên mẫu số."
+        evidence_type: rule
+        claim_kinds: [sub_same_den]
+        naive_prompt: "Hai phân số cùng mẫu số mà trừ nhau thì mình làm gì với tử số, làm gì với mẫu số vậy bạn nhỏ?"
+        hint_text: "Ăn bớt vài miếng thì những miếng còn lại có to lên hay nhỏ đi không?"
+        parent_prompt: "Chai nước chia thành 10 vạch đều nhau, nước đang ở vạch 9. Con rót đi 4 vạch thì còn mấy phần chai? Vì sao số ở dưới vẫn là 10?"
+        is_core: true
+      - ku_id: ku_tru_khac_mau
+        title: Trừ hai phân số khác mẫu số
+        goal: "Hai phân số khác mẫu số: quy đồng mẫu số rồi trừ hai phân số đó."
+        evidence_type: rule
+        claim_kinds: [sub_other]
+        naive_prompt: "Mẫu số khác nhau thì mình trừ kiểu gì hả bạn nhỏ? Có phải làm gì trước không?"
+        hint_text: "Cắt lại cho các miếng to bằng nhau, rồi mới bớt đi nhé."
+        parent_prompt: "Con có nửa cái bánh, con cho bố mẹ một miếng của cái bánh chia 6. Con còn mấy phần cái bánh? Con cắt lại thế nào để tính?"
+        is_core: true
+      - ku_id: ku_tru_vi_du
+        title: Nêu được ví dụ phép trừ đúng
+        goal: Nêu được một phép trừ hai phân số có kết quả đúng, và thấy hiệu bé hơn phân số ban đầu.
+        evidence_type: comparison
+        claim_kinds: [sub_same_den, sub_other]
+        naive_prompt: "Bạn nhỏ cho Bơ xin một phép trừ hai phân số có cả kết quả đi!"
+        hint_text: "Nhớ lấy phân số lớn hơn trừ phân số bé hơn nhé. Trừ xong, kết quả phải bé hơn lúc đầu."
+        parent_prompt: "Con tự nghĩ một phép trừ hai phân số, rồi vẽ một thanh chia đều, gạch bớt phần bị trừ để bố mẹ thấy còn lại bao nhiêu nhé?"
         is_core: true

@@ -10,7 +10,7 @@ import asyncio
 from collections.abc import Sequence
 from uuid import UUID
 
-from sqlalchemy import select, update
+from sqlalchemy import and_, or_, select, update
 
 from app.core.cost_logger import Budget, family_spent, llm_row
 from app.engine.analyzer import TurnAnalysis, TurnToAnalyze, analyze
@@ -40,12 +40,18 @@ async def record(db, app: Container, s: LearningSession, turns: Sequence[Turn], 
     """Ghi kết quả chấm và hợp nhất vào bộ nhớ theo thứ tự lượt."""
     before = await load_memory(db, s.ai_student_id)
     memory = before
+    # Chấm bù cho buổi đã đóng (máy chủ khởi động lại): không đè điều bé đã dạy lại ở buổi sau
+    later = select(LearningSession.id).where(
+        LearningSession.student_id == s.student_id, LearningSession.started_at > s.started_at
+    )
+    newer = set(await db.scalars(later)) if s.ended_at else set()
+    retaught = {ku_id for ku_id, item in before.items() if item.last_session_id in newer}
     for turn, result in zip(turns, results, strict=True):
         turn.eval_json = {**(turn.eval_json or {}), **result.to_json()}
         if result.safety:
             await _stop_for_safety(db, app, s, turn)
             continue
-        updates = analyzer_updates(result, quote_of(turn.masked_text), turn.seq)
+        updates = [u for u in analyzer_updates(result, quote_of(turn.masked_text), turn.seq) if u.ku_id not in retaught]
         after = apply_updates(memory, updates, s.id)
         await save_memory(db, s.ai_student_id, memory, after, updates, turn.id)
         memory = after
@@ -54,7 +60,9 @@ async def record(db, app: Container, s: LearningSession, turns: Sequence[Turn], 
 async def _stop_for_safety(db, app: Container, s: LearningSession, turn: Turn) -> None:
     """Lời bé kể không được thành "bằng chứng" trong Sổ tay: báo cáo trích Sổ tay, mà người đọc báo cáo có thể
     chính là người gây hại (§11.7.2)."""
-    await db.execute(update(MemoryRow).where(MemoryRow.source_turn_id == turn.id).values(evidence_quote=None))
+    # Tìm cả theo lời: Sổ tay có thể còn giữ câu này trong khi `source_turn_id` đã sang lượt bé nói lại
+    kept = and_(MemoryRow.ai_student_id == s.ai_student_id, MemoryRow.evidence_quote == quote_of(turn.masked_text))
+    await db.execute(update(MemoryRow).where(or_(MemoryRow.source_turn_id == turn.id, kept)).values(evidence_quote=None))
     db.add(
         SafetyEvent(
             session_id=s.id, turn_id=turn.id, stage="analyzer", level="L3", category="abuse_signal",
@@ -113,8 +121,9 @@ async def drain_session(app: Container, session_id: UUID, *, minimum: int = 1) -
                 app.spawn(create_report(app, session_id), "report")
 
 
-async def flush(app: Container, session_id: UUID, timeout_s: float = 3.0) -> None:
-    """Chờ chấm xong trước một quyết định lớn (mở quiz, tổng kết). Quá hạn thì đi tiếp với cái đang có."""
+async def flush(app: Container, session_id: UUID, timeout_s: float = 4.0) -> None:
+    """Chờ chấm xong trước một quyết định lớn (mở quiz, tổng kết). Quá hạn thì đi tiếp với cái đang có.
+    Hạn dài hơn `analyzer_background_timeout_s` để không bỏ lỡ lời gọi sắp xong."""
     # Không hủy lời gọi LLM đang dở: vẫn mất tiền mà lượt đó lại phải chấm lại
     await asyncio.wait({app.spawn(drain_session(app, session_id), "analyzer")}, timeout=timeout_s)
 

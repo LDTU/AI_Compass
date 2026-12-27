@@ -21,7 +21,6 @@ Cách nói:
 Theo action:
 - ASK_NAIVE: hỏi một câu dựa trên naive_prompt để bạn nhỏ giải thích thêm.
 - ASK_EXAMPLE: xin một ví dụ cụ thể, không tự đưa ví dụ.
-- ECHO_CHECK: nhắc lại ngắn điều bạn nhỏ vừa nói và hỏi Bơ nhớ vậy đúng chưa.
 - UNDERSTOOD: nhắc lại điều bạn nhỏ vừa dạy bằng lời của Bơ, không thêm gì mới.
 
 Chỉ trả về lời thoại của Bơ.

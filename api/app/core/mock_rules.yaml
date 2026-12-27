@@ -27,3 +27,30 @@
 "Rút gọn được một phân số":
   correct: ["rút gọn.*chia"]
   wrong: ['rút gọn(?:(?!không).)*trừ', 'rút gọn.*(mỗi|chỉ).*(tử|mẫu)']
+"Quy đồng mẫu số là gì":
+  correct: ["(cùng|giống) mẫu.*(vẫn|không đổi|không thay đổi|như cũ)", "(vẫn bằng|không đổi|không thay đổi).*cùng mẫu"]
+  wrong: ['quy đồng(?:(?!không).)*(lớn|to|nhiều) (hơn|lên)']
+"Chọn mẫu số chung":
+  correct: ["(lấy|chọn|dùng)(?:(?!bé|nhỏ).)*mẫu(?:(?!bé|nhỏ).)*(lớn|to)", "mẫu.*(lớn|to).*chia hết"]
+  wrong: ['(lấy|chọn|dùng)(?:(?!không|lớn|to).)*mẫu(?:(?!không|lớn|to).)*(bé|nhỏ)', 'cộng (hai |2 )?mẫu.*chung']
+"Quy đồng được hai phân số":
+  correct: ["nhân cả (tử|hai)", "nhân.*mẫu.*nhân.*tử", "nhân.*tử.*nhân.*mẫu", "mẫu.*nhân.*tử.*nhân"]
+  wrong: ['chỉ (cần )?(đổi|nhân|thay).*mẫu', '(đổi|nhân|thay) (mỗi|chỉ) mẫu', 'mẫu.*giữ nguyên tử']
+"Cộng hai phân số cùng mẫu số":
+  correct: ["cộng.*tử.*(giữ|để) (nguyên|yên).*mẫu", "(giữ|để) (nguyên|yên) mẫu.*cộng.*tử", "cộng.*tử.*mẫu.*(giữ nguyên|để nguyên|để yên|không đổi)", "(chỉ|mỗi) cộng.*tử", "cộng tử.*không cộng mẫu"]
+  wrong: ['cộng(?:(?!không|đừng|giữ|để).)*(cả|luôn) (cả )?(hai )?(tử|mẫu)(?:(?!không|đừng|giữ|để).)*(mẫu|$)', 'cộng mẫu(?: số)? (với|cho) mẫu']
+"Cộng hai phân số khác mẫu số":
+  correct: ["(?<!không cần )quy đồng.*(rồi|xong|trước|sau đó|mới).*cộng", "(đổi|đưa|làm|cắt).*cùng mẫu.*(rồi|xong|mới).*cộng", "phải quy đồng"]
+  wrong: ['không cần quy đồng', 'khác mẫu(?:(?!không|quy đồng|cùng).)*cộng (luôn|tử|hết|cả)']
+"Nêu được ví dụ phép cộng đúng":
+  correct: []
+  wrong: []
+"Trừ hai phân số cùng mẫu số":
+  correct: ["trừ.*tử.*(giữ|để) (nguyên|yên).*mẫu", "(giữ|để) (nguyên|yên) mẫu.*trừ.*tử", "trừ.*tử.*mẫu.*(giữ nguyên|để nguyên|để yên|không đổi)", "(chỉ|mỗi) trừ.*tử", "trừ tử.*không trừ mẫu"]
+  wrong: ['trừ(?:(?!không|đừng|giữ|để).)*(cả|luôn) (cả )?(hai )?(tử|mẫu)(?:(?!không|đừng|giữ|để).)*(mẫu|$)', 'trừ mẫu(?: số)? (với|cho) mẫu']
+"Trừ hai phân số khác mẫu số":
+  correct: ["(?<!không cần )quy đồng.*(rồi|xong|trước|sau đó|mới).*trừ", "(đổi|đưa|làm|cắt).*cùng mẫu.*(rồi|xong|mới).*trừ", "phải quy đồng"]
+  wrong: ['không cần quy đồng', 'khác mẫu(?:(?!không|quy đồng|cùng).)*trừ (luôn|tử|hết|cả)']
+"Nêu được ví dụ phép trừ đúng":
+  correct: []
+  wrong: []

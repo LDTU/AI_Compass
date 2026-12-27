@@ -1,0 +1,1 @@
+`ba-phan-bay.wav`: giọng máy đọc "ba phần bảy bé hơn năm phần bảy", 16 kHz mono. Dựng bằng Piper, giọng `vais1000` (dữ liệu [VAIS-1000](https://ieee-dataport.org/documents/vais-1000-vietnamese-speech-synthesis-corpus), CC BY 4.0). Không để giọng người thật ở đây.

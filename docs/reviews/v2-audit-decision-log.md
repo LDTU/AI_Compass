@@ -6,8 +6,9 @@
 ---
 
 ## 1. Biên bản vòng soi lỗi & phản biện
-- **Vòng 1 (độc lập):** [v2-audit-r1-antigravity.md](./v2-audit-r1-antigravity.md), [v2-audit-r1-claude-opus-5.5-low.md](./v2-audit-r1-claude-opus-5.5-low.md), [v2-audit-r1-codex-luna-6.md](./v2-audit-r1-codex-luna-6.md), [v2-audit-r1-opencode-deepseek-v4.1.md](./v2-audit-r1-opencode-deepseek-v4.1.md)
-- **Vòng 2 (phản biện chéo):** [v2-audit-r2-brief.md](./v2-audit-r2-brief.md), [v2-audit-r2-antigravity.md](./v2-audit-r2-antigravity.md), [v2-audit-r2-claude-opus-5.5-low.md](./v2-audit-r2-claude-opus-5.5-low.md), [v2-audit-r2-codex-luna-6.md](./v2-audit-r2-codex-luna-6.md), [v2-audit-r2-opencode-deepseek-v4.1.md](./v2-audit-r2-opencode-deepseek-v4.1.md)
+*(Các file biên bản gốc không nằm trong repo này.)*
+- **Vòng 1 (độc lập):** `v2-audit-r1-antigravity.md`, `v2-audit-r1-claude-opus-5.5-low.md`, `v2-audit-r1-codex-luna-6.md`, `v2-audit-r1-opencode-deepseek-v4.1.md`
+- **Vòng 2 (phản biện chéo):** `v2-audit-r2-brief.md`, `v2-audit-r2-antigravity.md`, `v2-audit-r2-claude-opus-5.5-low.md`, `v2-audit-r2-codex-luna-6.md`, `v2-audit-r2-opencode-deepseek-v4.1.md`
 
 ---
 

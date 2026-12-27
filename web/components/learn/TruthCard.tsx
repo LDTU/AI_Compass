@@ -3,8 +3,8 @@
 import { vi } from "@/copy/vi";
 import { speak, stopSpeaking } from "@/lib/audio";
 import type { TruthCardData } from "@/lib/schemas";
-import { Button, focusHere, Frac, fractionsIn, MathText } from "../ui/ui";
-import { StaticBar } from "./FractionBar";
+import { Button, focusHere, fractionsIn, MathText } from "../ui/ui";
+import { Bars } from "./FractionBar";
 
 const t = vi.card;
 
@@ -15,21 +15,14 @@ export function TruthCard({ card }: { card: TruthCardData }) {
     <section aria-labelledby="truth-title" className="animate-rise overflow-hidden rounded-card border-[3px] border-truth-600 bg-white text-kid">
       <header className="flex flex-wrap items-baseline justify-between gap-x-3 bg-truth-600 px-5 py-2.5 text-white">
         <h2 id="truth-title" ref={focusHere} tabIndex={-1} className="text-2xl outline-none">{t.title}</h2>
-        <p className="font-semibold">{t.from}</p>
+        <p className="text-balance font-semibold">{t.from}</p>
       </header>
       <div className="flex flex-col gap-4 p-5">
         <p className="text-2xl font-bold leading-snug text-truth-700">
           <MathText>{card.rule_text}</MathText>
         </p>
         {shown.length > 0 && (
-          <div className="flex flex-col gap-2">
-            {shown.map(([n, d]) => (
-              <div key={`${n}/${d}`} className="grid grid-cols-[2.5rem_1fr] items-center gap-3 text-xl">
-                <Frac n={n} d={d} />
-                <StaticBar n={n} d={d} />
-              </div>
-            ))}
-          </div>
+          <Bars list={shown} />
         )}
         <p>
           <MathText>{card.example_text}</MathText>

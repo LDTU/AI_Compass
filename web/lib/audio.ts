@@ -40,7 +40,9 @@ export function unlockAudio(): void {
 /** Chỉ tải file đã dựng (scripts/build_stock_tts.py ghi manifest), tránh 404 cho câu chưa có tiếng. */
 async function resolve(ref: string | null | undefined): Promise<string | undefined> {
   if (!ref) return undefined;
-  manifest ??= fetch("/audio/manifest.json").then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+  manifest ??= fetch("/audio/manifest.json")
+    .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+    .catch(() => { manifest = null; return {}; }); // mạng rớt một lần không được làm Bơ im cả buổi
   const hash = (await manifest)[ref];
   return hash && `${ref}?v=${hash.slice(0, 8)}`; // câu dựng lại thì đổi địa chỉ, máy bé không phát bản cũ
 }
@@ -50,10 +52,26 @@ export function speak(text: string, ref?: string | null): void {
   void run();
 }
 
-export function speakBase64(text: string, b64: string): void {
-  const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-  queue.push({ text, src: Promise.resolve(URL.createObjectURL(new Blob([bytes], { type: "audio/mpeg" }))) });
+const HUMS = 8; // FILLER_01…08 trong content/stock_lines.yaml
+/** "Để Bơ nghĩ xíu…" trong lúc nghe và nghĩ. Chỉ có tiếng, chữ trên màn là "Bơ đang nghĩ…". Bơ trả lời ngay thì thôi. */
+export function hum(): void {
+  const before = stops;
+  const src = resolve(`/audio/stock/bo_v1/FILLER_0${1 + Math.floor(Math.random() * HUMS)}.mp3`);
+  setTimeout(async () => {
+    if ((await src) && before === stops && !running && !useTalk.getState().muted) {
+      queue.push({ text: "", src });
+      void run();
+    }
+  }, 700);
+}
+
+export function speakBlob(text: string, blob: Promise<Blob>): void {
+  queue.push({ text, src: blob.then((b) => (b.size ? URL.createObjectURL(b) : undefined), () => undefined) });
   void run();
+}
+
+export function speakBase64(text: string, b64: string): void {
+  speakBlob(text, Promise.resolve(new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], { type: "audio/mpeg" })));
 }
 
 export function stopSpeaking(): void {

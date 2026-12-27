@@ -36,7 +36,7 @@ function Talking() {
 }
 export const KhauHinh: Story = { name: "Bơ: khẩu hình", render: () => <Talking /> };
 
-const PTT: PttState[] = ["ready", "recording", "too_short", "waiting", "bo_speaking", "disabled"];
+const PTT: PttState[] = ["ready", "opening", "recording", "too_short", "waiting", "bo_speaking", "disabled"];
 export const NutNoi: Story = {
   name: "Nút nói: 6 trạng thái",
   render: () => <div className="flex flex-wrap gap-10 p-6">{PTT.map((s) => <PttFace key={s} state={s} level={0.6} progress={0.4} />)}</div>,
