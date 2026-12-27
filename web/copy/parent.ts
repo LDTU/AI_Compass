@@ -124,7 +124,7 @@ export const adult = {
     empty: "Hiện chưa có mục nào được đồng ý.",
     add: "Thêm mục đồng ý",
     deleteTitle: "Xóa toàn bộ dữ liệu của con",
-    deleteBody: "Xóa hồ sơ, các buổi học, Sổ tay Bơ và báo cáo. Không khôi phục được.",
+    deleteBody: "Xóa hồ sơ, các buổi học, trí nhớ của Bơ và báo cáo. Không khôi phục được.",
     delete: "Yêu cầu xóa",
     askDelete: "Xóa toàn bộ dữ liệu?",
     askRevoke: "Rút đồng ý?",

@@ -462,7 +462,7 @@ test("bé bí trên máy nhỏ: lần đầu có gợi ý, lần sau có thanh p
     return !!box && !!line && line.y + line.height <= box.y + box.height + 1 && line.y >= box.y - line.height;
   }).toBe(true);
   await say(page, "con không biết");
-  await expect(spoken.filter({ hasText: "Sổ tay ghi nè" })).toBeVisible();
+  await expect(spoken.filter({ hasText: "Gợi ý nè" })).toBeVisible();
   await expect(spoken.last()).toHaveText(/giống mẫu số thì mình xem số nào/, { timeout: 15_000 }); // Bơ hỏi lại câu đang hỏi
   await endInView();
   await say(page, "em chịu");

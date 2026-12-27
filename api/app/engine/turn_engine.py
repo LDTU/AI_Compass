@@ -328,7 +328,7 @@ def _naive(ku: KnowledgeUnit) -> Line:
 
 
 def _hint(ku: KnowledgeUnit) -> Line:
-    return Line("template", text=f"Sổ tay ghi nè: “{ku.hint_text}”")
+    return Line("template", text=f"Gợi ý nè: “{ku.hint_text}”")
 
 
 def _asked_ku(ctx: TurnContext) -> KnowledgeUnit | None:

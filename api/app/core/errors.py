@@ -23,7 +23,7 @@ MESSAGES = {
     "TURN_IN_PROGRESS": (409, "Bơ đang trả lời câu trước."),
     "SESSION_ENDED": (409, "Buổi học này đã kết thúc."),
     "INVALID_PHASE": (409, "Chưa làm được bước này lúc này."),
-    "NOTEBOOK_LOCKED": (409, "Bơ đang làm bài nên chưa sửa Sổ tay được."),
+    "NOTEBOOK_LOCKED": (409, "Bơ đang làm bài nên chưa sửa Não của Bơ được."),
     "ALREADY_VERIFIED": (409, "Câu này đã chấm rồi."),
     "SESSION_OPEN_OTHER_CONCEPT": (409, "Đang có một buổi học khác chưa xong."),
     "DELETION_PENDING": (409, "Dữ liệu của bé đang chờ xóa theo yêu cầu của phụ huynh."),

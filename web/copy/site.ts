@@ -20,9 +20,9 @@ export const landing = {
   // Một buổi học thật sự đi theo đúng thứ tự này
   steps: [
     ["Khởi động", "Bơ kể một tình huống, ví dụ chia bánh, và nhờ con giúp."],
-    ["Dạy Bơ", "Con giảng bằng lời của mình hoặc tô hình. Bơ hỏi lại chỗ chưa rõ và ghi vào Sổ tay."],
-    ["Bắt lỗi", "Bơ báo trước rồi nói một câu sai. Con tìm chỗ sai, sau đó xem Thẻ Sự Thật soạn theo sách giáo khoa."],
-    ["Bơ làm bài", "Bơ trả lời đúng theo những gì con đã dạy. Con chấm và sửa cho Bơ."],
+    ["Dạy Bơ", "Con xem Bí kíp rồi giảng bằng lời của mình, lắp thẻ hoặc tô hình. Bơ nhớ đúng điều con dạy và làm thử ngay."],
+    ["Bắt lỗi", "Bơ báo trước rồi làm một bài sai. Con khoanh bước sai và nói vì sao, sau đó xem Thẻ Sự Thật soạn theo sách giáo khoa."],
+    ["Bơ đi thi", "Bơ trả lời đúng theo những gì con đã dạy. Con chấm, dạy lại chỗ hỏng rồi cho Bơ thi lại."],
     ["Tổng kết", "Con xem Bơ đã hiểu gì, phần nào lần sau dạy tiếp."],
   ],
   facts: [
@@ -63,7 +63,7 @@ export const privacy = {
     ["Email hoặc số điện thoại của bố mẹ", "Đăng nhập", "Tới khi xóa tài khoản, được mã hóa"],
     ["Biệt danh, năm sinh của con", "Bơ gọi tên, xác định cần hỏi ý kiến con", "Tới khi yêu cầu xóa"],
     ["Tên thật của con (nếu bố mẹ nhập)", "Che đi khi con lỡ gõ tên mình", "Tới khi yêu cầu xóa, được mã hóa"],
-    ["Lời con dạy Bơ, đã che thông tin riêng", "Bơ trả lời, Sổ tay, báo cáo", "Tối đa 12 tháng"],
+    ["Lời con dạy Bơ, đã che thông tin riêng", "Bơ trả lời, trí nhớ của Bơ, báo cáo", "Tối đa 12 tháng"],
     ["Tiếng nói của con", "Đổi thành chữ", "Không lưu"],
     ["Mã cảnh báo an toàn, không kèm lời con", "Người phụ trách an toàn trẻ em xem xét", "Theo quy trình bảo vệ trẻ em"],
   ],

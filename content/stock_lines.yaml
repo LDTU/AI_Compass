@@ -58,9 +58,9 @@ lines:
   - { id: REDIRECT_FIRM_01, category: redirect_firm, text: "Mình tập trung vào bài thêm một chút thôi nha, sắp xong rồi!" }
   - { id: REDIRECT_FIRM_02, category: redirect_firm, text: "Bơ cần bạn nhỏ dạy bài này lắm, mình quay lại nha!" }
   - { id: REDIRECT_FIRM_03, category: redirect_firm, text: "Thử dùng thanh phân số để chỉ cho Bơ xem nào!" }
-  - { id: REFUSE_HELP_01, category: refuse_help, text: "Bơ là học trò mà, Bơ chưa biết đâu. Mình mở Sổ tay xem gợi ý nha!" }
-  - { id: REFUSE_HELP_02, category: refuse_help, text: "Bơ cũng đang chờ bạn nhỏ dạy đó. Sổ tay có gợi ý nè!" }
-  - { id: REFUSE_HELP_03, category: refuse_help, text: "Không sao đâu, mình cùng xem gợi ý trong Sổ tay rồi thử lại nha!" }
+  - { id: REFUSE_HELP_01, category: refuse_help, text: "Bơ là học trò mà, Bơ chưa biết đâu. Mình mở Não của Bơ xem gợi ý nha!" }
+  - { id: REFUSE_HELP_02, category: refuse_help, text: "Bơ cũng đang chờ bạn nhỏ dạy đó. Não của Bơ có gợi ý nè!" }
+  - { id: REFUSE_HELP_03, category: refuse_help, text: "Không sao đâu, mình cùng xem gợi ý trong Não của Bơ rồi thử lại nha!" }
   - { id: REFUSE_HELP_04, category: refuse_help, text: "Bơ không giải hộ được, nhưng Bơ sẽ nghe thật kỹ. Xem gợi ý trước nha!" }
   - { id: STUCK_HINT_01, category: stuck_hint, text: "Không sao đâu, câu này khó mà. Mình xem gợi ý nha!" }
   - { id: STUCK_HINT_02, category: stuck_hint, text: "Bơ cũng hay bí lắm. Mình cùng đọc gợi ý rồi thử lại nha!" }
@@ -99,8 +99,8 @@ lines:
   - { id: REINFORCE_RETRY_01, category: reinforce_retry, text: "Bơ chưa ghi kịp. Bạn nhỏ xem lại thẻ rồi nói lại, hoặc tô hình cho Bơ nha!" }
   - { id: REINFORCE_RETRY_02, category: reinforce_retry, text: "Bạn nhỏ thử tô lại một hình có trên thẻ nha!" }
   - { id: REINFORCE_RETRY_03, category: reinforce_retry, text: "Mình nhìn thẻ thêm một lần rồi nói lại nha!" }
-  - { id: HINT_REVIEW_01, category: hint_review, text: "Mình cùng mở Sổ tay xem lại gợi ý trước khi Bơ làm bài nha!" }
-  - { id: HINT_REVIEW_02, category: hint_review, text: "Sổ tay có mấy gợi ý hay lắm, mình xem rồi Bơ đi làm bài nha!" }
+  - { id: HINT_REVIEW_01, category: hint_review, text: "Mình cùng mở Não của Bơ xem lại gợi ý trước khi Bơ làm bài nha!" }
+  - { id: HINT_REVIEW_02, category: hint_review, text: "Não của Bơ có mấy gợi ý hay lắm, mình xem rồi Bơ đi làm bài nha!" }
   - { id: HINT_REVIEW_03, category: hint_review, text: "Bơ còn vài chỗ trống trong vở. Mình xem gợi ý cùng nhau nha!" }
   - { id: QUIZ_INTRO_01, category: quiz_intro, text: "Tới giờ Bơ làm bài rồi! Bạn nhỏ chấm bài cho Bơ nha!" }
   - { id: QUIZ_INTRO_02, category: quiz_intro, text: "Bơ làm mấy câu này theo lời bạn nhỏ dạy. Chấm giúp Bơ nha!" }
