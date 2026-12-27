@@ -5,58 +5,120 @@
 - { misconception_id: misc_ps_ff_cat_lech, concept_id: khai-niem-phan-so, ku_id: ku_ps_chia_deu, type: fake_fact, difficulty: 2,
     statement: "Bơ cắt bánh thành một miếng to và một miếng nhỏ. Bơ ăn miếng to, vậy là Bơ ăn đúng một phần hai cái bánh!" }
 - { misconception_id: misc_ps_dao_tu_mau, concept_id: khai-niem-phan-so, ku_id: ku_ps_tu_mau, type: misunderstanding, difficulty: 1,
-    statement: "Tử số là tổng số phần, mẫu số là số phần được lấy.", detector_json: { kind: NUM_DEN_SWAP } }
+    statement: "Tử số là tổng số phần, mẫu số là số phần được lấy.", detector_json: { kind: NUM_DEN_SWAP },
+    ladder: {
+      counterexample: "Bánh chia 2 phần bằng nhau, tô 1 phần, Bơ viết là 2/1. Ơ, vậy là Bơ có tới hai cái bánh hả ta?",
+      right: "Hình chia 2 phần bằng nhau, tô 1 phần là 1/2",
+      wrong: "Hình chia 2 phần bằng nhau, tô 1 phần là 2/1" } }
 - { misconception_id: misc_ps_ff_dao_tu_mau, concept_id: khai-niem-phan-so, ku_id: ku_ps_tu_mau, type: fake_fact, difficulty: 1,
-    statement: "Hình chia 4 phần bằng nhau, tô 3 phần, Bơ viết là 4/3 đó!", detector_json: { kind: NUM_DEN_SWAP } }
+    statement: "Hình chia 4 phần bằng nhau, tô 3 phần, Bơ viết là 4/3 đó!", detector_json: { kind: NUM_DEN_SWAP },
+    work: { problem: "Hình chia 4 phần bằng nhau, tô 3 phần. Viết phân số nào?", error_step: 3,
+      steps: ["Đếm tất cả các phần: 4 phần", "Đếm các phần đã tô: 3 phần", "Số phần tất cả thì viết ở trên", "Vậy hình chia 4 phần, tô 3 phần, viết là 4/3"] } }
 - { misconception_id: misc_ps_dem_phan_trang, concept_id: khai-niem-phan-so, ku_id: ku_ps_bieu_dien, type: misunderstanding, difficulty: 1,
     statement: "Mẫu số là số phần chưa tô, tử số là số phần đã tô." }
 - { misconception_id: misc_ps_ff_dem_phan_trang, concept_id: khai-niem-phan-so, ku_id: ku_ps_bieu_dien, type: fake_fact, difficulty: 2,
-    statement: "Hình chia 5 phần bằng nhau, tô 2 phần thì Bơ đọc là 2/3, vì còn 3 phần trắng mà!" }
+    statement: "Hình chia 5 phần bằng nhau, tô 2 phần thì Bơ đọc là 2/3, vì còn 3 phần trắng mà!",
+    work: { problem: "Hình chia 5 phần bằng nhau, tô 2 phần. Viết phân số nào?", error_step: 2,
+      steps: ["Các phần đã tô: 2 phần, viết ở trên", "Các phần còn trắng: 3 phần, viết ở dưới", "Vậy hình chia 5 phần, tô 2 phần, viết là 2/3"] } }
 
 - { misconception_id: misc_ss_cung_mau_nham_tu_be_lon_hon, concept_id: so-sanh-phan-so, ku_id: ku_ss_cung_mau_quy_tac, type: misunderstanding, difficulty: 1,
-    statement: "Khi mẫu số giống nhau, tử số bé hơn thì phân số lớn hơn.", detector_json: { kind: SAME_DEN_SMALLER_NUM_BIGGER } }
+    statement: "Khi mẫu số giống nhau, tử số bé hơn thì phân số lớn hơn.", detector_json: { kind: SAME_DEN_SMALLER_NUM_BIGGER },
+    ladder: {
+      counterexample: "Bánh chia 5 miếng bằng nhau, Bơ thử nha: 1/5 > 4/5. Ơ, một miếng mà nhiều hơn bốn miếng hả ta?",
+      right: "4/5 > 1/5, bốn miếng nhiều hơn một miếng",
+      wrong: "1/5 > 4/5, số bé thì nhiều hơn" } }
 - { misconception_id: misc_ss_ff_cung_mau, concept_id: so-sanh-phan-so, ku_id: ku_ss_cung_mau_quy_tac, type: fake_fact, difficulty: 2,
-    statement: "Bơ thấy 2 là số nhỏ xinh, nên Bơ nghĩ 2/5 lớn hơn 4/5.", detector_json: { kind: SAME_DEN_SMALLER_NUM_BIGGER } }
+    statement: "Bơ thấy 2 là số nhỏ xinh, nên Bơ nghĩ 2/5 lớn hơn 4/5.", detector_json: { kind: SAME_DEN_SMALLER_NUM_BIGGER },
+    work: { problem: "2/5 và 4/5, phân số nào lớn hơn?", error_step: 3,
+      steps: ["Hai phân số cùng mẫu số là 5", "Nhìn tử số: 2 bé hơn 4", "Tử số bé hơn thì phân số lớn hơn", "Vậy 2/5 lớn hơn 4/5"] } }
 - { misconception_id: misc_ss_cung_tu_mau_lon_thi_lon, concept_id: so-sanh-phan-so, ku_id: ku_ss_cung_tu_quy_tac, type: misunderstanding, difficulty: 1,
-    statement: "Khi tử số giống nhau, mẫu số lớn hơn thì phân số lớn hơn.", detector_json: { kind: SAME_NUM_BIGGER_DEN_BIGGER } }
+    statement: "Khi tử số giống nhau, mẫu số lớn hơn thì phân số lớn hơn.", detector_json: { kind: SAME_NUM_BIGGER_DEN_BIGGER },
+    ladder: {
+      counterexample: "Bơ nghĩ 1/8 > 1/2 nên đổi nửa cái bánh lấy một phần tám cái. Ơ, sao miếng của Bơ bé xíu vậy ta?",
+      right: "1/8 < 1/2, chia càng nhiều phần thì mỗi phần càng bé",
+      wrong: "1/8 > 1/2, vì 8 lớn hơn 2" } }
 - { misconception_id: misc_ss_mau_lon_hon_thi_lon_hon, concept_id: so-sanh-phan-so, ku_id: ku_ss_cung_tu_quy_tac, type: fake_fact, difficulty: 1,
-    statement: "Bơ thấy 3 lớn hơn 2, nên Bơ nghĩ 1/3 lớn hơn 1/2.", detector_json: { kind: SAME_NUM_BIGGER_DEN_BIGGER } }
+    statement: "Bơ thấy 3 lớn hơn 2, nên Bơ nghĩ 1/3 lớn hơn 1/2.", detector_json: { kind: SAME_NUM_BIGGER_DEN_BIGGER },
+    work: { problem: "1/3 và 1/2, phân số nào lớn hơn?", error_step: 3,
+      steps: ["Hai phân số cùng tử số là 1", "Nhìn mẫu số: 3 lớn hơn 2", "Mẫu số lớn hơn thì phân số lớn hơn", "Vậy 1/3 lớn hơn 1/2"] } }
 - { misconception_id: misc_ss_cung_tu_nhin_tu, concept_id: so-sanh-phan-so, ku_id: ku_ss_cung_tu_quy_tac, type: misunderstanding, difficulty: 1,
-    statement: "Khi tử số giống nhau, chỉ nhìn tử số để kết luận hai phân số bằng nhau.", detector_json: { kind: SAME_NUM_CLAIM_EQUAL } }
+    statement: "Khi tử số giống nhau, chỉ nhìn tử số để kết luận hai phân số bằng nhau.", detector_json: { kind: SAME_NUM_CLAIM_EQUAL },
+    ladder: {
+      counterexample: "Bơ nghĩ 1/2 = 1/4 nên đổi nửa cái bánh lấy một phần tư cái. Ơ, sao bụng Bơ vẫn đói meo vậy ta?",
+      right: "1/2 > 1/4, chia ít phần thì mỗi phần to hơn",
+      wrong: "1/2 = 1/4, vì tử số giống nhau" } }
 - { misconception_id: misc_ss_vi_du_nhin_so_to, concept_id: so-sanh-phan-so, ku_id: ku_ss_vi_du, type: misunderstanding, difficulty: 2,
     statement: "Phân số nào có các chữ số to hơn thì phân số đó lớn hơn." }
 - { misconception_id: misc_ss_ff_vi_du, concept_id: so-sanh-phan-so, ku_id: ku_ss_vi_du, type: fake_fact, difficulty: 3,
-    statement: "Bơ có ví dụ nè: 3/8 lớn hơn 3/4, vì 8 to hơn 4 mà!", detector_json: { kind: SAME_NUM_BIGGER_DEN_BIGGER } }
+    statement: "Bơ có ví dụ nè: 3/8 lớn hơn 3/4, vì 8 to hơn 4 mà!", detector_json: { kind: SAME_NUM_BIGGER_DEN_BIGGER },
+    work: { problem: "3/8 và 3/4, phân số nào lớn hơn?", error_step: 3,
+      steps: ["Hai phân số cùng tử số là 3", "Nhìn mẫu số: 8 lớn hơn 4", "Mẫu số lớn hơn thì phân số lớn hơn", "Vậy 3/8 lớn hơn 3/4"] } }
 
 - { misconception_id: misc_bn_chi_mot_so, concept_id: phan-so-bang-nhau-rut-gon, ku_id: ku_bang_nhau_nhan, type: misunderstanding, difficulty: 1,
-    statement: "Chỉ cần nhân hoặc chia một trong hai số thì phân số vẫn bằng phân số cũ.", detector_json: { kind: REDUCE_ONLY_ONE_SIDE } }
+    statement: "Chỉ cần nhân hoặc chia một trong hai số thì phân số vẫn bằng phân số cũ.", detector_json: { kind: REDUCE_ONLY_ONE_SIDE },
+    ladder: {
+      counterexample: "Bơ nhân mỗi tử số với 2 nên ra 1/2 = 2/2. Ơ, nửa cái bánh mà bằng cả cái bánh hả ta?",
+      right: "1/2 = 2/4, nhân cả hai số với 2",
+      wrong: "1/2 = 2/2, chỉ nhân số ở trên với 2" } }
 - { misconception_id: misc_bn_cong_cung_so, concept_id: phan-so-bang-nhau-rut-gon, ku_id: ku_bang_nhau_nhan, type: misunderstanding, difficulty: 1,
-    statement: "Cộng cùng một số vào tử số và mẫu số thì được phân số bằng nhau.", detector_json: { kind: EQUAL_BY_SAME_DIFFERENCE } }
+    statement: "Cộng cùng một số vào tử số và mẫu số thì được phân số bằng nhau.", detector_json: { kind: EQUAL_BY_SAME_DIFFERENCE },
+    ladder: {
+      counterexample: "Bơ cộng 2 vào cả hai số nên ra 1/2 = 3/4. Ơ, nửa cái bánh mà bằng ba phần tư cái hả ta?",
+      right: "1/2 = 2/4, nhân cả hai số với 2",
+      wrong: "1/2 = 3/4, cộng 2 vào cả hai số" } }
 - { misconception_id: misc_bn_ff_nhan_tu, concept_id: phan-so-bang-nhau-rut-gon, ku_id: ku_bang_nhau_nhan, type: fake_fact, difficulty: 1,
-    statement: "Bơ nhân mỗi tử số với 2 thôi, nên 1/4 bằng 2/4.", detector_json: { kind: REDUCE_ONLY_ONE_SIDE } }
+    statement: "Bơ nhân mỗi tử số với 2 thôi, nên 1/4 bằng 2/4.", detector_json: { kind: REDUCE_ONLY_ONE_SIDE },
+    work: { problem: "Tìm một phân số bằng 1/4", error_step: 2,
+      steps: ["Tử số: 1 nhân với 2 được 2", "Mẫu số: để yên số 4", "Vậy 1/4 bằng 2/4"] } }
 - { misconception_id: misc_bn_chia_mot_so, concept_id: phan-so-bang-nhau-rut-gon, ku_id: ku_bang_nhau_chia, type: misunderstanding, difficulty: 1,
-    statement: "Chỉ chia tử số, giữ nguyên mẫu số thì phân số vẫn bằng phân số cũ.", detector_json: { kind: REDUCE_ONLY_ONE_SIDE } }
+    statement: "Chỉ chia tử số, giữ nguyên mẫu số thì phân số vẫn bằng phân số cũ.", detector_json: { kind: REDUCE_ONLY_ONE_SIDE },
+    ladder: {
+      counterexample: "Bơ chia mỗi tử số cho 2 nên ra 2/4 = 1/4. Ơ, hai miếng mà chỉ bằng một miếng hả ta?",
+      right: "2/4 = 1/2, chia cả hai số cho 2",
+      wrong: "2/4 = 1/4, chỉ chia số ở trên cho 2" } }
 - { misconception_id: misc_bn_ff_chia_tu, concept_id: phan-so-bang-nhau-rut-gon, ku_id: ku_bang_nhau_chia, type: fake_fact, difficulty: 2,
-    statement: "Bơ chia mỗi tử số cho 2 thôi, nên 6/8 bằng 3/8.", detector_json: { kind: REDUCE_ONLY_ONE_SIDE } }
+    statement: "Bơ chia mỗi tử số cho 2 thôi, nên 6/8 bằng 3/8.", detector_json: { kind: REDUCE_ONLY_ONE_SIDE },
+    work: { problem: "Tìm một phân số bằng 6/8 mà số nhỏ hơn", error_step: 2,
+      steps: ["Tử số: 6 chia cho 2 được 3", "Mẫu số: để yên số 8", "Vậy 6/8 bằng 3/8"] } }
 - { misconception_id: misc_bn_rut_gon_bang_tru, concept_id: phan-so-bang-nhau-rut-gon, ku_id: ku_rut_gon, type: misunderstanding, difficulty: 1,
-    statement: "Rút gọn là trừ cả tử số và mẫu số đi cùng một số.", detector_json: { kind: REDUCE_BY_SUBTRACTION } }
+    statement: "Rút gọn là trừ cả tử số và mẫu số đi cùng một số.", detector_json: { kind: REDUCE_BY_SUBTRACTION },
+    ladder: {
+      counterexample: "Bơ trừ cả hai số đi 2, nên 3/4 rút gọn thành 1/2. Ơ, ba phần tư cái bánh mà chỉ bằng nửa cái hả ta?",
+      right: "4/6 rút gọn thành 2/3, chia cả hai số cho 2",
+      wrong: "4/6 rút gọn thành 2/4, trừ cả hai số đi 2" } }
 - { misconception_id: misc_bn_ff_rut_gon_tru, concept_id: phan-so-bang-nhau-rut-gon, ku_id: ku_rut_gon, type: fake_fact, difficulty: 1,
-    statement: "Bơ trừ cả hai số đi 2, nên 4/6 rút gọn thành 2/4.", detector_json: { kind: REDUCE_BY_SUBTRACTION } }
+    statement: "Bơ trừ cả hai số đi 2, nên 4/6 rút gọn thành 2/4.", detector_json: { kind: REDUCE_BY_SUBTRACTION },
+    work: { problem: "Rút gọn phân số 4/6", error_step: 1,
+      steps: ["Tử số: 4 − 2 = 2", "Mẫu số: 6 − 2 = 4", "Vậy 4/6 rút gọn thành 2/4"] } }
 
 - { misconception_id: misc_qd_doi_gia_tri, concept_id: quy-dong-mau-so, ku_id: ku_qd_y_nghia, type: misunderstanding, difficulty: 1,
-    statement: "Quy đồng xong, các số to lên nên phân số lớn hơn lúc đầu.", detector_json: { kind: EQUAL_CLAIM_ORDER } }
+    statement: "Quy đồng xong, các số to lên nên phân số lớn hơn lúc đầu.", detector_json: { kind: EQUAL_CLAIM_ORDER },
+    ladder: {
+      counterexample: "Bơ cắt nửa cái bánh ra thành 3 miếng nhỏ, rồi nghĩ 3/6 > 1/2. Ơ, chỉ cắt ra thôi mà bánh tự nhiều lên hả ta?",
+      right: "3/6 = 1/2, cắt nhỏ ra thì chỗ bánh vẫn vậy",
+      wrong: "3/6 > 1/2, nhiều miếng hơn thì nhiều bánh hơn" } }
 - { misconception_id: misc_qd_ff_nhieu_banh, concept_id: quy-dong-mau-so, ku_id: ku_qd_y_nghia, type: fake_fact, difficulty: 1,
-    statement: "Quy đồng xong Bơ được nhiều bánh hơn nè! 3/6 lớn hơn 1/2, vì 3 miếng nhiều hơn 1 miếng mà.", detector_json: { kind: EQUAL_CLAIM_ORDER } }
+    statement: "Quy đồng xong Bơ được nhiều bánh hơn nè! 3/6 lớn hơn 1/2, vì 3 miếng nhiều hơn 1 miếng mà.", detector_json: { kind: EQUAL_CLAIM_ORDER },
+    work: { problem: "Nửa cái bánh đổi thành 3/6 cái. Bánh có nhiều lên không?", error_step: 3,
+      steps: ["Cắt nửa cái bánh ra được 3 miếng nhỏ", "Lúc đầu 1 miếng, giờ có 3 miếng", "Nhiều miếng hơn thì nhiều bánh hơn", "Vậy 3/6 lớn hơn 1/2"] } }
 - { misconception_id: misc_qd_mau_be, concept_id: quy-dong-mau-so, ku_id: ku_qd_mau_chung, type: misunderstanding, difficulty: 1,
     statement: "Lấy mẫu số bé hơn làm mẫu số chung." }
 - { misconception_id: misc_qd_mau_tong, concept_id: quy-dong-mau-so, ku_id: ku_qd_mau_chung, type: misunderstanding, difficulty: 2,
     statement: "Cộng hai mẫu số lại để được mẫu số chung." }
 - { misconception_id: misc_qd_ff_mau_be, concept_id: quy-dong-mau-so, ku_id: ku_qd_mau_chung, type: fake_fact, difficulty: 2,
-    statement: "Quy đồng 1/4 và 3/8, Bơ chọn 4 làm mẫu số chung, vì số 4 bé hơn cho dễ tính!" }
+    statement: "Quy đồng 1/4 và 3/8, Bơ chọn 4 làm mẫu số chung, vì số 4 bé hơn cho dễ tính!",
+    work: { problem: "Tìm mẫu số chung của 1/4 và 3/8", error_step: 3,
+      steps: ["Hai mẫu số là 4 và 8", "Số 4 bé hơn số 8", "Lấy số bé hơn, vậy mẫu số chung là 4"] } }
 - { misconception_id: misc_qd_giu_tu, concept_id: quy-dong-mau-so, ku_id: ku_qd_thuc_hien, type: misunderstanding, difficulty: 1,
-    statement: "Quy đồng chỉ cần đổi mẫu số, tử số giữ nguyên.", detector_json: { kind: SAME_NUM_CLAIM_EQUAL } }
+    statement: "Quy đồng chỉ cần đổi mẫu số, tử số giữ nguyên.", detector_json: { kind: SAME_NUM_CLAIM_EQUAL },
+    ladder: {
+      counterexample: "Bơ chỉ đổi mẫu số nên ra 1/2 = 1/6. Ơ, nửa cái bánh mà chỉ bằng một miếng bé xíu hả ta?",
+      right: "1/2 = 3/6, nhân cả hai số với 3",
+      wrong: "1/2 = 1/6, chỉ đổi số ở dưới" } }
 - { misconception_id: misc_qd_ff_giu_tu, concept_id: quy-dong-mau-so, ku_id: ku_qd_thuc_hien, type: fake_fact, difficulty: 1,
-    statement: "Bơ quy đồng nè: Bơ chỉ đổi mẫu số 3 thành 9 thôi, nên 2/3 bằng 2/9!", detector_json: { kind: SAME_NUM_CLAIM_EQUAL } }
+    statement: "Bơ quy đồng nè: Bơ chỉ đổi mẫu số 3 thành 9 thôi, nên 2/3 bằng 2/9!", detector_json: { kind: SAME_NUM_CLAIM_EQUAL },
+    work: { problem: "Đổi 2/3 thành phân số có mẫu số là 9", error_step: 2,
+      steps: ["Mẫu số: 3 nhân với 3 được 9", "Tử số: để yên số 2", "Vậy 2/3 bằng 2/9"] } }
 
 - { misconception_id: misc_cong_ca_mau, concept_id: phep-cong-phan-so, ku_id: ku_cong_cung_mau, type: misunderstanding, difficulty: 1,
     statement: "Hai phân số cùng mẫu số thì cộng tử số với tử số, cộng luôn mẫu số với mẫu số.", detector_json: { kind: OP_ON_DENOMINATORS },
@@ -92,16 +154,34 @@
       steps: ["Tử số: 2 + 4 = 6", "Mẫu số: 9 + 9 = 18", "Vậy 2/9 + 4/9 = 6/18"] } }
 
 - { misconception_id: misc_tru_ca_mau, concept_id: phep-tru-phan-so, ku_id: ku_tru_cung_mau, type: misunderstanding, difficulty: 1,
-    statement: "Trừ hai phân số cùng mẫu số thì phải tính cả với mẫu số, không được giữ nguyên.", detector_json: { kind: OP_ON_DENOMINATORS } }
+    statement: "Trừ hai phân số cùng mẫu số thì phải tính cả với mẫu số, không được giữ nguyên.", detector_json: { kind: OP_ON_DENOMINATORS },
+    ladder: {
+      counterexample: "Bơ có một cái bánh cắt đôi, cho đi một nửa, Bơ tính: 2/2 − 1/2 = 1/4. Ơ, sao Bơ chỉ còn một phần tư cái vậy ta?",
+      right: "2/2 − 1/2 = 1/2, còn đúng nửa cái bánh",
+      wrong: "2/2 − 1/2 = 1/4, còn một phần tư cái bánh" } }
 - { misconception_id: misc_tru_ff_ca_mau, concept_id: phep-tru-phan-so, ku_id: ku_tru_cung_mau, type: fake_fact, difficulty: 1,
-    statement: "Bơ trừ hai tử số, rồi cộng hai mẫu số lại, nên 5/8 − 2/8 = 3/16!", detector_json: { kind: OP_ON_DENOMINATORS } }
+    statement: "Bơ trừ hai tử số, rồi cộng hai mẫu số lại, nên 5/8 − 2/8 = 3/16!", detector_json: { kind: OP_ON_DENOMINATORS },
+    work: { problem: "5/8 − 2/8 = ?", error_step: 2,
+      steps: ["Tử số: 5 − 2 = 3", "Mẫu số: 8 + 8 = 16", "Vậy 5/8 − 2/8 = 3/16"] } }
 - { misconception_id: misc_tru_khong_quy_dong, concept_id: phep-tru-phan-so, ku_id: ku_tru_khac_mau, type: misunderstanding, difficulty: 1,
-    statement: "Khác mẫu số cũng không cần quy đồng, cứ trừ hai tử số rồi lấy một trong hai mẫu số.", detector_json: { kind: OP_WITHOUT_COMMON_DEN } }
+    statement: "Khác mẫu số cũng không cần quy đồng, cứ trừ hai tử số rồi lấy một trong hai mẫu số.", detector_json: { kind: OP_WITHOUT_COMMON_DEN },
+    ladder: {
+      counterexample: "Bơ có ba phần tư cái bánh, cho đi nửa cái, Bơ tính: 3/4 − 1/2 = 2/4. Ơ, sao vẫn còn tới nửa cái vậy ta?",
+      right: "3/4 − 1/2 = 1/4, đổi ra miếng bằng nhau rồi mới bớt",
+      wrong: "3/4 − 1/2 = 2/4, cứ lấy 3 bớt 1" } }
 - { misconception_id: misc_tru_khac_mau_ca_mau, concept_id: phep-tru-phan-so, ku_id: ku_tru_khac_mau, type: misunderstanding, difficulty: 1,
-    statement: "Khác mẫu số thì lấy tử số trừ tử số, mẫu số trừ mẫu số.", detector_json: { kind: OP_ON_DENOMINATORS } }
+    statement: "Khác mẫu số thì lấy tử số trừ tử số, mẫu số trừ mẫu số.", detector_json: { kind: OP_ON_DENOMINATORS },
+    ladder: {
+      counterexample: "Bơ có ba phần tư cái bánh, cho đi nửa cái, Bơ tính: 3/4 − 1/2 = 2/2. Ơ, cho bớt rồi mà Bơ lại có cả cái bánh hả ta?",
+      right: "3/4 − 1/2 = 1/4, đổi ra miếng bằng nhau rồi mới bớt",
+      wrong: "3/4 − 1/2 = 2/2, trừ hết các số cho nhau" } }
 - { misconception_id: misc_tru_ff_ca_mau_khac, concept_id: phep-tru-phan-so, ku_id: ku_tru_khac_mau, type: fake_fact, difficulty: 2,
-    statement: "Bơ lấy tử trừ tử, mẫu trừ mẫu là xong, nên 5/6 − 1/2 = 4/4!", detector_json: { kind: OP_ON_DENOMINATORS } }
+    statement: "Bơ lấy tử trừ tử, mẫu trừ mẫu là xong, nên 5/6 − 1/2 = 4/4!", detector_json: { kind: OP_ON_DENOMINATORS },
+    work: { problem: "5/6 − 1/2 = ?", error_step: 1,
+      steps: ["Mẫu số 6 và 2 khác nhau, Bơ cứ để yên", "Tử số: 5 − 1 = 4", "Mẫu số: 6 − 2 = 4", "Vậy 5/6 − 1/2 = 4/4"] } }
 - { misconception_id: misc_tru_hieu_lon_hon, concept_id: phep-tru-phan-so, ku_id: ku_tru_vi_du, type: misunderstanding, difficulty: 2,
     statement: "Trừ hai phân số xong, kết quả lớn hơn phân số ban đầu cũng không sao." }
 - { misconception_id: misc_tru_ff_vi_du, concept_id: phep-tru-phan-so, ku_id: ku_tru_vi_du, type: fake_fact, difficulty: 2,
-    statement: "Bơ có ví dụ nè: 4/5 − 3/10 = 1/10, trừ hai số ở trên là ra liền!", detector_json: { kind: OP_WITHOUT_COMMON_DEN } }
+    statement: "Bơ có ví dụ nè: 4/5 − 3/10 = 1/10, trừ hai số ở trên là ra liền!", detector_json: { kind: OP_WITHOUT_COMMON_DEN },
+    work: { problem: "4/5 − 3/10 = ?", error_step: 1,
+      steps: ["Mẫu số 5 và 10 khác nhau, Bơ cứ để yên", "Trừ hai tử số: 4 − 3 = 1", "Lấy mẫu số to hơn, vậy 4/5 − 3/10 = 1/10"] } }

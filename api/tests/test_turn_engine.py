@@ -69,9 +69,11 @@ def test_wrong_teaching_is_echoed_not_corrected(ss):
     d = decide(ctx)
     assert d.action == "ECHO_CHECK"
     assert ctx.memory[ku(ss, "ku_ss_cung_tu_quy_tac").id].status == WRONG
-    assert [(line.text, line.category) for line in d.lines] == [
-        ("Bơ ghi vào vở là: “1/3 lớn hơn 1/2 đó Bơ”.", None), (None, "echo_check"),
-    ]  # fmt: skip
+    # Bơ làm thử theo đúng điều bé dạy rồi thấy lạ (§11.4.7); lỗi chưa soạn phản ví dụ thì chỉ hỏi lại
+    ladder = mc(ss, "misc_ss_cung_tu_mau_lon_thi_lon").ladder["counterexample"]
+    assert [line.text for line in d.lines] == ["Bơ ghi vào vở là: “1/3 lớn hơn 1/2 đó Bơ”.", ladder]
+    bare = replace(ss, misconceptions=tuple(replace(m, ladder=None) for m in ss.misconceptions))
+    assert cats(decide(turn(bare, "1/3 lớn hơn 1/2 đó Bơ"))) == [None, "echo_check"]
     assert decide(turn(ss, "1/3 lớn hơn 1/2 đó Bơ", last_echo_seq=9)).action != "ECHO_CHECK"
 
 

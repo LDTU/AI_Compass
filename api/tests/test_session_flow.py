@@ -761,6 +761,12 @@ async def teach_until_quiz(kid: Kid, says: list[str]) -> list[dict]:
         step = t.done["phase_step"]
         if t.done["state"] == "QUIZ":
             break
+        if step == "TWO_CHOICES":
+            options = {c["text"]: c["id"] for c in t.done["choices"]}
+            t = await kid.turn(choice=next(i for text, i in options.items() if "nửa" in text or "đếm chung" in text))
+            step = t.done["phase_step"]
+        if step == "RULE_REVIEW":
+            step = (await kid.event("close_rule"))["phase_step"]
         if step == "TRUTH_CARD":
             step = (await kid.event("ack_truth_card"))["phase_step"]
         if step == "HINT_REVIEW":

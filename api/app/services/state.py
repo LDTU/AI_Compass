@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 from sqlalchemy import func, select
@@ -15,22 +14,62 @@ from app.core.errors import ApiError
 from app.engine import turn_engine as te
 from app.engine.types import (
     Concept,
+    Decision,
     Memory,
     MemoryItem,
-    MemoryUpdate,
+    Rung,
     SessionView,
     State,
     Step,
+    Support,
     taught_this_session,
 )
 from app.models import AiStudent, Challenge, LearningSession, MemoryRow, QuizAttempt, Turn, User
 from app.services.container import Container
 
 LOCK_EXPIRES_S = 30
+_CAUGHT_ORDER = ("na", "missed", "suspected_only", "caught_and_explained")
 
 
 def now() -> datetime:
     return datetime.now(UTC)
+
+
+def support_of(s: LearningSession) -> Support:
+    raw = s.support_json or {}
+
+    def one(key: str) -> UUID | None:
+        return UUID(raw[key]) if raw.get(key) else None
+
+    return Support(
+        guides={UUID(k) for k in raw.get("guides", [])},
+        copied={UUID(k) for k in raw.get("copied", [])},
+        ladder={UUID(k): Rung(r["tier"], UUID(r["misc"]), r["card"]) for k, r in raw.get("ladder", {}).items()},
+        marked=bool(raw.get("marked")),
+        asked=one("asked"),
+        review=one("review"),
+    )
+
+
+def save_support(s: LearningSession, support: Support) -> None:
+    s.support_json = {
+        "guides": sorted(map(str, support.guides)),
+        "copied": sorted(map(str, support.copied)),
+        "ladder": {
+            str(k): {"tier": r.tier, "misc": str(r.misconception_id), "card": r.card_shown}
+            for k, r in support.ladder.items()
+        },
+        "marked": support.marked,
+        "asked": str(support.asked) if support.asked else None,
+        "review": str(support.review) if support.review else None,
+    }
+
+
+def settle_card(s: LearningSession, ku_id: UUID | None) -> None:
+    """Thẻ Sự Thật của KU vừa tới màn hình của bé."""
+    support = support_of(s)
+    support.settle(ku_id)
+    save_support(s, support)
 
 
 def view(s: LearningSession) -> SessionView:
@@ -48,6 +87,7 @@ def view(s: LearningSession) -> SessionView:
         silence_streak=s.silence_streak,
         is_first_challenge=s.is_first_challenge,
         elapsed_seconds=(now() - s.started_at).total_seconds(),
+        support=support_of(s),
     )
 
 
@@ -77,7 +117,7 @@ async def load_memory(db: AsyncSession, ai_student_id: UUID) -> dict[UUID, Memor
     rows = await db.scalars(select(MemoryRow).where(MemoryRow.ai_student_id == ai_student_id))
     return {
         r.ku_id: MemoryItem(
-            r.ku_id, r.status, r.misconception_id, r.evidence_quote, r.last_session_id, r.source_turn_seq
+            r.ku_id, r.status, r.misconception_id, r.evidence_quote, r.last_session_id, r.source_turn_seq, r.updated_by
         )
         for r in rows
     }  # fmt: skip
@@ -88,10 +128,8 @@ async def save_memory(
     ai_student_id: UUID,
     before: Memory,
     after: Memory,
-    updates: Iterable[MemoryUpdate],
     turn_id: UUID | None,
 ) -> None:
-    sources = {u.ku_id: u.updated_by for u in updates}
     for ku_id, item in after.items():
         if before.get(ku_id) == item:
             continue
@@ -100,7 +138,7 @@ async def save_memory(
             "misconception_id": item.misconception_id,
             "evidence_quote": item.evidence_quote,
             "source_turn_id": turn_id,
-            "updated_by": sources.get(ku_id, "analyzer"),
+            "updated_by": item.updated_by,
             "last_session_id": item.last_session_id,
             "source_turn_seq": item.source_turn_seq,
             "updated_at": now(),
@@ -148,6 +186,10 @@ class Snapshot:
         attempt = self.current_attempt
         repairing = self.session.phase_step in (Step.QUIZ_REPAIR, Step.QUIZ_CARD)
         return self.concept_of(attempt) if repairing and attempt else self.concept
+
+    @property
+    def support(self) -> Support:
+        return support_of(self.session)
 
     @property
     def remaining_items(self) -> int:
@@ -211,6 +253,96 @@ async def add_bo_turn(db: AsyncSession, session_id: UUID, kind: str, action: str
     db.add(turn)
     await db.flush()
     return turn
+
+
+async def used_misconceptions(db: AsyncSession, s: LearningSession) -> list[UUID]:
+    """Những câu Bơ đã nói sai ở các buổi trước, buổi gần nhất trước. Phiên trình diễn không xét, để lần tập nào cũng
+    giống nhau."""
+    if s.is_demo:
+        return []
+    used = await db.scalars(
+        select(Challenge.misconception_id)
+        .join(LearningSession, LearningSession.id == Challenge.session_id)
+        .where(
+            LearningSession.student_id == s.student_id,
+            LearningSession.id != s.id,
+            LearningSession.is_demo.is_(False),
+            Challenge.misconception_id.is_not(None),
+        )
+        .order_by(LearningSession.started_at.desc())
+    )
+    return list(used)
+
+
+# ---------- Đưa quyết định của engine vào DB ----------
+
+
+def note_support(snap: Snapshot, d: Decision, *, card_seen: bool = True) -> None:
+    support = snap.support
+    if d.rung:
+        ku_id, rung = d.rung
+        support.ladder[ku_id] = rung
+    if d.copied:
+        support.copied.add(d.copied)
+    if "asked_ku" in d.extra:
+        support.asked = d.extra["asked_ku"]
+    support.marked = support.marked or d.marked
+    support.review = d.review or support.review
+    if d.truth_card and card_seen:
+        support.settle(d.truth_card.ku_id)
+    save_support(snap.session, support)
+
+
+def apply_decision(db: AsyncSession, snap: Snapshot, d: Decision) -> str | None:
+    """Ghi vào các dòng `sessions`, `challenges`, `quiz_attempts`. Trả kết quả của `advance_quiz` nếu có sang câu."""
+    s = snap.session
+    for name, value in d.counters.items():
+        setattr(s, name, value)
+    s.gate_timeout = s.gate_timeout or d.gate_timeout
+    if d.state is State.PAUSED:
+        s.resume_state = s.state
+        s.resume_expires_at = now() + timedelta(hours=24)
+    s.state, s.phase_step = d.state, d.phase_step
+    if d.state is State.SAFETY_PAUSED:
+        s.ended_at, s.end_reason = now(), "safety_pause"
+    note_support(snap, d)
+
+    if snap.challenge is None and d.state is State.CHALLENGE:
+        add_challenge(db, snap, d)
+    elif ch := snap.challenge:
+        if d.caught_level:
+            ch.caught_level = max(ch.caught_level, d.caught_level, key=_CAUGHT_ORDER.index)
+        ch.kid_turns_used += d.kid_turn_counted
+        ch.reinforce_attempts += d.reinforce_attempted
+        if d.reinforce_status:
+            ch.reinforce_status, ch.resolved_at = d.reinforce_status, now()
+
+    attempt = snap.current_attempt
+    if attempt and d.truth_card and d.phase_step is Step.QUIZ_CARD:
+        attempt.card_shown_at = now()
+    if attempt and (d.repair_attempted or d.repair_status):
+        attempt.repair_attempts = min(2, attempt.repair_attempts + d.repair_attempted)
+        attempt.repair_status = d.repair_status or attempt.repair_status
+        if d.extra.get("advance_quiz"):
+            return advance_quiz(snap)
+    return None
+
+
+def add_challenge(db: AsyncSession, snap: Snapshot, d: Decision) -> None:
+    fake = d.fake_fact
+    card = snap.concept.card_for_ku(fake.ku_id) if fake else None
+    snap.challenge = Challenge(
+        session_id=snap.session.id,
+        mode="fake_fact" if fake else "hint_review",
+        misconception_id=fake.id if fake else None,
+        truth_card_id=card.id if card else None,
+        announced=d.announced,
+        kid_turns_used=0,
+        caught_level="na",
+        reinforce_status="pending",
+        reinforce_attempts=0,
+    )
+    db.add(snap.challenge)
 
 
 def advance_quiz(snap: Snapshot) -> str:

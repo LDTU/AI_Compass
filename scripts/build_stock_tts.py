@@ -21,7 +21,7 @@ from pathlib import Path
 
 from content.schema import load_bundle, load_stock
 
-from app.engine.stock_lines import card_audio_ref, ku_audio_ref, misconception_audio_ref
+from app.engine.stock_lines import card_audio_ref, ku_audio_ref, ladder_audio_ref, misconception_audio_ref
 from app.voice import VoiceError, make_voice
 from fetch_voice_models import DEFAULT_DIR
 
@@ -41,6 +41,7 @@ def lines() -> list[tuple[str, str, str]]:
         for m in bundle.misconceptions
         if m.type == "fake_fact"
     ]
+    out += [(ladder_audio_ref(m.misconception_id), BO, m.ladder.counterexample) for m in bundle.misconceptions if m.ladder]
     for c in bundle.cards:
         trap = f" Nhớ nha: {c.common_trap}" if c.common_trap else ""  # như vi.card.trap trên màn
         out.append((card_audio_ref(c.knowledge_card_id), NARRATOR, f"{c.rule_text} {c.example_text}{trap}"))

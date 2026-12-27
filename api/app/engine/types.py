@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from typing import Any
 from uuid import UUID
@@ -148,6 +148,7 @@ class MemoryItem:
     evidence_quote: str | None = None
     last_session_id: UUID | None = None
     source_turn_seq: int = 0
+    updated_by: str = "analyzer"
 
 
 Memory = Mapping[UUID, MemoryItem]
@@ -175,7 +176,42 @@ class MemoryUpdate:
     turn_seq: int = 0
 
 
+# Ghi nhận từ thẻ lắp hay hai lựa chọn là thật, nhưng chưa phải lời bé tự giảng (§11.6.6)
+ASSEMBLED = ("rule_builder", "two_choices")
+
 # ---------- Phiên & lượt ----------
+
+
+@dataclass(frozen=True)
+class Rung:
+    """Bé đang ở nấc nào của thang cứu trợ với một KU (§11.4.7)."""
+
+    tier: int  # 1 Bơ làm thử rồi thấy lạ · 2 cùng tra Bí kíp · 3 chọn một trong hai
+    misconception_id: UUID
+    card_shown: bool = False  # Bơ đã nói một phép tính sai mà Thẻ Sự Thật chưa hiện thì đây là món nợ
+
+
+@dataclass
+class Support:
+    """`sessions.support_json`: những gì phiên cần nhớ mà không thuộc trí nhớ của Bơ."""
+
+    guides: set[UUID] = field(default_factory=set)  # KU bé đã xem Bí kíp hoặc thẻ trong lúc dạy
+    copied: set[UUID] = field(default_factory=set)  # KU bé vừa đọc lại nguyên văn Bí kíp
+    ladder: dict[UUID, Rung] = field(default_factory=dict)
+    marked: bool = False  # bé đã khoanh trúng bước sai của Bơ
+    asked: UUID | None = None  # KU Bơ đang hỏi
+    review: UUID | None = None  # KU của thẻ hoặc hai lựa chọn đang mở
+
+    def owed(self) -> list[UUID]:
+        return [ku_id for ku_id, rung in self.ladder.items() if not rung.card_shown]
+
+    def settle(self, ku_id: UUID | None) -> None:
+        """Thẻ của KU vừa hiện, bất kể vì chuyện gì: hết nợ, và từ đây đọc lại thẻ không tính là tự giảng."""
+        if ku_id is None:
+            return
+        self.guides.add(ku_id)
+        if rung := self.ladder.get(ku_id):
+            self.ladder[ku_id] = replace(rung, card_shown=True)
 
 
 @dataclass
@@ -195,6 +231,7 @@ class SessionView:
     silence_streak: int = 0
     is_first_challenge: bool = True
     elapsed_seconds: float = 0.0
+    support: Support = field(default_factory=Support)
 
 
 @dataclass
@@ -248,5 +285,10 @@ class Decision:
     repair_status: str | None = None
     repair_attempted: bool = False
     memory: list[MemoryUpdate] = field(default_factory=list)
+    # Phần đổi của `Support`, None = không đổi. Dịch vụ áp lên bản mới nhất trong DB
+    rung: tuple[UUID, Rung] | None = None
+    marked: bool = False
+    copied: UUID | None = None
+    review: UUID | None = None
     counters: dict[str, int] = field(default_factory=dict)
     extra: dict[str, Any] = field(default_factory=dict)

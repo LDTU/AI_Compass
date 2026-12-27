@@ -104,6 +104,7 @@ class SessionBody(Body):
     class_invite_code: InviteCode | None = None
     replace_paused: bool = False
     demo: bool = False
+    demo_from: Literal["challenge", "teaching"] = "challenge"
 
 
 class Widget(Body):
@@ -117,21 +118,40 @@ class Widget(Body):
         return self
 
 
+Code = Annotated[str, StringConstraints(pattern=r"^[a-z0-9_-]{1,64}$")]
+
+
+class Tiles(Body):
+    """Bé lắp xong một câu: phần nào của bài, và ô nào đặt thẻ nào."""
+
+    ku_code: Code
+    pick: dict[Code, Code] = Field(min_length=1, max_length=4)
+
+
 class TurnBody(Body):
     client_turn_id: UUID
-    kind: Literal["utterance", "widget", "silence"]
+    kind: Literal["utterance", "widget", "silence", "tiles", "choice", "mark"]
     text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)] | None = None
     widget: Widget | None = None
+    tiles: Tiles | None = None
+    choice: Literal["a", "b"] | None = None
+    mark: int | None = Field(default=None, ge=1, le=6)
 
     @model_validator(mode="after")
     def _matches_kind(self) -> TurnBody:
-        if (self.kind == "utterance") != (self.text is not None) or (self.kind == "widget") != (self.widget is not None):
+        content = {
+            "utterance": self.text, "widget": self.widget, "tiles": self.tiles, "choice": self.choice, "mark": self.mark
+        }  # fmt: skip
+        if {k for k, v in content.items() if v is not None} != {self.kind} - {"silence"}:
             raise ValueError("nội dung không khớp kind")
         return self
 
 
 class EventBody(Body):
-    event: Literal["ack_truth_card", "skip_reinforce", "close_hint", "ack_quiz_card", "skip_repair"]
+    event: Literal[
+        "ack_truth_card", "skip_reinforce", "close_hint", "ack_quiz_card", "skip_repair",
+        "start_teaching", "close_rule", "start_exam",
+    ]  # fmt: skip
 
 
 class MemoryBody(Body):

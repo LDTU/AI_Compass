@@ -1,6 +1,6 @@
 # Kho câu soạn sẵn của Bơ. Không chứa biến và không đoán giới tính của bé, để dùng chung một bộ audio.
 # Chờ giáo viên cố vấn duyệt.
-content_version: "0.4.0"
+content_version: "0.5.0"
 teacher_approved: false
 lines:
   - { id: FILLER_01, category: filler, text: "Ừmmm, để Bơ nghĩ xíu..." }
@@ -137,3 +137,27 @@ lines:
   - { id: NOTEBOOK_FORGOT_02, category: notebook_forgot, text: "Bơ gạch dòng này đi rồi nha. Mình dạy lại từ đầu nào!" }
   - { id: ERROR_SORRY_01, category: error_sorry, text: "Ôi, Bơ bị vấp dây rồi. Bạn nhỏ thử lại giúp Bơ nha!" }
   - { id: ERROR_SORRY_02, category: error_sorry, text: "Mạng chập chờn quá, bạn nhỏ gửi lại cho Bơ một lần nữa nha!" }
+  - { id: RULE_TOGETHER_01, category: rule_together, text: "Bơ thử hoài vẫn thấy lạ. Hai đứa mình cùng mở Bí kíp ra coi nha!" }
+  - { id: RULE_TOGETHER_02, category: rule_together, text: "Hay là mình cùng tra Bí kíp đi, chắc trong đó có manh mối!" }
+  - { id: RULE_CONFIRM_01, category: rule_confirm, text: "Ồ, giờ Bơ thấy hợp lý rồi nè! Mình mở Bí kíp ra đối chiếu cho chắc nha!" }
+  - { id: RULE_CONFIRM_02, category: rule_confirm, text: "Lần này Bơ tính ra được rồi! Mở Bí kíp xem có khớp không nha!" }
+  - { id: RULE_BACK_01, category: rule_back, text: "Đọc xong rồi mà Bơ vẫn muốn nghe bạn nhỏ kể lại, nói kiểu của bạn nhỏ nha!" }
+  - { id: RULE_BACK_02, category: rule_back, text: "Giờ bạn nhỏ gấp Bí kíp lại rồi giảng cho Bơ bằng lời của mình nha!" }
+  - { id: TWO_CHOICES_01, category: two_choices, text: "Bơ viết ra hai cách làm nè. Bạn nhỏ chọn giúp Bơ cách nào hợp lý hơn nha!" }
+  - { id: TWO_CHOICES_02, category: two_choices, text: "Bơ phân vân giữa hai cách này, bạn nhỏ chỉ cho Bơ một cách đi!" }
+  - { id: CHOICE_RIGHT_01, category: choice_right, text: "Bơ cũng thấy cách này hợp lý! Mình mở Bí kíp ra xem cho chắc nha!" }
+  - { id: CHOICE_RIGHT_02, category: choice_right, text: "Bơ chọn theo bạn nhỏ luôn! Xem Bí kíp có nói vậy không nha!" }
+  - { id: CHOICE_CHECK_01, category: choice_check, text: "Ừm, Bơ muốn đối chiếu với Bí kíp trước đã, mình cùng xem nha!" }
+  - { id: CHOICE_CHECK_02, category: choice_check, text: "Để Bơ mở Bí kíp ra so thử, bạn nhỏ xem cùng Bơ nha!" }
+  - { id: OWN_WORDS_01, category: own_words, text: "Câu này giống trong Bí kíp ghê! Bạn nhỏ nghĩ một ví dụ của riêng mình cho Bơ nha?" }
+  - { id: OWN_WORDS_02, category: own_words, text: "Bơ có câu này trong vở rồi. Giờ bạn nhỏ giảng bằng lời của mình, thêm một ví dụ mới nha!" }
+  - { id: TILES_UNCLEAR_01, category: tiles_unclear, text: "Bơ đọc câu này mà chưa hiểu phải làm sao. Bạn nhỏ thử lắp lại nha?" }
+  - { id: TILES_UNCLEAR_02, category: tiles_unclear, text: "Ơ, làm theo câu này thì Bơ bị kẹt. Bạn nhỏ đổi thử một thẻ xem?" }
+  - { id: MARK_FOUND_01, category: mark_found, text: "Ơ, chỗ này hả? Vì sao chỗ này chưa ổn, bạn nhỏ giảng cho Bơ với!" }
+  - { id: MARK_FOUND_02, category: mark_found, text: "Bơ khoanh lại chỗ này rồi nè. Bạn nhỏ nói cho Bơ biết vì sao nha!" }
+  - { id: MARK_LATER_01, category: mark_later, text: "Ừ, chỗ này Bơ cũng thấy lạ. Mà hình như nó lạ từ bước phía trên cơ, bạn nhỏ dò ngược lên giúp Bơ nha!" }
+  - { id: MARK_LATER_02, category: mark_later, text: "Bước này Bơ chép từ bước trên xuống đó. Bạn nhỏ thử nhìn lên trên xem!" }
+  - { id: MARK_FINE_01, category: mark_fine, text: "Bước này Bơ tính lại vẫn ra vậy nè. Bạn nhỏ xem mấy bước khác giúp Bơ nha!" }
+  - { id: MARK_FINE_02, category: mark_fine, text: "Bơ thử lại thì bước này ổn rồi đó. Mình dò tiếp xuống dưới nha!" }
+  - { id: RETAKE_INTRO_01, category: retake_intro, text: "Bạn nhỏ dạy lại rồi, Bơ tự tin hơn nhiều! Cho Bơ thi lại nha!" }
+  - { id: RETAKE_INTRO_02, category: retake_intro, text: "Bơ sửa vở xong rồi, giờ Bơ làm câu mới coi được chưa nha!" }

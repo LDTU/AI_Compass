@@ -14,12 +14,12 @@ from sqlalchemy import and_, or_, select, update
 
 from app.core.cost_logger import Budget, family_spent, llm_row
 from app.engine.analyzer import TurnAnalysis, TurnToAnalyze, analyze
-from app.engine.evidence import analyzer_updates, apply_updates, quote_of
+from app.engine.evidence import analyzer_updates, apply_updates, quote_of, without_copies
 from app.engine.math_check import extract_claims
 from app.engine.types import Concept, State, Step
 from app.models import Family, LearningSession, MemoryRow, SafetyEvent, Turn
 from app.services.container import Container
-from app.services.state import add_bo_turn, load_memory, load_snapshot, now, save_memory
+from app.services.state import add_bo_turn, load_memory, load_snapshot, now, save_memory, support_of
 
 BATCH = 2
 
@@ -51,9 +51,13 @@ async def record(db, app: Container, s: LearningSession, turns: Sequence[Turn], 
         if result.safety:
             await _stop_for_safety(db, app, s, turn)
             continue
-        updates = [u for u in analyzer_updates(result, quote_of(turn.masked_text), turn.seq) if u.ku_id not in retaught]
+        found = analyzer_updates(result, quote_of(turn.masked_text), turn.seq)
+        if turn.turn_kind in (State.WARMUP, State.TEACHING):
+            concept, text = await app.content.by_id(s.concept_id), turn.masked_text or ""
+            found = without_copies(concept, found, text, extract_claims(text), support_of(s).guides)
+        updates = [u for u in found if u.ku_id not in retaught]
         after = apply_updates(memory, updates, s.id)
-        await save_memory(db, s.ai_student_id, memory, after, updates, turn.id)
+        await save_memory(db, s.ai_student_id, memory, after, turn.id)
         memory = after
 
 

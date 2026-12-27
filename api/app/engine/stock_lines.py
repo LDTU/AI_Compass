@@ -72,6 +72,11 @@ def misconception_audio_ref(code: str) -> str:
     return f"/audio/fake/bo_v1/{code}.mp3"
 
 
+def ladder_audio_ref(code: str) -> str:
+    """Bơ làm thử theo lời bé rồi thấy lạ: nấc 1 của thang cứu trợ."""
+    return f"/audio/ladder/bo_v1/{code}.mp3"
+
+
 def card_audio_ref(card_code: str) -> str:
     """Thẻ Sự Thật dùng giọng người dẫn, khác giọng Bơ."""
     return f"/audio/cards/narrator_v1/{card_code}.mp3"

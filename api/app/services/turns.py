@@ -25,11 +25,34 @@ from app.engine import turn_engine as te
 from app.engine.analyzer import TurnAnalysis, TurnToAnalyze, analyze
 from app.engine.bo_speaker import OutputChecker, speak
 from app.engine.contexts import SpeakerContext
-from app.engine.evidence import analyzer_updates, apply_updates, math_updates, quote_of
+from app.engine.evidence import (
+    analyzer_updates,
+    apply_updates,
+    copied_from_guide,
+    math_updates,
+    own_example_updates,
+    printed_example,
+    quote_of,
+    tile_sentence,
+    tile_update,
+    without_copies,
+)
 from app.engine.math_check import Claim, extract_claims, normalize, reading_of
 from app.engine.safety_guard import GuardResult, SessionSecrets, redact
-from app.engine.types import CORRECT, Decision, Line, RepairView, State, Step, taught_this_session
-from app.models import Challenge, Family, LearningSession, LlmUsage, SafetyEvent, Turn, User
+from app.engine.types import (
+    ASSEMBLED,
+    CORRECT,
+    Concept,
+    Decision,
+    Line,
+    MemoryUpdate,
+    RepairView,
+    State,
+    Step,
+    status_of,
+    taught_this_session,
+)
+from app.models import Family, LearningSession, LlmUsage, SafetyEvent, Turn, User
 from app.services import analyzer_worker as worker
 from app.services import views
 from app.services.access import active_scopes
@@ -38,14 +61,19 @@ from app.services.state import (
     LOCK_EXPIRES_S,
     Snapshot,
     add_bo_turn,
-    advance_quiz,
+    add_challenge,
+    apply_decision,
     ensure_open,
     load_memory,
     load_snapshot,
     next_seq,
+    note_support,
     now,
     owned_session,
     save_memory,
+    settle_card,
+    support_of,
+    used_misconceptions,
     view,
 )
 from app.voice import VoiceError, read_out
@@ -55,25 +83,36 @@ MIN_AUDIO_MS, MAX_AUDIO_MS = 400, 15_500
 STT_TIMEOUT_S = 6.0
 SPEAKER_TIMEOUT_S = 4.0
 SPEAKER_ACTIONS = {"ASK_NAIVE", "ASK_EXAMPLE"}
-_CAUGHT_ORDER = ["na", "missed", "suspected_only", "caught_and_explained"]
 _RESTATING = {Step.REINFORCE: "reinforce", Step.QUIZ_REPAIR: "quiz_repair"}
 
 
 @dataclass
 class TurnInput:
     client_turn_id: UUID
-    kind: str  # utterance | widget | silence
+    kind: str  # utterance | widget | silence | tiles | choice | mark
     text: str | None = None
     widget: tuple[int, int] | None = None  # (shaded, parts)
     audio: bytes | None = None
     mime: str = ""
     duration_ms: int = 0
+    ku_code: str | None = None  # tiles
+    pick: dict[str, str] | None = None  # tiles: ô → thẻ
+    choice: str | None = None  # choice: a | b
+    step: int | None = None  # mark: đếm từ 1
 
     @property
     def input_mode(self) -> str:
         if self.kind != "utterance":
             return self.kind
         return "voice_ptt" if self.audio is not None else "text"
+
+    @property
+    def payload(self) -> dict[str, Any] | None:
+        """Thao tác không phải lời nói, ghi vào `turns.widget_payload_json`."""
+        if self.widget:
+            return {"parts": self.widget[1], "shaded": self.widget[0]}
+        fields = {"ku": self.ku_code, "pick": self.pick, "choice": self.choice, "step": self.step}
+        return {k: v for k, v in fields.items() if v is not None} or None
 
 
 Event = tuple[str, dict[str, Any]]
@@ -94,8 +133,10 @@ async def open_turn(app: Container, student_id: UUID, session_id: UUID, turn: Tu
         if replay is not None:
             return _replay(replay.reply_json or {})
         ensure_open(s)
-        if (s.state, s.phase_step) not in te.TURN_STEPS:
+        if not te.accepts(turn.kind, s.state, s.phase_step):
             raise ApiError("INVALID_PHASE", {"state": s.state, "phase_step": s.phase_step})
+        if turn.kind in te.KIND_STEPS and not _makes_sense(await load_snapshot(db, app, s), turn):
+            raise ApiError("VALIDATION_ERROR", {"field": turn.kind})
         locked_at = now()
         expired = locked_at - timedelta(seconds=LOCK_EXPIRES_S)
         claimed = await db.execute(
@@ -113,6 +154,18 @@ async def open_turn(app: Container, student_id: UUID, session_id: UUID, turn: Tu
     # Chạy ở task riêng: bé tắt màn hình giữa chừng thì lượt vẫn được ghi trọn vẹn
     app.spawn(_run(app, session_id, turn, queue, locked_at), "turn")
     return _drain(queue)
+
+
+def _makes_sense(snap: Snapshot, turn: TurnInput) -> bool:
+    """Thẻ, bước và lựa chọn phải có thật trong bài. Máy chủ không tin mã client gửi lên."""
+    if turn.kind == "tiles":
+        ku = next((k for k in snap.concept.kus if k.code == turn.ku_code), None)
+        return ku is not None and tile_sentence(ku, turn.pick or {}) is not None
+    if turn.kind == "mark":
+        challenge = snap.challenge_view()
+        work = challenge.misconception.work if challenge and challenge.misconception else None
+        return bool(work) and 1 <= (turn.step or 0) <= len(work["steps"])
+    return turn.choice in ("a", "b") and views.open_ladder(snap) is not None
 
 
 async def _replay(reply: dict[str, Any]) -> AsyncIterator[Event]:
@@ -169,7 +222,7 @@ class _Processor:
         app = self.app
         async with app.sessionmaker() as db:
             s = await db.get_one(LearningSession, self.session_id)
-            if (s.state, s.phase_step) not in te.TURN_STEPS:  # bé vừa bấm nghỉ ngay sau khi gửi
+            if not te.accepts(self.turn.kind, s.state, s.phase_step):  # bé vừa bấm nghỉ ngay sau khi gửi
                 raise ApiError("INVALID_PHASE")
             snap = await load_snapshot(db, app, s)
             self.family_id = await worker.family_of(db, s.student_id)
@@ -180,6 +233,11 @@ class _Processor:
         raw, confidence = await self._listen()
         guard = redact(raw, SessionSecrets(self.names)) if raw else GuardResult("")
         kid, claims = self._kid_turn(raw, confidence, guard, history.last_widget)
+        if self.turn.kind == "tiles":
+            kid = replace(kid, text=_sentence(snap.concept, self.turn))
+        elif self.turn.kind == "choice" and (mc := views.open_ladder(snap)):
+            verdict = te.judge_choice(mc, self.session_id, self.turn.choice or "")
+            kid = replace(kid, verdict=verdict, text=mc.ladder["right" if verdict == CORRECT else "wrong"])
         if self.turn.kind == "utterance":
             fractions = [] if guard.pii_hits else [str(f) for f in normalize(raw)[1]]
             await self.emit(
@@ -194,9 +252,15 @@ class _Processor:
 
         analysis, mode = await self._analyze(snap, kid, history)
         seq = history.next_seq
-        quote = quote_of(guard.masked_text)
-        updates = [] if kid.blocked or not kid.heard else math_updates(snap.active_concept, claims, quote, seq)
-        updates += analyzer_updates(analysis, quote, seq)
+        quote = quote_of(kid.text)
+        tile, copied = self._assembled(snap, seq), None
+        if tile or self.turn.kind == "choice":
+            kid, updates = replace(kid, verdict=tile.status if tile else kid.verdict), []
+        else:
+            updates = [] if kid.blocked or not kid.heard else math_updates(snap.active_concept, claims, quote, seq)
+        updates += [tile] if tile else analyzer_updates(analysis, quote, seq)
+        if kid.kind == "utterance" and snap.session.state in (State.WARMUP, State.TEACHING):
+            updates, copied = self._own_words(snap, kid.text, claims, updates, quote, seq)
         # Bé nói lại sau khi xem thẻ: ghi đúng nguồn để câu ngắn này không thay lời giảng (`evidence.merge`)
         if source := _RESTATING.get(snap.session.phase_step):
             updates = [replace(u, updated_by=source) if u.status == CORRECT else u for u in updates]
@@ -218,6 +282,7 @@ class _Processor:
             help_streak=history.help_streak,
             last_echo_seq=history.last_echo_seq,
             quote=quote,
+            copied=copied if copied and status_of(memory, copied) != CORRECT else None,
         )
         decision = te.decide(ctx)
         self._note_safety(guard, decision, analysis)
@@ -227,6 +292,27 @@ class _Processor:
         done = await self._commit(ctx, decision, mode, updates)
         await self.emit("done", done, keep=False)
         self._after(done, mode)
+
+    # ---------- lắp thẻ, đọc lại Bí kíp ----------
+
+    def _assembled(self, snap: Snapshot, seq: int) -> MemoryUpdate | None:
+        if self.turn.kind != "tiles":
+            return None
+        ku = next(k for k in snap.concept.kus if k.code == self.turn.ku_code)
+        return tile_update(snap.concept, ku, self.turn.pick or {}, seq)
+
+    def _own_words(
+        self, snap: Snapshot, text: str, claims: list[Claim], updates: list[MemoryUpdate], quote: str | None, seq: int
+    ) -> tuple[list[MemoryUpdate], UUID | None]:
+        """Lời đọc lại từ Bí kíp không tính là dạy; ví dụ bé tự nghĩ thì tính (§11.5.6)."""
+        concept, support, memory = snap.concept, snap.support, snap.session_memory
+        read_out_loud = copied_from_guide(concept, text, support.guides)
+        kept = without_copies(concept, updates, text, claims, support.guides)
+        shown = {k for k, m in memory.items() if m.status == CORRECT and m.updated_by in ASSEMBLED}
+        struggling = {k for k in support.ladder if status_of(memory, k) != CORRECT}
+        stated = support.copied | shown | struggling | ({read_out_loud} if read_out_loud else set())
+        own = own_example_updates(concept, claims, quote, seq, stated, seen=support.guides | shown)
+        return [*kept, *own], read_out_loud or printed_example(concept, claims, support.guides)
 
     # ---------- nghe ----------
 
@@ -263,6 +349,7 @@ class _Processor:
             widget=self.turn.widget,
             guard_level=guard.level,
             guard_category=guard.category,
+            step=self.turn.step,
         )
         return kid, claims
 
@@ -428,7 +515,7 @@ class _Processor:
                 turn_kind=d.turn_kind,
                 input_mode=turn.input_mode,
                 masked_text=ctx.kid.text or None,
-                widget_payload_json={"parts": turn.widget[1], "shaded": turn.widget[0]} if turn.widget else None,
+                widget_payload_json=turn.payload,
                 stt_confidence=ctx.kid.stt_confidence,
                 analyzer_mode=mode,
                 eval_json=ctx.analysis.to_json() if ctx.analysis else None,
@@ -440,7 +527,7 @@ class _Processor:
 
             all_updates = [*updates, *d.memory]
             after = apply_updates(snap.memory, all_updates, s.id)
-            await save_memory(db, s.ai_student_id, snap.memory, after, all_updates, kid_turn.id)
+            await save_memory(db, s.ai_student_id, snap.memory, after, kid_turn.id)
             snap.memory = after
 
             for line in self.spoken:
@@ -453,10 +540,12 @@ class _Processor:
                     db, s.id, "TRUTH_CARD", "TRUTH_CARD", d.truth_card.rule_text,
                     speaker="system", stock_line_id=d.truth_card.code, reply_to_turn_id=kid_turn.id,
                 )  # fmt: skip
-            quiz_next = None if left else self._apply(db, snap, d)
+            quiz_next = None if left else apply_decision(db, snap, d)
+            if left:
+                note_support(snap, d, card_seen=False)
             if left and d.fake_fact and s.state == State.PAUSED and snap.challenge is None:
                 # Bé đóng trang đúng lúc Bơ nói câu sai: lần sau mở lại phải gặp Thẻ Sự Thật trước
-                self._add_challenge(db, snap, d)
+                add_challenge(db, snap, d)
                 s.resume_state, s.phase_step = State.CHALLENGE, Step.TRUTH_CARD
             s.last_turn_at, s.turn_lock_at = now(), None
             for row in self.usage:
@@ -467,6 +556,9 @@ class _Processor:
                 event.session_id, event.turn_id = s.id, kid_turn.id
                 db.add(event)
             snap.refresh_concept_state()
+            more_cards = views.owed_cards(snap) if s.state == State.PAUSED else []
+            for ku_id in snap.support.owed() if more_cards else ():
+                settle_card(s, ku_id)
 
             done = {
                 "turn_id": str(kid_turn.id),
@@ -476,76 +568,25 @@ class _Processor:
                 "state": s.state,
                 "phase_step": s.phase_step,
                 "concept_state": s.concept_state,
-                "notebook": views.notebook(snap.concept, after),
+                "notebook": views.notebook(snap.concept, after, snap.support),
                 "ui_hint": d.ui_hint,
                 "quiz_next": quiz_next,
                 "quiz": views.quiz(snap) if quiz_next else None,
                 "remaining_items": snap.remaining_items,
-                "fake_fact": views.open_false_fact(snap),
-                "can_skip_reinforce": views.can_skip_reinforce(snap),
+                "more_cards": more_cards,
+                **views.live(snap),
                 "latency_ms": kid_turn.latency_ms,
                 "analyzer_mode": mode,
                 "stock": bool(self.spoken) and all(x["source"] != "llm" for x in self.spoken),
             }
-            asked = d.extra.get("asked_ku")
             kid_turn.reply_json = {
                 "events": [*self.events, ("done", done)],
-                "asked_ku": str(asked) if asked else None,
                 "echo": d.extra.get("echo"),
                 "help": d.extra.get("help"),
             }
         if s.cost_vnd_accum > app.settings.session_cost_warn_vnd:
             log.warning("session_cost_high", session_id=s.id, cost_vnd=float(s.cost_vnd_accum))
         return done
-
-    def _apply(self, db, snap: Snapshot, d: Decision) -> str | None:
-        """Đưa quyết định của engine vào các dòng `sessions`, `challenges`, `quiz_attempts`."""
-        s = snap.session
-        for name, value in d.counters.items():
-            setattr(s, name, value)
-        s.gate_timeout = s.gate_timeout or d.gate_timeout
-        if d.state is State.PAUSED:
-            s.resume_state = s.state
-            s.resume_expires_at = now() + timedelta(hours=24)
-        s.state, s.phase_step = d.state, d.phase_step
-        if d.state is State.SAFETY_PAUSED:
-            s.ended_at, s.end_reason = now(), "safety_pause"
-
-        if snap.challenge is None and d.state is State.CHALLENGE:
-            self._add_challenge(db, snap, d)
-        elif ch := snap.challenge:
-            if d.caught_level:
-                ch.caught_level = max(ch.caught_level, d.caught_level, key=_CAUGHT_ORDER.index)
-            ch.kid_turns_used += d.kid_turn_counted
-            ch.reinforce_attempts += d.reinforce_attempted
-            if d.reinforce_status:
-                ch.reinforce_status, ch.resolved_at = d.reinforce_status, now()
-
-        attempt = snap.current_attempt
-        if attempt and d.truth_card and d.phase_step is Step.QUIZ_CARD:
-            attempt.card_shown_at = now()
-        if attempt and (d.repair_attempted or d.repair_status):
-            attempt.repair_attempts = min(2, attempt.repair_attempts + d.repair_attempted)
-            attempt.repair_status = d.repair_status or attempt.repair_status
-            if d.extra.get("advance_quiz"):
-                return advance_quiz(snap)
-        return None
-
-    def _add_challenge(self, db, snap: Snapshot, d: Decision) -> None:
-        fake = d.fake_fact
-        card = snap.concept.card_for_ku(fake.ku_id) if fake else None
-        snap.challenge = Challenge(
-            session_id=snap.session.id,
-            mode="fake_fact" if fake else "hint_review",
-            misconception_id=fake.id if fake else None,
-            truth_card_id=card.id if card else None,
-            announced=d.announced,
-            kid_turns_used=0,
-            caught_level="na",
-            reinforce_status="pending",
-            reinforce_attempts=0,
-        )
-        db.add(snap.challenge)
 
     def _after(self, done: dict[str, Any], mode: str) -> None:
         app = self.app
@@ -603,26 +644,25 @@ async def _history(db, s: LearningSession) -> _History:
     replies = [t.reply_json or {} for t in kid]
     # Bé im lặng hay Bơ nghe chưa rõ thì chưa có lời mới: hình tô trước đó vẫn là chuyện đang nói
     no_answer = {t.reply_to_turn_id for t in turns if t.action in ("NUDGE", "ASK_REPEAT")}
-    widget = next((t.widget_payload_json for t in kid if t.widget_payload_json or t.id not in no_answer), None)
-    asked = next((r["asked_ku"] for r in replies if r.get("asked_ku")), None)
+    answered = next((t for t in kid if t.widget_payload_json or t.id not in no_answer), None)
+    widget = answered.widget_payload_json if answered and answered.input_mode == "widget" else None
     others = (LearningSession.student_id == s.student_id, LearningSession.id != s.id, LearningSession.is_demo.is_(False))
     past = 0 if s.is_demo else await db.scalar(select(func.count()).select_from(LearningSession).where(*others))
-    used = await db.scalars(
-        select(Challenge.misconception_id)
-        .join(LearningSession, LearningSession.id == Challenge.session_id)
-        .where(*others, Challenge.misconception_id.is_not(None))
-        .order_by(LearningSession.started_at.desc())
-    )
     return _History(
         next_seq=turns[0].seq + 1 if turns else 1,
         last_widget=(widget["shaded"], widget["parts"]) if widget else None,
-        last_asked_ku=UUID(asked) if asked else None,
+        last_asked_ku=support_of(s).asked,
         help_streak=next((r.get("help") or 0 for t, r in zip(kid, replies, strict=True) if t.input_mode != "silence"), 0),
         last_echo_seq=max((r["echo"] for r in replies if r.get("echo")), default=0),
         recent_stock={t.stock_line_id for t in turns[:8] if t.stock_line_id},
         past_sessions=past,
-        used_misconceptions=list(used),
+        used_misconceptions=await used_misconceptions(db, s),
     )
+
+
+def _sentence(concept: Concept, turn: TurnInput) -> str:
+    ku = next(k for k in concept.kus if k.code == turn.ku_code)
+    return tile_sentence(ku, turn.pick or {}) or ""
 
 
 def _repair_view(snap: Snapshot) -> RepairView | None:

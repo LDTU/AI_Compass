@@ -40,6 +40,8 @@ STOCK_MINIMUM = {
     "hint_review": 3, "quiz_intro": 3, "quiz_react_correct": 2, "quiz_react_bo_right": 2, "quiz_react_wrong": 2,
     "quiz_react_check_card": 2, "quiz_teach_now": 2, "quiz_move_on": 2, "repair_retry": 2, "repair_restate": 2,
     "summary_frame": 3, "ai_lesson_1": 2, "ai_lesson_2": 2, "ai_lesson_3": 2, "notebook_forgot": 1, "error_sorry": 2,
+    "rule_together": 2, "rule_confirm": 2, "rule_back": 2, "two_choices": 2, "choice_right": 2, "choice_check": 2,
+    "own_words": 2, "tiles_unclear": 2, "mark_found": 2, "mark_later": 2, "mark_fine": 2, "retake_intro": 2,
 }  # fmt: skip
 MAX_QUOTE = 200  # student_memory_items.evidence_quote
 _WHOLE = re.compile(r"(?<![\d/])(\d+) ([+−]) (\d+) = (\d+)(?![\d/])")
