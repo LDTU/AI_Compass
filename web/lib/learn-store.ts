@@ -4,7 +4,7 @@ import { vi } from "@/copy/vi";
 import { hum, speak, speakBase64, speakBlob, stopSpeaking } from "./audio";
 import { ApiError, get, patch, post, request, voiceOf, watchdog } from "./api";
 import {
-  doneEvent, ended, eventResult, forgotten, quizOpened, session as sessionSchema, spoken, truthCard, verified,
+  doneEvent, ended, eventResult, forgotten, quizOpened, session as sessionSchema, spoken, taught, truthCard, verified,
   type Note, type QuizItemData, type Session, type Spoken, type Summary, type TruthCardData,
 } from "./schemas";
 import { DONE } from "./auth";
@@ -15,6 +15,9 @@ type Shape = { parts: number; shaded: number };
 export type KidTurn =
   | { kind: "utterance"; text: string }
   | { kind: "widget"; widget: Shape }
+  | { kind: "tiles"; tiles: { ku_code: string; pick: Record<string, string> }; says: string }
+  | { kind: "choice"; choice: "a" | "b"; says: string }
+  | { kind: "mark"; mark: number }
   | { kind: "silence" }
   | { kind: "audio"; clip: Clip };
 
@@ -23,6 +26,8 @@ type Problem = { message: string; retry?: () => Promise<void> };
 type Learn = {
   session: Session | null;
   notebook: Note[];
+  /** Điều vừa vào não Bơ ở lượt này */
+  fresh: Note | null;
   /** Những câu Bơ đang hiện trong bong bóng */
   lines: Spoken[];
   kidText: string | null;
@@ -37,13 +42,13 @@ type Learn = {
   /** Câu vừa chấm xong, giữ trên màn cho tới khi bé bấm sang câu kế */
   settled: QuizItemData | null;
   /** Thẻ phải hiện khi bé nghỉ lúc câu sai của Bơ chưa được đính chính */
-  exitCard: TruthCardData | null;
+  exitCards: TruthCardData[];
   busy: "turn" | "action" | null;
   problem: Problem | null;
 };
 
 const EMPTY: Learn = {
-  session: null, notebook: [], lines: [], kidText: null, kidShape: null, boAction: null, hint: null, card: null, lastCard: null, items: [], settled: null, exitCard: null,
+  session: null, notebook: [], fresh: null, lines: [], kidText: null, kidShape: null, boAction: null, hint: null, card: null, lastCard: null, items: [], settled: null, exitCards: [],
   busy: null, problem: null,
 };
 
@@ -54,7 +59,7 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 // ---------- Mở phiên ----------
 
-export type OpenOptions = { concept_code: string; input_mode?: "voice_ptt" | "text"; replace_paused?: boolean; demo?: boolean };
+export type OpenOptions = { concept_code: string; input_mode?: "voice_ptt" | "text"; replace_paused?: boolean; demo?: boolean; demo_from?: "teaching" };
 
 export async function openSession(options: OpenOptions): Promise<void> {
   stopSpeaking();
@@ -79,7 +84,7 @@ function adopt(s: Session): void {
     notebook: s.notebook,
     lines: judging ? [{ text: judging.bo_answer.explanation }] : s.bo_lines.length ? s.bo_lines : s.state === "WARMUP" ? [s.opening] : [],
     boAction: s.phase_step === "CHALLENGE_ACTIVE" ? "FAKE_FACT" : null,
-    card: s.truth_card && ["TRUTH_CARD", "QUIZ_CARD"].includes(s.phase_step) ? s.truth_card : null,
+    card: s.truth_card && ["TRUTH_CARD", "QUIZ_CARD", "RULE_REVIEW"].includes(s.phase_step) ? s.truth_card : null,
     lastCard: s.truth_card,
     items,
   });
@@ -90,12 +95,22 @@ async function resync(): Promise<void> {
   if (session) adopt(await get(sessionSchema, `/sessions/${session.session_id}`));
 }
 
-type Moved = Pick<Session, "state" | "phase_step"> & Partial<Pick<Session, "fake_fact" | "can_skip_reinforce">>;
+const LIVE = ["fake_fact", "can_skip_reinforce", "can_start_exam", "choices"] as const;
+type Moved = Pick<Session, "state" | "phase_step"> & Partial<Pick<Session, (typeof LIVE)[number]>>;
 function move(to: Moved, extra: Partial<Learn> = {}): void {
   const { session } = now();
   if (!session) return;
-  const { state, phase_step, fake_fact = session.fake_fact, can_skip_reinforce = session.can_skip_reinforce } = to;
-  set({ session: { ...session, state, phase_step, fake_fact, can_skip_reinforce }, ...extra });
+  const { state, phase_step } = to;
+  const changed = Object.fromEntries(LIVE.filter((k) => to[k] !== undefined).map((k) => [k, to[k]]));
+  set({ session: { ...session, ...changed, state, phase_step }, ...extra });
+  if (state === "SUMMARY" && !session.summary) void loadResult(session.session_id);
+}
+
+/** Kết quả thi: đỗ chưa, được thi lại không. Không tải được thì bé vẫn xem tổng kết như thường. */
+async function loadResult(id: string): Promise<void> {
+  const { summary } = await get(sessionSchema, `/sessions/${id}`).catch(() => ({ summary: null }));
+  const { session } = now();
+  if (summary && session?.session_id === id && session.state === "SUMMARY") set({ session: { ...session, summary } });
 }
 
 function say(line: Spoken | null): void {
@@ -127,7 +142,8 @@ async function deliver(turn: KidTurn, id: string): Promise<void> {
   const drew = turn.kind === "widget";
   set({
     busy: "turn", problem: null, hint: silent ? hint : null, lines: kept,
-    kidText: turn.kind === "utterance" ? turn.text : null, kidShape: drew ? turn.widget : kidShape,
+    kidText: turn.kind === "utterance" ? turn.text : "says" in turn ? turn.says : null, kidShape: drew ? turn.widget : kidShape,
+    ...(!silent && { fresh: null }),
   });
   const line = (live = watchdog(QUIET_MS));
   if (turn.kind === "audio") hum();
@@ -158,9 +174,9 @@ async function deliver(turn: KidTurn, id: string): Promise<void> {
         const done = doneEvent.parse(data);
         finished = true;
         move(done, {
-          notebook: done.notebook, boAction: done.action, hint: done.ui_hint ?? (silent ? hint : null), ...settle(done.quiz?.items),
+          notebook: done.notebook, fresh: newest(now().notebook, done.notebook) ?? now().fresh, boAction: done.action, hint: done.ui_hint ?? (silent ? hint : null), ...settle(done.quiz?.items),
           ...(!drew && !["NUDGE", "ASK_REPEAT"].includes(done.action) && { kidShape: null }), // im lặng hay nghe chưa rõ: bé còn phải nói về hình
-          ...(done.state === "PAUSED" && { card: null, exitCard: now().card }),
+          ...(done.state === "PAUSED" && { card: null, exitCards: cards(now().card, done.more_cards) }),
         });
       }
     }
@@ -175,6 +191,16 @@ async function deliver(turn: KidTurn, id: string): Promise<void> {
   }
 }
 
+const cards = (first: TruthCardData | null, more: TruthCardData[]) => [...(first ? [first] : []), ...more];
+
+/** Điều Bơ vừa ghi nhớ: phần có lời dạy mới, hoặc phép tính mới Bơ tự làm theo lời dạy đó. */
+export function newest(before: Note[], after: Note[]): Note | null {
+  return after.find((n) => {
+    const old = before.find((b) => b.ku_code === n.ku_code);
+    return !!n.quote && (n.quote !== old?.quote || n.applied !== old.applied || n.display !== old.display);
+  }) ?? null;
+}
+
 let spokenUpTo = 0;
 /** Câu không kèm tiếng vẫn vào hàng đợi, để miệng Bơ và chữ cùng nhịp. */
 function flush(said: Spoken[], until: number): void {
@@ -182,7 +208,7 @@ function flush(said: Spoken[], until: number): void {
 }
 
 function encode(turn: KidTurn, id: string): BodyInit {
-  if (turn.kind !== "audio") return JSON.stringify({ client_turn_id: id, ...turn });
+  if (turn.kind !== "audio") return JSON.stringify({ client_turn_id: id, ...turn, says: undefined });
   const form = new FormData();
   form.set("client_turn_id", id);
   form.set("duration_ms", String(turn.clip.durationMs));
@@ -241,10 +267,30 @@ export const sendEvent = (event: EventName) =>
     say(out.bo_reply);
   });
 
+/** Mở Bí kíp xong, xem lại Bí kíp cùng Bơ xong, hoặc cho Bơ đi thi. */
+export const sendTaught = (event: "start_teaching" | "close_rule" | "start_exam") =>
+  action(async (path) => {
+    const out = await post(taught, `${path}/event`, { event });
+    move(out, {
+      card: out.truth_card, lastCard: out.truth_card, notebook: out.notebook, fresh: null, kidText: null, kidShape: null,
+      ...(out.bo_lines.length && { lines: out.bo_lines }), boAction: out.fake_fact ? "FAKE_FACT" : null,
+    });
+    out.bo_lines.forEach((l) => speak(l.text, l.audio_ref));
+  });
+
+export const retake = () =>
+  action(async (path) => {
+    const out = await post(quizOpened, `${path}/retake`);
+    set({ session: { ...now().session!, summary: null } });
+    move(out, { items: out.items, settled: null, lastCard: null });
+    say(out.bo_reply ?? null);
+    explainCurrent();
+  });
+
 export const openQuiz = () =>
   action(async (path) => {
     const out = await post(quizOpened, `${path}/quiz`);
-    move(out, { items: out.items, settled: null, lastCard: null });
+    move(out, { kidText: null, kidShape: null, items: out.items, settled: null, lastCard: null });
     explainCurrent();
   });
 
@@ -266,7 +312,7 @@ function explainCurrent(): void {
   const item = currentItem(now());
   if (!item) return;
   const text = item.bo_answer.explanation;
-  set({ lines: [{ text }], kidText: null });
+  set({ lines: [{ text }], kidText: null, fresh: null });
   speakBlob(text, voiceOf(now().session!.session_id, item.item_id));
 }
 
@@ -318,7 +364,7 @@ const leave = () =>
     // Bé đang nhìn đáp án Bơ chọn mà nghỉ: báo server để câu sai của Bơ được đính chính ngay
     const seen = session?.phase_step === "QUIZ_VERIFY" && !settled ? currentItem(now())?.item_id : undefined;
     const out = await post(ended, `${path}/end`, { reason: "user_exit", quiz_item_id: seen });
-    move({ state: out.state, phase_step: "NONE" }, { card: null, exitCard: out.truth_card });
+    move({ state: out.state, phase_step: "NONE" }, { card: null, exitCards: cards(out.truth_card, out.more_cards) });
   });
 
 /** Đóng tab: báo server tạm dừng. `keepalive` gửi được cả header đăng nhập, `sendBeacon` thì không. */

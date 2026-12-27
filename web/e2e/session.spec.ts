@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { button, call, enter, family, RULES, say, signIn, startLesson, toChallenge } from "./helpers";
 
 test("gia đình mới: đăng ký, đồng ý, học trọn buổi, đọc báo cáo", async ({ page }) => {
@@ -21,14 +21,14 @@ test("gia đình mới: đăng ký, đồng ý, học trọn buổi, đọc báo
   await expect(page.getByText("Có hai cái bánh to bằng nhau")).toBeVisible();
 
   await toChallenge(page);
-  await expect(button(page, "Sổ tay Bơ")).toBeVisible();
+  await expect(button(page, "Não của Bơ")).toBeVisible();
   await say(page, "Bơ nói sai, vì chia 3 phần thì miếng nhỏ hơn chia 2 phần nên 1/3 bé hơn 1/2");
   await expect(page.getByRole("heading", { name: "Thẻ Sự Thật" })).toBeVisible();
   await expect(page.locator("textarea")).toHaveCount(0); // phải xem thẻ trước
   await button(page, "Đã xem xong").click();
   await button(page, /^Phần 1,/).click();
   await button(page, "Cho Bơ xem hình").click();
-  await button(page, "Cho Bơ làm bài").click();
+  await button(page, "Phát đề cho Bơ").click();
 
   for (let i = 0; i < 12 && !page.url().includes("/done"); i++) {
     const next = page.getByRole("button", { name: /^(Bơ làm đúng|Câu tiếp theo|Dạy Bơ câu này|Đã xem xong|Xem tổng kết|Để sau)$/ }).first();
@@ -128,49 +128,140 @@ test("con dạy sai rồi nghỉ: báo cáo nêu điều đang nhầm, buổi sa
   await signIn(adult, login);
   await adult.getByRole("link", { name: "Báo cáo" }).click();
   await expect(adult.getByText(/^So với lần trước con dạy bài này \(\d+\/\d+\): con giảng rõ thêm phần .*“So sánh hai phân số cùng tử số”/)).toBeVisible();
-  await expect(adult.getByText("Bơ hiểu lời con dạy là")).toHaveCount(0);
+  await expect(adult.getByRole("heading", { name: "Radar chỗ hay nhầm" })).toHaveCount(0);
   const which = adult.getByLabel("Buổi học");
   await expect(which.locator("option").first()).toHaveText(/^So sánh phân số, \d+\/\d+ lúc \d+:\d+$/);
   await expect(adult.getByText(/^\d+\/\d+ lúc \d+:\d+, khoảng \d+ phút, con nghỉ giữa chừng$/)).toBeVisible();
   await which.selectOption({ index: 1 });
-  await expect(adult.getByText("Bơ hiểu lời con dạy là: Khi tử số giống nhau")).toBeVisible();
+  await expect(adult.getByText("Kiểu nhầm hay gặp: Khi tử số giống nhau")).toBeVisible();
   await expect(adult.getByText("Điều đúng là: Hai phân số có cùng tử số")).toBeVisible();
   await expect(adult.getByText("So với lần trước")).toHaveCount(0);
-  await expect(adult.getByText("đó Bơ")).toHaveCount(0); // không in nguyên văn câu con dạy sai
+  await expect(adult.getByText(/đó Bơ”$/)).toHaveCount(1); // lời con chỉ nằm trong radar, và chỉ câu máy tự kiểm được là chưa đúng
   expect(await adult.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   const { violations } = await new AxeBuilder({ page: adult }).analyze();
   expect(violations.map((v) => v.id)).toEqual([]);
 });
 
-test("phiên trình diễn vào thẳng phần Bắt lỗi", async ({ page }) => {
+/** Lượt của Bơ nói xong hẳn: phím sân khấu bị bỏ qua khi Bơ đang trả lời. */
+const settled = (page: Page) => expect(page.locator("main[aria-busy=true]")).toHaveCount(0);
+/** Phần nghe phím tải riêng nên có thể tới sau màn học một chút. */
+const fill = (page: Page, start: RegExp) => expect(async () => {
+  await page.keyboard.press("Alt+Digit1");
+  await expect(page.locator("textarea")).toHaveValue(start, { timeout: 300 });
+  await expect(page.locator("textarea")).toBeFocused({ timeout: 300 });
+}).toPass();
+
+test("phiên trình diễn 3 phút: Bí kíp, dạy sai, chấm vở, thi hỏng, dạy lại, thi lại rồi lên cấp", async ({ page }) => {
+  test.slow();
   await enter(page, (await family()).kid);
   await button(page, /Phiên trình diễn/).click();
-  await expect(page.getByText("Thám tử ơi")).toBeVisible();
-  await button(page, "Bơ sai, vì…").click();
-  await expect(page.locator("textarea")).toHaveValue("Bơ nói sai, vì ");
+  await button(page, "Bí kíp").click();
+  const ink = button(page, /^Chữ mực tàng hình/);
+  await ink.first().waitFor();
+  const { violations } = await new AxeBuilder({ page }).include("[role=dialog]").analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
+  while (await ink.count()) await ink.first().click();
+  await expect(button(page, "Nghe Bí kíp")).toBeVisible();
+  await button(page, "Quay lại dạy Bơ").click();
+
+  await button(page, "Lắp thẻ").click();
+  // Kéo thẻ vào ô thứ nhất, chạm thẻ cho ô thứ hai
+  const [tile, slot] = [await button(page, "cộng lại").boundingBox(), await button(page, /^Ô 1/).boundingBox()];
+  await page.mouse.move(tile!.x + tile!.width / 2, tile!.y + tile!.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(slot!.x + slot!.width / 2, slot!.y + slot!.height / 2, { steps: 5 });
+  await page.mouse.up();
+  await expect(button(page, "Ô 1: cộng lại, chạm để đổi")).toBeVisible();
+  await button(page, "cộng lại").and(page.locator(".touch-none")).click();
+  await button(page, "Đưa vào não Bơ").click();
+  await settled(page);
+  await expect(page.locator("aside").getByText("Nên Bơ tính:").first()).toBeVisible(); // Bơ làm theo và tự ra kết quả lạ
+  await expect(page.getByText("hai nửa cái bánh")).toBeVisible();
+
+  await button(page, "Cho Bơ đi thi").click();
+  await button(page, /^Khoanh bước 3/).click();
+  await expect(button(page, /^Đã khoanh/)).toHaveCount(0);
+  await settled(page);
+  await button(page, /^Khoanh bước 1/).click();
+  await expect(button(page, /^Đã khoanh/)).toBeVisible();
+  await settled(page);
+  await fill(page, /^Bơ sai rồi, 1\/4 \+ 1\/8 = 3\/8/);
+  await page.keyboard.press("Enter");
+  await button(page, "Đã xem xong").click();
+  for (const i of [1, 2, 3]) await button(page, new RegExp(`^Phần ${i},`)).click();
+  await button(page, "Cho Bơ xem hình").click();
+  await button(page, "Phát đề cho Bơ").click();
+  await expect(page.getByText(/vì bạn nhỏ dạy Bơ/)).toBeVisible(); // hỏng vì lời dạy, không phải vì bé dở
+  await button(page, "Bơ làm sai").click();
+  await settled(page);
+  await fill(page, /^Cộng hai tử số thôi/);
+  await page.keyboard.press("Enter");
+  await button(page, "Đã xem xong").click();
+  for (let i = 0; i < 2; i++) {
+    await button(page, "Câu tiếp theo").click();
+    await button(page, "Bơ làm đúng").click();
+  }
+  await expect(page.getByRole("heading", { name: "Bơ cần thi lại" })).toBeVisible();
+  await button(page, "Cho Bơ thi lại").click();
+  await expect(page.getByText("Câu 1 trong 1 câu")).toBeVisible();
+  await button(page, "Bơ làm đúng").click();
+  await expect(page.getByRole("heading", { name: "Bơ thi đỗ rồi!" })).toBeVisible();
+  await expect(page.getByText("Bơ lên cấp!")).toBeVisible();
+  await expect(page.getByText("Câu 1 trong 1 câu")).toBeVisible();
+  await button(page, "Xem tổng kết").click();
+  await expect(page.getByText("Cấp 2: Mầm bơ")).toBeVisible();
+  await expect(page.getByText("Con đã tự sửa")).toBeVisible();
 });
 
-test("phím tắt sân khấu: Alt+1 điền câu mẫu, Alt+2 diễn lại từ đầu", async ({ page }) => {
+test("phím tắt sân khấu: Alt+1 điền câu mẫu theo bước, Alt+2 diễn lại từ đầu", async ({ page }) => {
   await enter(page, (await family()).kid);
   await button(page, /Phiên trình diễn/).click();
-  const [asked, box] = [page.getByText("Thám tử ơi"), page.locator("textarea")];
-  await expect(asked).toBeVisible();
-  // Phần nghe phím tải riêng nên có thể tới sau màn học một chút
-  const fill = () => expect(async () => {
-    await page.keyboard.press("Alt+Digit1");
-    await expect(box).toHaveValue(/^Bơ sai rồi, 1\/3 bé hơn 1\/2/, { timeout: 300 });
-  }).toPass();
-  await fill();
+  const box = page.locator("textarea");
+  await fill(page, /^Cộng hai tử số thôi/);
+  await expect(box).toBeFocused();
   await page.keyboard.press("Alt+Digit2"); // đổi ý khi chưa gửi: câu điền sẵn không nằm lại ở lượt diễn mới
   await expect(box).toHaveValue("");
-  await fill();
-  await expect(box).toBeFocused();
-  await page.keyboard.press("Enter");
-  await expect(page.getByRole("heading", { name: "Thẻ Sự Thật" })).toBeVisible();
-  await expect(page.locator("main[aria-busy=true]")).toHaveCount(0); // Bơ đang trả lời thì phím bị bỏ qua
+  await settled(page);
+  await button(page, "Cho Bơ đi thi").click();
+  await expect(page.getByRole("group", { name: "Buổi học: Bắt lỗi" })).toBeVisible();
+  await settled(page);
+  await fill(page, /^Bơ sai rồi/);
   await page.keyboard.press("Alt+Digit2");
-  await expect(asked).toBeVisible();
+  await expect(page.getByRole("group", { name: "Buổi học: Dạy Bơ" })).toBeVisible();
   await expect(box).toHaveValue("");
+});
+
+test("bài mới: đọc Bí kíp trước rồi mới đi dạy", async ({ page }) => {
+  await startLesson(page, (await family()).kid);
+  await button(page, "Bí kíp").click();
+  await expect(button(page, "Lắp thẻ")).toHaveCount(0); // chưa vào phần dạy
+  await button(page, "Đi dạy Bơ thôi!").click();
+  await expect(page.getByRole("group", { name: "Buổi học: Dạy Bơ" })).toBeVisible();
+  await expect(page.locator("textarea")).toBeVisible();
+});
+
+test("lắp sai mãi một phần: phản ví dụ, cùng xem Bí kíp, rồi hai cách để chọn", async ({ page }) => {
+  await startLesson(page, (await family()).kid, /Phép cộng phân số/);
+  await button(page, "Bí kíp").click();
+  await button(page, "Đi dạy Bơ thôi!").click();
+  const build = async () => {
+    await button(page, "Lắp thẻ").click();
+    await page.getByRole("dialog").getByRole("button", { name: "Cộng hai phân số cùng mẫu số" }).click();
+    for (let i = 0; i < 2; i++) await button(page, "cộng lại").and(page.locator(".touch-none")).click();
+    await button(page, "Đưa vào não Bơ").click();
+    await settled(page);
+  };
+  await build();
+  await expect(page.getByText("hai nửa cái bánh")).toBeVisible();
+  await build();
+  await expect(page.getByRole("heading", { name: "Thẻ Sự Thật" })).toBeVisible();
+  await button(page, "Đã xem xong").click();
+  await build();
+  const both = page.getByRole("group", { name: "Bạn nhỏ thấy cách nào hợp lý?" }).getByRole("button");
+  await expect(both).toHaveCount(2);
+  await both.first().click();
+  await settled(page);
+  await expect(both).toHaveCount(0);
 });
 
 test("phím tắt sân khấu không có tác dụng ở buổi học thường", async ({ page }) => {
@@ -227,7 +318,7 @@ test("câu Bơ nói sai vẫn nằm trên màn khi bé trả lời chưa rõ", a
   await expect(asked).toBeVisible();
   await say(page, "ừm");
   await expect(asked).toBeVisible();
-  await expect(claim).toBeVisible();
+  await expect(button(page, /^Khoanh bước \d: Vậy 1\/3 lớn hơn 1\/2/)).toBeAttached(); // câu sai nằm ở dòng cuối trong vở
 });
 
 test("lúc nói lại cho Bơ, bé mở xem lại thẻ được và biết cần tô bao nhiêu", async ({ page }) => {
@@ -242,7 +333,7 @@ test("lúc nói lại cho Bơ, bé mở xem lại thẻ được và biết cầ
   await button(page, "Đã xem xong").click();
   await button(page, "Cho Bơ xem hình").click(); // chưa tô ô nào
   await button(page, "Bỏ qua bước này").click();
-  await expect(button(page, "Cho Bơ làm bài")).toBeVisible();
+  await expect(button(page, "Phát đề cho Bơ")).toBeVisible();
 });
 
 test("bấm Quay lại rồi chọn bài khác: thấy Thẻ Sự Thật của bài cũ trước khi sang bài mới", async ({ page }) => {
@@ -321,21 +412,21 @@ test("chỉ dùng bàn phím: sang bước mới thì focus đi theo, không rơ
   await region("Bắt lỗi");
   await press(/^Phần 1,/);
   await press("Cho Bơ xem hình");
-  await expect(button(page, "Cho Bơ làm bài")).toBeVisible();
-  await region("Bơ làm bài");
-  await press("Cho Bơ làm bài");
+  await expect(button(page, "Phát đề cho Bơ")).toBeVisible();
+  await region("Bơ đi thi");
+  await press("Phát đề cho Bơ");
   await expect(button(page, "Bơ làm đúng")).toBeVisible();
-  await region("Bơ làm bài");
+  await region("Bơ đi thi");
   await press("Nghỉ");
   await page.getByRole("dialog").getByRole("button", { name: "Nghỉ" }).focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: /^(Bơ nghỉ một lát|Thẻ Sự Thật)$/ })).toBeFocused();
 });
 
-test("điện thoại: Bơ hiểu thêm một phần thì icon Sổ tay có dấu, mở ra xem là hết", async ({ page }) => {
+test("điện thoại: Bơ hiểu thêm một phần thì icon Não của Bơ có dấu, mở ra xem là hết", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await startLesson(page, (await family()).kid);
-  const news = button(page, "Sổ tay Bơ, có phần Bơ mới hiểu");
+  const news = button(page, "Não của Bơ, có phần Bơ mới hiểu");
   await expect(news).toHaveCount(0);
   // Lời giảng được chấm ở nền theo cặp nên Sổ tay cập nhật ở lượt sau đó
   for (const line of [RULES[0]!, "mình nghĩ vậy đó", "tại vì nó như vậy"]) await say(page, line);
@@ -344,7 +435,7 @@ test("điện thoại: Bơ hiểu thêm một phần thì icon Sổ tay có dấ
   await page.getByRole("dialog").getByText("Bơ đã hiểu").first().waitFor();
   await page.getByRole("dialog").getByRole("button", { name: "Đóng" }).click();
   await expect(news).toHaveCount(0);
-  await expect(button(page, "Sổ tay Bơ")).toBeVisible();
+  await expect(button(page, "Não của Bơ")).toBeVisible();
 });
 
 test("hàng ký hiệu: chạm rồi gõ tiếp ngay, con trỏ không nhảy", async ({ page }) => {
@@ -371,7 +462,7 @@ test("bé bí trên máy nhỏ: lần đầu có gợi ý, lần sau có thanh p
     return !!box && !!line && line.y + line.height <= box.y + box.height + 1 && line.y >= box.y - line.height;
   }).toBe(true);
   await say(page, "con không biết");
-  await expect(spoken.filter({ hasText: "Sổ tay ghi nè" })).toBeVisible();
+  await expect(spoken.filter({ hasText: "Gợi ý nè" })).toBeVisible();
   await expect(spoken.last()).toHaveText(/giống mẫu số thì mình xem số nào/, { timeout: 15_000 }); // Bơ hỏi lại câu đang hỏi
   await endInView();
   await say(page, "em chịu");
@@ -415,6 +506,10 @@ test("giáo viên tạo lớp rồi chép được tin nhắn giao bài cho ph�
   await expect(page.getByText(sent.split("\n")[0]!)).toBeVisible();
   const { violations } = await new AxeBuilder({ page }).analyze();
   expect(violations.map((v) => v.id)).toEqual([]);
+
+  // Radar của lớp: chưa có em nào chia sẻ thì chỉ nói cần bao nhiêu em, không lộ con số
+  await button(page, "Xem radar của lớp").click();
+  await expect(page.getByText("Cần ít nhất 3 em")).toBeVisible();
 
   // Không tải được danh sách bài: mất ô chọn, tin nhắn chung vẫn chép được
   await page.route("**/topics*", (route) => route.abort());

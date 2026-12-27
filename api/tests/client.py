@@ -53,12 +53,15 @@ class Kid:
             self.session = result
         return result
 
-    async def turn(self, text: str | None = None, *, widget=None, client_turn_id=None, status: int = 200) -> Turned:
+    async def turn(self, text: str | None = None, *, widget=None, client_turn_id=None, status: int = 200, **act) -> Turned:
+        """`act`: một trong `tiles={"ku_code", "pick"}`, `choice="a"`, `mark=2`."""
         body: dict[str, Any] = {"client_turn_id": client_turn_id or str(uuid4()), "kind": "silence"}
         if text is not None:
             body |= {"kind": "utterance", "text": text}
         if widget:
             body |= {"kind": "widget", "widget": {"shaded": widget[0], "parts": widget[1]}}
+        for kind, value in act.items():
+            body |= {"kind": kind, kind: value}
         response = await self.api.http.post(f"{self.path}/turn", json=body, headers=self.headers)
         assert response.status_code == status, response.text
         await self.api.app.drain()  # cho Analyzer nền chạy xong để test tất định

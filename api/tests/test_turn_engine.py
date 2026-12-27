@@ -69,9 +69,11 @@ def test_wrong_teaching_is_echoed_not_corrected(ss):
     d = decide(ctx)
     assert d.action == "ECHO_CHECK"
     assert ctx.memory[ku(ss, "ku_ss_cung_tu_quy_tac").id].status == WRONG
-    assert [(line.text, line.category) for line in d.lines] == [
-        ("Bơ ghi vào vở là: “1/3 lớn hơn 1/2 đó Bơ”.", None), (None, "echo_check"),
-    ]  # fmt: skip
+    # Bơ làm thử theo đúng điều bé dạy rồi thấy lạ (§11.4.7); lỗi chưa soạn phản ví dụ thì chỉ hỏi lại
+    ladder = mc(ss, "misc_ss_cung_tu_mau_lon_thi_lon").ladder["counterexample"]
+    assert [line.text for line in d.lines] == ["Bơ ghi vào vở là: “1/3 lớn hơn 1/2 đó Bơ”.", ladder]
+    bare = replace(ss, misconceptions=tuple(replace(m, ladder=None) for m in ss.misconceptions))
+    assert cats(decide(turn(bare, "1/3 lớn hơn 1/2 đó Bơ"))) == [None, "echo_check"]
     assert decide(turn(ss, "1/3 lớn hơn 1/2 đó Bơ", last_echo_seq=9)).action != "ECHO_CHECK"
 
 
@@ -156,7 +158,7 @@ def test_each_ask_for_help_gets_a_stronger_nudge(concepts, lesson):
 
     d = ask(first, 0)
     assert (cats(d)[0], d.ui_hint, d.action, d.extra["help"]) == ("stuck_hint", "open_notebook", "REFUSE_HELP", 1)
-    assert d.lines[1].text == f"Sổ tay ghi nè: “{first.hint_text}”"
+    assert d.lines[1].text == f"Gợi ý nè: “{first.hint_text}”"
     assert "?" in d.lines[-1].text  # còn câu hỏi trên màn
     d = ask(first, 1)
     assert (cats(d), d.ui_hint, d.extra) == (["stuck_draw"], "suggest_widget", {"help": 2, "asked_ku": first.id})
@@ -180,7 +182,7 @@ def test_second_silence_reads_the_hint(ss):
     asked = ku(ss, "ku_ss_cung_tu_quy_tac")
     first, second = (decide(turn(ss, kid=SILENT, last_asked_ku=asked.id, session={"silence_streak": n})) for n in (0, 1))
     assert (cats(first), first.ui_hint) == (["nudge"], None)
-    assert (second.lines[1].text, second.ui_hint) == (f"Sổ tay ghi nè: “{asked.hint_text}”", "open_notebook")
+    assert (second.lines[1].text, second.ui_hint) == (f"Gợi ý nè: “{asked.hint_text}”", "open_notebook")
 
 
 def test_low_confidence_audio_asks_again_and_counts_streak(ss):

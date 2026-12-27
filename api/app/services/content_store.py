@@ -97,17 +97,21 @@ def _concept(r: ConceptRow, version: str, kus, mcs, cards, items) -> Concept:
         kus=tuple(
             KnowledgeUnit(
                 k.id, k.code, k.title, k.naive_prompt, k.hint_text, k.evidence_type, tuple(k.claim_kinds_json),
-                k.is_core, k.order_index, k.parent_prompt,
+                k.is_core, k.order_index, k.parent_prompt, k.rule_builder_json,
             )
             for k in kus
         ),
         misconceptions=tuple(
-            Misconception(m.id, m.code, m.ku_id, m.type, m.statement, (m.detector_json or {}).get("kind"), m.difficulty)
+            Misconception(
+                m.id, m.code, m.ku_id, m.type, m.statement, (m.detector_json or {}).get("kind"), m.difficulty,
+                m.ladder_json, m.work_json,
+            )
             for m in mcs
         ),
         cards=tuple(
             KnowledgeCard(
-                c.id, c.code, c.ku_id, c.rule_text, c.example_text, c.common_trap, c.source_ref, c.reinforce_widget_json
+                c.id, c.code, c.ku_id, c.rule_text, c.example_text, c.common_trap, c.source_ref, c.reinforce_widget_json,
+                tuple(c.secret_words_json),
             )
             for c in cards
         ),

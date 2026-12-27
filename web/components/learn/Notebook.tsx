@@ -24,12 +24,12 @@ export function NoteBadge({ display }: { display: NoteDisplay }) {
   );
 }
 
-export function Notebook({ notes, onForget, hintsFirst }: { notes: Note[]; onForget?: (ku: string) => void; hintsFirst?: boolean }) {
+export function Notebook({ notes, fresh, onForget, hintsFirst }: { notes: Note[]; fresh?: string; onForget?: (ku: string) => void; hintsFirst?: boolean }) {
   const t = vi.notebook;
   return (
     <ul className="flex flex-col divide-y-2 divide-dashed divide-line">
       {notes.map((n) => (
-        <li key={n.ku_code} className="flex flex-col gap-2 py-4 text-kid first:pt-1">
+        <li key={n.ku_code} className={cx("flex flex-col gap-2 py-4 text-kid first:pt-1", n.ku_code === fresh && "-mx-3 rounded-panel bg-bo-100 px-3 first:pt-4")}>
           <div className="flex flex-wrap items-start justify-between gap-2">
             <h3 className="min-w-0 flex-1 basis-40 text-xl">{n.title}</h3>
             <NoteBadge display={n.display} />
@@ -39,6 +39,7 @@ export function Notebook({ notes, onForget, hintsFirst }: { notes: Note[]; onFor
               {t.quote} “<MathText>{n.quote}</MathText>”
             </p>
           )}
+          {n.applied && <p className="font-bold">{t.applied} <MathText>{n.applied}</MathText></p>}
           {n.display !== "bo_da_hieu" && (hintsFirst || !n.quote) && (
             <p className="flex gap-2">
               <Icon name="bulb" className="mt-0.5 size-6 text-seed-600" />

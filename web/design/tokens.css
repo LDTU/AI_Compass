@@ -108,6 +108,22 @@
     var(--cell) var(--cell), var(--cell) var(--cell);
 }
 
+/* Mực tàng hình của Bí kíp: vết mực lấm tấm che chữ, chạm vào mới hiện */
+@utility invisible-ink {
+  border: 2px dashed var(--color-truth-600);
+  background-color: var(--color-truth-50);
+  background-image:
+    radial-gradient(circle, color-mix(in srgb, var(--color-truth-600) 55%, transparent) 1.5px, transparent 2px),
+    radial-gradient(circle, color-mix(in srgb, var(--color-truth-600) 30%, transparent) 1px, transparent 1.5px);
+  background-size: 11px 9px, 7px 8px;
+  background-position: 0 0, 4px 3px;
+}
+/* Nét bút chấm bài: vòng tròn vẽ tay quanh bước Bơ làm lạ */
+@utility pen-circle {
+  border-radius: 58% 42% 55% 45% / 62% 48% 52% 38%;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-detective-600) 45%, transparent);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }

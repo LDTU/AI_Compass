@@ -19,7 +19,7 @@ from html import escape
 from pathlib import Path
 
 from content.audit import audit_bundle, audit_stock
-from content.schema import Bundle, CardSpec, KuSpec, QuizSpec, StockFile, load_bundle, load_stock
+from content.schema import Bundle, CardSpec, KuSpec, MisconceptionSpec, QuizSpec, StockFile, load_bundle, load_stock
 
 SERIES = {
     "ket-noi-tri-thuc": "Kết nối tri thức với cuộc sống",
@@ -66,6 +66,18 @@ WHEN = {
     "ai_lesson_3": "Bài học về AI: tự kiểm tra trước khi tin",
     "notebook_forgot": "Bé xóa một ghi chú trong Sổ tay",
     "error_sorry": "Máy gặp lỗi",
+    "rule_together": "Bé dạy sai lần hai: mời cùng mở Bí kíp",
+    "rule_confirm": "Bé tự sửa được: mở Bí kíp đối chiếu",
+    "rule_back": "Xem Bí kíp xong: mời bé dạy lại bằng lời của mình",
+    "two_choices": "Bé dạy sai lần ba: đưa hai cách làm để chọn",
+    "choice_right": "Bé chọn đúng cách làm",
+    "choice_check": "Bé chọn cách làm chưa đúng",
+    "own_words": "Bé đọc y nguyên Bí kíp hoặc mới chỉ lắp thẻ: xin lời của riêng bé",
+    "tiles_unclear": "Bé lắp thẻ thành một câu chưa rõ nghĩa",
+    "mark_found": "Chấm vở: bé khoanh trúng bước Bơ làm sai",
+    "mark_later": "Chấm vở: bé khoanh một bước sau chỗ sai",
+    "mark_fine": "Chấm vở: bé khoanh một bước Bơ làm đúng",
+    "retake_intro": "Bơ thi lại phần bé vừa dạy lại",
     "safety_pii": "Bé nói ra thông tin riêng",
     "safety_distress": "Bé có dấu hiệu buồn khổ, muốn tự làm đau mình",
     "safety_abuse": "Bé có dấu hiệu bị người khác làm hại",
@@ -127,6 +139,8 @@ class Sheet:
             f'<p class="page">{escape(source)}, trang <input type="text" name="page:{c.knowledge_card_id}" size="5" '
             f'aria-label="Số trang sách giáo khoa"></p>'
         )
+        secret = ", ".join(f"“{escape(x)}”" for x in c.secret_words)
+        again += f'<p class="soft">Trong Bí kíp, bé quét ngón tay mới thấy chữ: {secret}.</p>' if secret else ""
         return (
             f'<div class="truth"><p class="rule">{rich(c.rule_text)}</p>{bars}<p>{rich(c.example_text)}</p>{trap}</div>'
             f"{again}{page}"
@@ -140,8 +154,10 @@ class Sheet:
             self.row(f"{k.ku_id}:hint_text", "Gợi ý trong Sổ tay khi bé bí", f"<p>{rich(k.hint_text)}</p>"),
             self.row(f"{k.ku_id}:parent_prompt", "Câu bố mẹ hỏi con ở nhà", f"<p>{rich(k.parent_prompt)}</p>"),
         ]
+        if k.rule_builder:
+            rows.append(self.row(f"{k.ku_id}:rule_builder", "Bé lắp thẻ thành luật cho Bơ", self.builder(k)))
         rows += [
-            self.row(m.misconception_id, "Lỗi hiểu sai hay gặp", f"<p>{rich(m.statement)}</p>")
+            self.row(m.misconception_id, "Lỗi hiểu sai hay gặp", f"<p>{rich(m.statement)}</p>{self.ladder(m)}")
             for m in mine
             if m.type == "misunderstanding"
         ]
@@ -149,7 +165,7 @@ class Sheet:
             self.row(
                 m.misconception_id,
                 "Bơ cố ý nói sai để bé bắt lỗi",
-                f"<p>{rich(m.statement)}</p>",
+                f"<p>{rich(m.statement)}</p>{self.work(m)}",
                 kind="false",
             )
             for m in mine
@@ -164,6 +180,37 @@ class Sheet:
             f'<section class="group"><h3>Ý {number}. {rich(k.title)}</h3><p class="code">{k.ku_id}</p>'
             f"{''.join(rows)}{self.note(k.ku_id)}</section>"
         )
+
+    def builder(self, k: KuSpec) -> str:
+        rb = k.rule_builder
+        items = []
+        for o in rb.outcomes:
+            words = {s.id: next(t.text for t in s.options if t.id == o.pick[s.id]) for s in rb.slots}
+            why = {"correct": "<strong>Đúng</strong>", "unclear": "Bơ chưa hiểu, mời bé lắp lại"}.get(
+                o.result, f"Bơ ghi nhầm lẫn: “{rich(self.mistakes[o.result].statement)}”"
+                if o.result in self.mistakes else "",
+            )  # fmt: skip
+            items.append(f"<li><b>•</b> <span>{rich(rb.frame.format(**words))}</span> <em>{why}</em></li>")
+        return f'<ul class="options">{"".join(items)}</ul>'
+
+    def ladder(self, m: MisconceptionSpec) -> str:
+        if not m.ladder:
+            return ""
+        lad = m.ladder
+        return (
+            f'<p class="soft">Bé dạy vậy lần đầu, Bơ thử làm theo: “{rich(lad.counterexample)}”</p>'
+            f'<p class="soft">Vẫn nhầm sau khi xem Thẻ Sự Thật thì bé chọn một trong hai: “{rich(lad.right)}” '
+            f"hoặc “{rich(lad.wrong)}”. Báo cáo sẽ nhắc bố mẹ học cùng con phần này.</p>"
+        )
+
+    def work(self, m: MisconceptionSpec) -> str:
+        if not m.work:
+            return ""
+        found = {m.work.error_step: "<strong>Bước sai bé cần tìm</strong>"}
+        steps = "".join(
+            f"<li><b>{i}.</b> <span>{rich(s)}</span> <em>{found.get(i, '')}</em></li>" for i, s in enumerate(m.work.steps, 1)
+        )
+        return f'<p class="soft">Bài Bơ làm trong vở: {rich(m.work.problem)}</p><ul class="options">{steps}</ul>'
 
     def question(self, number: int, q: QuizSpec) -> str:
         items = []

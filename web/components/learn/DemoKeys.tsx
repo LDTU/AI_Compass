@@ -2,7 +2,7 @@
 
 /** Phím tắt sân khấu (§21). Chỉ tải ở phiên trình diễn. */
 import { useEffect } from "react";
-import { demoLine } from "@/copy/demo";
+import { demoLines } from "@/copy/demo";
 import { openSession, useLearn, type OpenOptions } from "@/lib/learn-store";
 import { useRememberedOpen } from "@/lib/open-options";
 
@@ -25,8 +25,8 @@ async function restart(options: OpenOptions): Promise<void> {
 }
 
 /** Alt+1: mic hỏng thì điền sẵn câu mẫu, người diễn xem lại rồi tự gửi. */
-export function FillKey({ fill }: { fill: (line: string) => void }) {
-  useAltKey("Digit1", () => fill(demoLine));
+export function FillKey({ step, fill }: { step: string; fill: (line: string) => void }) {
+  useAltKey("Digit1", () => fill(step === "CHALLENGE_ACTIVE" ? demoLines.catch : demoLines.teach));
   return null;
 }
 

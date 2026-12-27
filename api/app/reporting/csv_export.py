@@ -124,7 +124,7 @@ async def _row(db: AsyncSession, class_name: str, student_id: UUID, concept_id: 
                 func.count().filter(QuizAttempt.bo_is_correct),
                 func.count(QuizAttempt.kid_verification_accurate),
                 func.count().filter(QuizAttempt.kid_verification_accurate.is_(True)),
-            ).where(QuizAttempt.session_id == last.id)
+            ).where(QuizAttempt.session_id == last.id, QuizAttempt.is_retake.is_(False))  # tín hiệu của lần thi đầu
         )
     ).one()
     row = [

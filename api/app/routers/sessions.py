@@ -14,7 +14,7 @@ from app.core.errors import ApiError
 from app.models import LearningSession
 from app.routers.deps import AnyUser, App, Student
 from app.routers.schemas import EndBody, EventBody, MemoryBody, SessionBody, TurnBody, VerifyBody
-from app.services import sessions, turns, views
+from app.services import progress, sessions, turns, views
 from app.services.access import require_guardian
 from app.services.state import load_memory
 
@@ -24,21 +24,24 @@ AUDIO_MIMES = ("audio/webm", "audio/mp4", "audio/ogg", "audio/mpeg", "audio/wav"
 
 @router.get("/topics")
 async def topics(app: App, who: AnyUser, grade: int = 4):
-    memory = {}
+    memory, passed = {}, set()
     if who.role == "student":
         async with app.sessionmaker() as db:
             query = select(LearningSession.ai_student_id).where(LearningSession.student_id == who.user_id).limit(1)
             if ai_id := await db.scalar(query):
                 memory = await load_memory(db, ai_id)
+                passed = await progress.passed_concepts(db, who.user_id)
 
     def concept(c):
         row = {"code": c.code, "name": c.name, "order": c.order_index, "available": True}
         if who.role == "student":
             row["practice_level"] = views.practice_level(c, memory)
+            row["passed"] = c.id in passed
         return row
 
     return {
         "grade": grade,
+        "bo_level": progress.bo_level(passed) if who.role == "student" else None,
         "topics": [
             {
                 "code": t.code,
@@ -57,8 +60,9 @@ async def topics(app: App, who: AnyUser, grade: int = 4):
 async def create(body: SessionBody, app: App, who: Student, response: Response):
     app.limiter.hit(f"session:{who.user_id}", 20)
     result, created = await sessions.create(
-        app, who.user_id, body.concept_code, body.input_mode, body.class_invite_code, body.replace_paused, body.demo
-    )
+        app, who.user_id, body.concept_code, body.input_mode, body.class_invite_code, body.replace_paused, body.demo,
+        body.demo_from,
+    )  # fmt: skip
     if not created:
         response.status_code = 200
     return result
@@ -90,7 +94,10 @@ async def _read_turn(request: Request) -> turns.TurnInput:
             fields = [{"field": ".".join(map(str, e["loc"])), "reason": e["type"]} for e in exc.errors()]
             raise ApiError("VALIDATION_ERROR", {"fields": fields}) from exc
         widget = (body.widget.shaded, body.widget.parts) if body.widget else None
-        return turns.TurnInput(body.client_turn_id, body.kind, body.text, widget)
+        tiles = {"ku_code": body.tiles.ku_code, "pick": dict(body.tiles.pick)} if body.tiles else {}
+        return turns.TurnInput(
+            body.client_turn_id, body.kind, body.text, widget, choice=body.choice, step=body.mark, **tiles
+        )
 
     # Chặn theo Content-Length trước khi đọc: phần dưới 1MB luôn nằm trong RAM, không bao giờ ghi ra đĩa (P6)
     length = request.headers.get("content-length", "")
@@ -133,6 +140,18 @@ async def voice(session_id: UUID, line: str, app: App, who: Student):
 async def patch_memory(session_id: UUID, ku_ref: str, body: MemoryBody, app: App, who: Student):
     app.limiter.hit(f"event:{session_id}", 30)
     return await sessions.forget(app, who.user_id, session_id, ku_ref)
+
+
+@router.post("/sessions/{session_id}/guide/{ku_code}")
+async def guide(session_id: UUID, ku_code: str, app: App, who: Student):
+    app.limiter.hit(f"event:{session_id}", 30)
+    return await sessions.open_guide(app, who.user_id, session_id, ku_code)
+
+
+@router.post("/sessions/{session_id}/retake")
+async def retake(session_id: UUID, app: App, who: Student):
+    app.limiter.hit(f"event:{session_id}", 30)
+    return await sessions.retake(app, who.user_id, session_id)
 
 
 @router.post("/sessions/{session_id}/quiz")

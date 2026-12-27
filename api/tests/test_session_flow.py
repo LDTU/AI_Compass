@@ -108,7 +108,10 @@ async def test_report_names_the_mistake_or_the_repair(api):
     [mix] = content["mix_ups"]
     assert mix["title"] == "So sánh hai phân số cùng tử số" and content["fixed_in_session"] == []
     assert mix["heard"].startswith("Khi tử số giống nhau") and "mẫu số lớn hơn thì bé hơn" in mix["truth"]
-    assert "đó Bơ" not in json.dumps(content, ensure_ascii=False)  # không in nguyên văn câu bé dạy sai
+    # Câu bé dạy sai chỉ nằm trong radar, và chỉ vì code tự kiểm được là sai (§11.8.1)
+    [spot] = content.pop("radar")
+    assert "đó Bơ" in spot["quote"] and not spot["fixed"]
+    assert "đó Bơ" not in json.dumps(content, ensure_ascii=False)
 
     await to_wrong_answer(stayed)
     state = await stayed.verify((await stayed.quiz())[0]["item_id"], "wrong")
@@ -761,6 +764,12 @@ async def teach_until_quiz(kid: Kid, says: list[str]) -> list[dict]:
         step = t.done["phase_step"]
         if t.done["state"] == "QUIZ":
             break
+        if step == "TWO_CHOICES":
+            options = {c["text"]: c["id"] for c in t.done["choices"]}
+            t = await kid.turn(choice=next(i for text, i in options.items() if "nửa" in text or "đếm chung" in text))
+            step = t.done["phase_step"]
+        if step == "RULE_REVIEW":
+            step = (await kid.event("close_rule"))["phase_step"]
         if step == "TRUTH_CARD":
             step = (await kid.event("ack_truth_card"))["phase_step"]
         if step == "HINT_REVIEW":

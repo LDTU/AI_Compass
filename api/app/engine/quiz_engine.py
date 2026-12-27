@@ -9,6 +9,7 @@ from uuid import UUID
 from app.engine.types import CORRECT, NOT_TAUGHT, UNCLEAR, WRONG, Concept, Memory, QuizItem, status_of
 
 MAX_ITEMS = 3
+MAX_RETAKE = 2
 
 
 @dataclass(frozen=True)
@@ -48,6 +49,11 @@ def select_quiz_items(
         return (need(item), item.id in recent_item_ids, item.difficulty, item.code)
 
     ranked = sorted(concept.quiz_items, key=key)
+    # Mỗi phần Bơ đang nhớ sai đều phải vào bài thi: Thẻ Sự Thật của phần đó hiện ở câu thi (§11.4.7)
+    must = _cover_wrong(ranked, memory, concept)
+    if len(must) >= 2:
+        success = [i for i in ranked if need(i) == 2][: MAX_ITEMS - len(must)]
+        return [PickedItem(i, False) for i in [*must, *success]]
     picked = _spread_over_kus(ranked, 2)
     # Có ít nhất 1 câu Bơ làm đúng (nếu tồn tại) để bé thấy mình đã dạy thành công
     if len(picked) == 2 and all(need(i) < 2 for i in picked):
@@ -61,6 +67,25 @@ def select_quiz_items(
         rest = [i for i in ranked if i not in picked]
         result += [PickedItem(i, False) for i in _spread_over_kus(rest, 1, taken=picked)]
     return result[:MAX_ITEMS]
+
+
+def _cover_wrong(ranked: Sequence[QuizItem], memory: Memory, concept: Concept) -> list[QuizItem]:
+    must: list[QuizItem] = []
+    for ku in sorted(concept.kus, key=lambda k: k.order_index):
+        if status_of(memory, ku.id) != WRONG or any(ku.id in i.required_ku_ids for i in must):
+            continue
+        # Câu chỉ hỏi đúng phần này trước: câu hỏi nhiều phần có thể lộ lỗi của phần khác
+        about = sorted((i for i in ranked if ku.id in i.required_ku_ids), key=lambda i: len(i.required_ku_ids))
+        must += about[:1]
+    return must[:MAX_ITEMS]
+
+
+def retake_item(memory: Memory, concept: Concept, ku_id: UUID | None, used: Collection[UUID]) -> QuizItem | None:
+    """Câu thi lại cho phần Bơ vừa làm sai (§11.4.8): chỉ khi bé đã dạy lại phần đó, và luôn là câu chưa ra."""
+    if ku_id is None or status_of(memory, ku_id) != CORRECT:
+        return None
+    fresh = [i for i in concept.quiz_items if i.required_ku_ids == (ku_id,) and i.id not in used]
+    return min(fresh, key=lambda i: (i.difficulty, i.code), default=None)
 
 
 def _spread_over_kus(ranked: Sequence[QuizItem], count: int, taken: Sequence[QuizItem] = ()) -> list[QuizItem]:

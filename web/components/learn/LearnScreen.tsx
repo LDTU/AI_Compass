@@ -9,7 +9,7 @@ import { setMuted, stopSpeaking, unlockAudio, useTalk } from "@/lib/audio";
 import { OPEN } from "@/lib/auth";
 import { bubble } from "@/lib/bubble";
 import {
-  currentItem, finish, forgetNote, judge, nextItem, openQuiz, openSession, pauseOnLeave, resetLearn, sendEvent, takeBreak, useLearn, whyNot,
+  currentItem, finish, forgetNote, judge, nextItem, openQuiz, openSession, pauseOnLeave, resetLearn, retake, sendEvent, sendTaught, sendTurn, takeBreak, useLearn, whyNot,
 } from "@/lib/learn-store";
 import { moodOf } from "@/lib/mood";
 import { useRememberedOpen } from "@/lib/open-options";
@@ -20,12 +20,20 @@ import { Button, cx, focusHere, IconButton, MathText, Notice, Sheet } from "../u
 import { StaticBar } from "./FractionBar";
 import { LessonBar } from "./LessonBar";
 import { Notebook } from "./Notebook";
-import { JudgeButtons, QuizSheet } from "./QuizPanel";
 import { TalkControls } from "./TalkControls";
 import { CardActions, CardPage, TruthCard } from "./TruthCard";
 
 const t = vi.learn;
 const RestartKey = dynamic(() => import("./DemoKeys").then((m) => m.RestartKey), { ssr: false });
+// Các mảnh chỉ hiện ở vài bước: tải sau để màn học mở nhanh
+const QuizSheet = dynamic(() => import("./QuizPanel").then((m) => m.QuizSheet), { ssr: false });
+const JudgeButtons = dynamic(() => import("./QuizPanel").then((m) => m.JudgeButtons), { ssr: false });
+const BrainFlash = dynamic(() => import("./Extras").then((m) => m.BrainFlash), { ssr: false });
+const WorkPanel = dynamic(() => import("./Extras").then((m) => m.WorkPanel), { ssr: false });
+const ChoicePanel = dynamic(() => import("./Extras").then((m) => m.ChoicePanel), { ssr: false });
+const ExamResult = dynamic(() => import("./Extras").then((m) => m.ExamResult), { ssr: false });
+const GuidePanel = dynamic(() => import("./GuidePanel").then((m) => m.GuidePanel), { ssr: false });
+const RuleBuilder = dynamic(() => import("./RuleBuilder").then((m) => m.RuleBuilder), { ssr: false });
 let leavingPage: ReturnType<typeof setTimeout> | undefined;
 
 export function LearnScreen() {
@@ -111,10 +119,10 @@ function Safety() {
 function Paused() {
   const router = useRouter();
   const options = useRememberedOpen();
-  const exitCard = useLearn((s) => s.exitCard);
+  const [exitCard, ...more] = useLearn((s) => s.exitCards);
   const p = vi.pause;
   // Bơ đang nói sai mà bé nghỉ: phải cho thấy điều đúng trước khi rời đi (S16)
-  if (exitCard) return <CardPage card={exitCard} onAck={() => useLearn.setState({ exitCard: null })} />;
+  if (exitCard) return <CardPage key={exitCard.card_code} card={exitCard} onAck={() => useLearn.setState({ exitCards: more })} />;
   return (
     <Center mood="sleepy" still>
       <h1 ref={focusHere} tabIndex={-1} className="text-3xl outline-none">{p.title}</h1>
@@ -133,6 +141,7 @@ function Lesson() {
   const [talking, current, muted] = [useTalk((x) => x.talking), useTalk((x) => x.current), useTalk((x) => x.muted)];
   const [attending, setAttending] = useState(false);
   const [book, setBook] = useState(false);
+  const [panel, setPanel] = useState<"guide" | "tiles" | null>(null);
   const [leaving, setLeaving] = useState(false);
   const { celebrate, learned, markSeen } = useLearned(s.notebook);
   const waiting = s.busy === "turn" && s.lines.length === 0;
@@ -150,22 +159,39 @@ function Lesson() {
   const item = s.settled ?? currentItem(s);
   const notebookOpen = state === "WARMUP" || state === "TEACHING" || step === "HINT_REVIEW";
   const news = notebookOpen ? learned : ""; // Sổ tay đang khóa thì không mời bé mở
+  const teaching = (state === "WARMUP" || state === "TEACHING") && step === "NONE" && !card;
+  const result = state === "SUMMARY" ? session.summary : null;
   const inQuiz = !!item && (state === "QUIZ" ? step !== "QUIZ_ITEM" : !!s.settled);
   const claim = detective ? session.fake_fact : null;
-  const said = bubble(s.lines, { talking, current }, claim, !!card);
-  const claimed = !claim || said.some((l) => l.text === claim.text); // Bơ đã nói tới câu sai chưa
+  const heard = bubble(s.lines, { talking, current }, claim, !!card);
+  const claimed = !claim || heard.some((l) => l.text === claim.text); // Bơ đã nói tới câu sai chưa
+  const work = claimed && !card ? claim?.work : null;
+  const said = work && heard.length > 1 ? heard.slice(1) : heard; // câu Bơ nói sai đã nằm ở dòng cuối trong vở
 
   // Lời và hình cũ của bé nhường chỗ cho câu Bơ vừa nói sai và cho thẻ
-  const { kidText, kidShape } = card || s.lines.some((l) => l.text === claim?.text) ? { kidText: null, kidShape: null } : s;
-  const wordy = Math.max(...s.lines.map((l) => l.text.length), 0) + (kidShape ? 30 : (kidText?.length ?? 0)) > 90; // hình cao bằng một dòng chữ
-  const side = !!card || inQuiz || restating || step === "HINT_REVIEW";
-  // Màn thấp thì Bơ cũng đứng cạnh bong bóng: đứng trên thì mặt Bơ bị đẩy khỏi màn
   const low = useMedia("(max-height: 45rem)");
+  const wide = useMedia("(min-width: 64rem)"); // Não của Bơ đứng ngay bên cạnh, không cần nhắc lại ở giữa màn
+  const flash = notebookOpen && !card && !wide ? s.fresh : null;
+  const { kidText, kidShape } = card || flash?.quote === s.kidText || s.lines.some((l) => l.text === claim?.text) ? { kidText: null, kidShape: null } : s;
+  const wordy = Math.max(...s.lines.map((l) => l.text.length), 0) + (kidShape ? 30 : (kidText?.length ?? 0)) > 90; // hình cao bằng một dòng chữ
+  const side = !!card || inQuiz || restating || step === "HINT_REVIEW" || !!work || !!result || !!flash;
+  // Màn thấp thì Bơ cũng đứng cạnh bong bóng: đứng trên thì mặt Bơ bị đẩy khỏi màn
   const small = side || low || !!s.problem;
 
-  let action: ReactNode = <TalkControls onAttend={setAttending} claimed={claimed} />;
-  if (card) action = <CardActions card={card} busy={!!s.busy} onAck={() => (s.card ? void sendEvent(state === "QUIZ" ? "ack_quiz_card" : "ack_truth_card") : setReviewing(""))} />;
-  else if (state === "SUMMARY") action = <Button wide isDisabled={!!s.busy} onPress={() => void finish(() => router.push("/done/"))}>{t.seeSummary}</Button>;
+  const tool = (name: "guide" | "tiles", icon: "key" | "tiles") => <IconButton key={name} name={icon} label={t[name]} showLabel onPress={() => setPanel(name)} className="min-w-16 px-1" />;
+  const tools = teaching && [s.notebook.some((n) => n.has_guide) && tool("guide", "key"), state === "TEACHING" && session.builders.length > 0 && tool("tiles", "tiles")];
+  const exam = teaching && session.can_start_exam && <Button size="sm" icon="star" className="self-center typing:hidden" isDisabled={!!s.busy} onPress={() => void sendTaught("start_exam")}>{t.startExam}</Button>;
+  let action: ReactNode = <TalkControls onAttend={setAttending} claimed={claimed} held={!!panel} tools={tools} exam={exam} />;
+  if (card) action = <CardActions card={card} busy={!!s.busy} onAck={() => (!s.card ? setReviewing("") : step === "RULE_REVIEW" ? void sendTaught("close_rule") : void sendEvent(state === "QUIZ" ? "ack_quiz_card" : "ack_truth_card"))} />;
+  else if (state === "SUMMARY") {
+    const again = result?.exam.can_retake;
+    action = (
+      <div className="flex flex-col items-center gap-1">
+        {again && <Button wide isDisabled={!!s.busy} onPress={() => void retake()}>{vi.exam.retake}</Button>}
+        <Button tone={again ? "quiet" : "bo"} wide={!again} isDisabled={!!s.busy} onPress={() => void finish(() => router.push("/done/"))}>{t.seeSummary}</Button>
+      </div>
+    );
+  } else if (session.choices) action = <ChoicePanel choices={session.choices} busy={!!s.busy} onChoose={(choice, says) => void sendTurn({ kind: "choice", choice, says })} />;
   else if (s.settled) action = <Button wide isDisabled={!!s.busy} onPress={nextItem}>{vi.quiz.next}</Button>;
   else if (step === "QUIZ_ITEM") action = <Button wide isDisabled={!!s.busy} onPress={() => void openQuiz()}>{t.openQuiz}</Button>;
   else if (step === "QUIZ_VERIFY" && item) action = <JudgeButtons item={item} busy={!!s.busy} onJudge={(signal) => void judge(item, signal)} />;
@@ -182,7 +208,7 @@ function Lesson() {
     const resized = new ResizeObserver(settle);
     resized.observe(el);
     return () => resized.disconnect();
-  }, [side, s.lines, card, step]);
+  }, [side, s.lines, card, step, s.fresh]);
 
   // Sang bước mới thì nút vừa bấm biến mất: đưa bàn phím và trình đọc màn hình tới đầu bước mới.
   // Focus còn ở một ô đang dùng được (ô gõ chữ, nút nói) thì để yên.
@@ -229,6 +255,9 @@ function Lesson() {
           )}
           <div className={cx("mx-auto flex w-full max-w-2xl flex-col gap-3", !side && "mb-auto")}>
             {card && <TruthCard card={card} />}
+            {flash && <BrainFlash key={`${flash.ku_code}-${flash.quote}`} note={flash} />}
+            {work && claim && <WorkPanel fact={claim} busy={!!s.busy} onMark={(mark) => void sendTurn({ kind: "mark", mark })} />}
+            {result && <ExamResult exam={result.exam} quiz={result.quiz} />}
             {inQuiz && !card && item && <QuizSheet item={item} total={s.items.length} />}
             {step === "HINT_REVIEW" && (
               <section className="rounded-card border-2 border-line bg-paper p-5">
@@ -248,7 +277,7 @@ function Lesson() {
               {s.problem.message === "signedOut" && <Button tone="paper" className="mt-2" onPress={() => router.push("/login/")}>{vi.problem.login}</Button>}
             </Notice>
           )}
-          {detective && <p className="text-center font-display text-xl font-bold leading-tight text-balance text-detective-600">{claimed ? t.detectiveOn : t.detectiveSoon}</p>}
+          {detective && <p className="text-center font-display text-xl font-bold leading-tight text-balance text-detective-600">{!claimed ? t.detectiveSoon : !work ? t.detectiveOn : claim?.marked_step ? t.detectiveWhy : t.detectiveMark}</p>}
           {action}
           <div className="flex justify-center gap-4 empty:hidden">
             {restating && !card && !s.settled && s.lastCard && <Button tone="quiet" onPress={() => { stopSpeaking(); setReviewing(step); }}>{vi.card.again}</Button>}
@@ -272,6 +301,13 @@ function Lesson() {
         <BookPages open={notebookOpen} canForget={state === "TEACHING"} onDone={() => setBook(false)} />
         <Button tone="paper" onPress={() => setBook(false)}>{vi.notebook.close}</Button>
       </Sheet>
+      <Sheet title={t.guide} open={panel === "guide"} onClose={() => setPanel(null)}>
+        <GuidePanel session={session.session_id} notes={s.notebook} start={state === "WARMUP"} onDone={() => { setPanel(null); if (state === "WARMUP") void sendTaught("start_teaching"); }} />
+      </Sheet>
+      <Sheet title={t.tiles} open={panel === "tiles"} onClose={() => setPanel(null)}>
+        <RuleBuilder builders={session.builders} notes={s.notebook} busy={!!s.busy} onSend={(turn) => { setPanel(null); void sendTurn(turn); }} />
+        <Button tone="paper" onPress={() => setPanel(null)}>{vi.notebook.close}</Button>
+      </Sheet>
       <Sheet title={vi.leaveDialog.title} open={leaving} onClose={() => setLeaving(false)}>
         <p className="text-kid">{vi.leaveDialog.body}</p>
         <Button onPress={() => setLeaving(false)}>{vi.leaveDialog.no}</Button>
@@ -287,12 +323,12 @@ function LiveBo(props: Omit<ComponentProps<typeof Bo>, "talk">) {
 }
 
 function BookPages({ open, canForget, onDone }: { open: boolean; canForget: boolean; onDone?: () => void }) {
-  const { notebook, busy } = useLearn();
+  const { notebook, busy, fresh } = useLearn();
   if (!open) return <p className="text-kid">{vi.notebook.locked}</p>;
   return (
     <>
       <p className="text-kid text-ink-soft">{vi.notebook.lead}</p>
-      <Notebook notes={notebook} onForget={canForget && !busy ? (ku) => { onDone?.(); void forgetNote(ku); } : undefined} />
+      <Notebook notes={notebook} fresh={fresh?.ku_code} onForget={canForget && !busy ? (ku) => { onDone?.(); void forgetNote(ku); } : undefined} />
     </>
   );
 }

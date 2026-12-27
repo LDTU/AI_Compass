@@ -18,8 +18,8 @@
 | Email/SĐT phụ huynh | Đăng nhập | Mã hóa; tra cứu bằng HMAC | Tới khi xóa tài khoản | Không |
 | Biệt danh, năm sinh | Gọi bé; biết có cần bé tự đồng ý | Bản rõ | Tới khi xóa | Biệt danh gửi cho LLM. Giọng Bơ đọc ngay trên máy chủ |
 | Giọng nói | Chuyển thành chữ | **Không lưu**, chỉ ở RAM vài giây | — | Không. Nghe ngay trên máy chủ (`VOICE_PROVIDER=local`), chỉ khi có `voice_stt` |
-| Lời bé (đã che thông tin riêng) | Bơ trả lời, trích trong Sổ tay và báo cáo | Bản rõ trong DB | 12 tháng, hoặc kết thúc pilot + 3 tháng nếu sớm hơn; buổi có tín hiệu nguy cấp thì giữ tới khi người phụ trách đóng mục | LLM |
-| Tín hiệu luyện tập, báo cáo | Cho phụ huynh, giáo viên | Bản rõ | Tới khi xóa | CSV cho đúng giáo viên được đồng ý |
+| Lời bé (đã che thông tin riêng) | Bơ trả lời, trích trong Não của Bơ và báo cáo của phụ huynh (kể cả câu dạy sai mà code tự kiểm được; giáo viên không bao giờ thấy) | Bản rõ trong DB | 12 tháng, hoặc kết thúc pilot + 3 tháng nếu sớm hơn; buổi có tín hiệu nguy cấp thì giữ tới khi người phụ trách đóng mục | LLM |
+| Tín hiệu luyện tập, báo cáo | Cho phụ huynh, giáo viên | Bản rõ | Tới khi xóa | CSV và radar của lớp cho đúng giáo viên được đồng ý; radar chỉ có số đếm, nhóm dưới 3 em thì giấu |
 | Sự kiện an toàn | Bảo vệ trẻ | Chỉ mã luật | Tới khi xóa | Không |
 
 Không thu ảnh, vị trí, danh bạ, định danh quảng cáo. Không có SDK phân tích bên thứ ba.

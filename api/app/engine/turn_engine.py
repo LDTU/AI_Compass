@@ -11,11 +11,12 @@ from dataclasses import dataclass, replace
 from uuid import UUID
 
 from app.engine.analyzer import TurnAnalysis
-from app.engine.evidence import quote_of, shows_example, widget_matches
+from app.engine.evidence import laddered, quote_of, shows_example, widget_matches
 from app.engine.intents import gives_reason, local_intent, wants_answer
 from app.engine.math_check import Claim, child_is_right, extract_claims, same_topic
-from app.engine.stock_lines import ku_audio_ref, misconception_audio_ref
+from app.engine.stock_lines import ku_audio_ref, ladder_audio_ref, misconception_audio_ref
 from app.engine.types import (
+    ASSEMBLED,
     CORRECT,
     NOT_TAUGHT,
     UNCLEAR,
@@ -30,6 +31,7 @@ from app.engine.types import (
     MemoryUpdate,
     Misconception,
     RepairView,
+    Rung,
     SessionView,
     State,
     Step,
@@ -54,24 +56,39 @@ TURN_STEPS = {
     (State.CHALLENGE, Step.REINFORCE),
     (State.QUIZ, Step.QUIZ_REPAIR),
 }
+# Ba kiểu lượt không phải lời nói, mỗi kiểu chỉ có nghĩa ở một bước
+KIND_STEPS = {
+    "tiles": {(State.TEACHING, Step.NONE)},  # Lắp thẻ (§11.6.6)
+    "choice": {(State.TEACHING, Step.TWO_CHOICES)},  # nấc 3 của thang cứu trợ (§11.4.7)
+    "mark": {(State.CHALLENGE, Step.CHALLENGE_ACTIVE)},  # chấm vở của Bơ (§11.5.5)
+}
+
+
+def accepts(kind: str, state: str, step: str) -> bool:
+    return (state, step) in KIND_STEPS.get(kind, TURN_STEPS)
+
+
+PROVEN = ("math_check", "rule_builder", "two_choices")  # kết luận "sai" do code đưa ra, không phải LLM đoán
 # Bước cần kết quả Analyzer ngay trong lượt (Đường 2)
 SYNC_STEPS = {Step.CHALLENGE_ACTIVE, Step.REINFORCE, Step.QUIZ_REPAIR}
 
 
 @dataclass(frozen=True)
 class KidTurn:
-    kind: str  # utterance | widget | silence
+    kind: str  # utterance | widget | silence | tiles | choice | mark
     text: str = ""  # masked_text
     claims: Sequence[Claim] = ()
     stt_confidence: float | None = None
     widget: tuple[int, int] | None = None  # (shaded, parts)
     guard_level: str | None = None  # L1 | L2 | L3
     guard_category: str | None = None
+    verdict: str | None = None  # tiles, choice: CORRECT | WRONG | UNCLEAR, do code chấm
+    step: int | None = None  # mark: bước bé khoanh, đếm từ 1
 
     @property
     def heard(self) -> bool:
         if self.kind != "utterance":
-            return self.kind == "widget"
+            return self.kind != "silence"
         low = self.stt_confidence is not None and self.stt_confidence < STT_MIN_CONFIDENCE
         return bool(self.text.strip()) and not low
 
@@ -96,6 +113,7 @@ class TurnContext:
     help_streak: int = 0  # số lần xin giúp liền trước lượt này, về cùng một KU
     last_echo_seq: int = 0  # lượt của câu dạy sai gần nhất mà Bơ đã nhắc lại
     quote: str | None = None
+    copied: UUID | None = None  # KU bé vừa đọc lại nguyên văn Bí kíp mà chưa thêm gì của mình
 
 
 # --------------------------------------------------------------------------------------------------
@@ -109,6 +127,15 @@ def gate_passed(memory: Memory, core_ku_ids: list[UUID]) -> bool:
         return False
     n_ok = sum(1 for k in core_ku_ids if status_of(memory, k) == CORRECT)
     return 3 * n_ok >= 2 * len(core_ku_ids)  # số nguyên, không so với 0.6
+
+
+def explained_in_words(memory: Memory, core_ku_ids: list[UUID]) -> bool:
+    """Ít nhất một KU lõi bé đã tự giảng. Chỉ lắp thẻ đúng thì Bơ chưa đi thi được (§11.1.3)."""
+    return any(status_of(memory, k) == CORRECT and memory[k].updated_by not in ASSEMBLED for k in core_ku_ids)
+
+
+def ready_for_challenge(memory: Memory, core_ku_ids: list[UUID]) -> bool:
+    return gate_passed(memory, core_ku_ids) and explained_in_words(memory, core_ku_ids)
 
 
 def one_step_from_gate(memory: Memory, core_ku_ids: list[UUID]) -> bool:
@@ -126,7 +153,12 @@ def needs_sync_analysis(
     if session.phase_step is Step.CHALLENGE_ACTIVE and challenge and challenge.misconception:
         if caught_with_proof(kid, challenge.misconception):
             return False
+        if session.support.marked and explains_mark(kid):
+            return False
     if session.phase_step in SYNC_STEPS:
+        return True
+    # Bé đang gỡ một chỗ hiểu nhầm: Bơ phải biết ngay bé đã sửa được chưa
+    if any(r.tier < 3 and status_of(session_memory, k) != CORRECT for k, r in session.support.ladder.items()):
         return True
     last_turn = session.teaching_turns + 1 >= session.teaching_turn_budget
     return session.state is State.TEACHING and (last_turn or one_step_from_gate(session_memory, concept.core_ku_ids))
@@ -200,7 +232,7 @@ def next_ku(concept: Concept, session_memory: Memory, known: Memory) -> Knowledg
 
 def decide(ctx: TurnContext) -> Decision:
     s, kid = ctx.session, ctx.kid
-    if (s.state, s.phase_step) not in TURN_STEPS:
+    if not accepts(kid.kind, s.state, s.phase_step):
         raise ValueError(f"Bước {s.state}/{s.phase_step} không nhận lượt nói")
     if kid.guard_level == "L3" or (ctx.analysis and ctx.analysis.safety):
         return _safety_pause(ctx)
@@ -209,6 +241,8 @@ def decide(ctx: TurnContext) -> Decision:
 
     if s.state is State.WARMUP:
         decision = _warmup(ctx)
+    elif s.phase_step is Step.TWO_CHOICES:
+        decision = _judge_choice(ctx)
     elif s.state is State.TEACHING:
         decision = _teaching(ctx)
     elif kid.kind == "silence" or not kid.heard or kid.blocked:
@@ -219,7 +253,7 @@ def decide(ctx: TurnContext) -> Decision:
         decision = _reinforce(ctx)
     else:
         decision = _quiz_repair(ctx)
-    return _apply_session_caps(ctx, _with_counters(ctx, decision))
+    return _cards_first(ctx, _apply_session_caps(ctx, _with_counters(ctx, decision)))
 
 
 def _stock(category: str) -> Line:
@@ -252,6 +286,9 @@ def _silence_pause(ctx: TurnContext) -> Decision:
         d.phase_step, d.truth_card = Step.TRUTH_CARD, ctx.challenge.card
     elif ctx.session.phase_step is Step.QUIZ_REPAIR and ctx.repair and ctx.repair.card and not ctx.repair.card_shown:
         d.phase_step, d.truth_card = Step.QUIZ_CARD, ctx.repair.card
+    elif ctx.session.state is State.TEACHING and (owed := ctx.session.support.owed()):
+        d.phase_step, d.review = Step.RULE_REVIEW, owed[0]
+        d.truth_card = ctx.concept.card_for_ku(owed[0])
     return d
 
 
@@ -291,7 +328,7 @@ def _naive(ku: KnowledgeUnit) -> Line:
 
 
 def _hint(ku: KnowledgeUnit) -> Line:
-    return Line("template", text=f"Sổ tay ghi nè: “{ku.hint_text}”")
+    return Line("template", text=f"Gợi ý nè: “{ku.hint_text}”")
 
 
 def _asked_ku(ctx: TurnContext) -> KnowledgeUnit | None:
@@ -306,10 +343,9 @@ def _help(ctx: TurnContext) -> Decision:
     """§11.1.6: bé xin giúp liên tiếp về một KU thì đọc gợi ý, rồi mời tô hình, rồi chuyển sang KU khác.
     Bơ không bao giờ giải bài, và xin giúp không làm KU nào được ghi nhận."""
     ku, asks = _asked_ku(ctx), ctx.help_streak + 1
-    others = tuple(k for k in ctx.concept.kus if k != ku)
     if asks == 2:
         d = _stay(ctx, "REFUSE_HELP", [_stock("stuck_draw")], ui="suggest_widget")
-    elif asks > 2 and (other := next_ku(replace(ctx.concept, kus=others), ctx.session_memory, ctx.memory)):
+    elif asks > 2 and (other := next_ku(_without(ctx.concept, ku), ctx.session_memory, ctx.memory)):
         d = _stay(ctx, "ASK_NAIVE", [_stock("stuck_next"), _naive(other)])
         ku, asks = other, 0
     else:
@@ -331,12 +367,16 @@ def intent_of(ctx: TurnContext) -> str:
 def _teaching(ctx: TurnContext) -> Decision:
     s, kid = ctx.session, ctx.kid
     silent = kid.kind == "silence"
-    ready = gate_passed(ctx.session_memory, ctx.concept.core_ku_ids)
+    ready = ready_for_challenge(ctx.session_memory, ctx.concept.core_ku_ids)
+    last_turn = s.teaching_turns + 1 >= s.teaching_turn_budget
+    # Chỗ hiểu nhầm vừa lộ ra được gỡ trước, kể cả khi bé đã dạy đủ để qua phần sau
+    if kid.heard and not kid.blocked and not last_turn and (step := _ladder(ctx)):
+        return step
     if ready and not silent and not kid.blocked:
         return _open_challenge(ctx)
 
     decision = _exception_reply(ctx) if silent or not kid.heard or kid.blocked else _teaching_reply(ctx)
-    if s.teaching_turns + 1 >= s.teaching_turn_budget and not ready:
+    if last_turn and not ready:
         # S4: hết lượt mà chưa đạt gate. Không tung câu sai khi bé chưa đủ nền.
         keep = decision.lines if kid.blocked else []
         return Decision(
@@ -362,13 +402,21 @@ def _teaching_reply(ctx: TurnContext) -> Decision:
         d.extra["off_topic"] = True
         return d
 
+    if ctx.kid.kind == "tiles" and ctx.kid.verdict == UNCLEAR:
+        return _stay(ctx, "ASK_NAIVE", [_stock("tiles_unclear")])
     if ctx.kid.kind == "widget":  # hình chưa kèm lời: hỏi bé hình đó đọc là gì
         return _stay(ctx, "ASK_NAIVE", [_stock("ask_widget_meaning")])
+
+    if ctx.copied:
+        d = _stay(ctx, "ASK_EXAMPLE", [_stock("own_words")])
+        d.copied = d.extra["asked_ku"] = ctx.copied
+        return d
 
     # Bé dạy sai (kể cả khi kết quả chấm nền về muộn một lượt): đọc lại đúng câu đó, KHÔNG sửa
     wrong = [
         m for k in ctx.concept.core_ku_ids
         if (m := ctx.session_memory.get(k)) and m.status == WRONG and m.source_turn_seq > ctx.last_echo_seq
+        and k not in s.support.ladder  # đã đi hết thang: phần này để dành cho bài thi
     ]  # fmt: skip
     if wrong:
         latest = max(wrong, key=lambda m: m.source_turn_seq)
@@ -381,7 +429,13 @@ def _teaching_reply(ctx: TurnContext) -> Decision:
         d.extra["asked_ku"] = ku.id
         return d
 
+    if gate_passed(ctx.session_memory, ctx.concept.core_ku_ids):  # mới lắp thẻ, chưa tự giảng câu nào
+        return _stay(ctx, "ASK_EXAMPLE", [_stock("own_words")])
     ku = next_ku(ctx.concept, ctx.session_memory, ctx.memory)
+    if ctx.kid.kind == "tiles" and ku and ku.id != ctx.last_asked_ku:
+        d = _stay(ctx, "ASK_NAIVE", [_stock("praise_ack"), _naive(ku)])
+        d.extra["asked_ku"] = ku.id
+        return d
     if ku is None or ku.id == ctx.last_asked_ku:  # đã hỏi KU này rồi: xin nói kỹ hơn thay vì hỏi lại y nguyên
         category = "ask_example" if ctx.seq % 2 else "ask_naive_generic"
         return _stay(ctx, "ASK_EXAMPLE" if ctx.seq % 2 else "ASK_NAIVE", [_stock(category)])
@@ -397,7 +451,143 @@ def _read_back(item: MemoryItem, seq: int) -> list[Line]:
     if not quote:
         return []
     when = "Lúc nãy " if item.source_turn_seq < seq else ""
-    return [Line("template", text=f"{when}Bơ ghi vào vở là: “{quote}”.")]
+    return [Line("template", text=f"{when}Bơ ghi vào vở là: “{quote.rstrip(' .')}”.")]
+
+
+# --------------------------------------------------------------------------------------------------
+# Thang cứu trợ 3 nấc (§11.4.7)
+# --------------------------------------------------------------------------------------------------
+
+
+def _ladder(ctx: TurnContext) -> Decision | None:
+    """Bé dạy sai và code chắc chắn là sai: leo một nấc. Bơ không nói bé sai và không bao giờ tự giảng.
+
+    1. Bơ làm thử theo lời bé, tự thấy kết quả lạ.   2. Hai bạn cùng tra Bí kíp.   3. Chọn một trong hai.
+    """
+    support = ctx.session.support
+    fixed = next((k for k in support.owed() if status_of(ctx.session_memory, k) == CORRECT), None)
+    if fixed:
+        return _open_rule(ctx, fixed, "rule_confirm")
+    if intent_of(ctx) in ("ask_help", "off_topic"):
+        return None
+    wrong = [
+        m for k in ctx.concept.core_ku_ids
+        if (m := ctx.session_memory.get(k)) and m.status == WRONG and m.source_turn_seq > ctx.last_echo_seq
+        and m.updated_by in PROVEN
+    ]  # fmt: skip
+    item = max(wrong, key=lambda m: m.source_turn_seq, default=None)
+    mc = laddered(ctx.concept, item.misconception_id) if item else None
+    if item is None or mc is None or not mc.ladder:
+        return None
+    rung = support.ladder.get(item.ku_id)
+    if rung is None:
+        trial = Line("template", text=mc.ladder["counterexample"], audio_ref=ladder_audio_ref(mc.code))
+        d = _stay(ctx, "ECHO_CHECK", [*_read_back(item, ctx.seq), trial])
+        d.rung = item.ku_id, Rung(1, mc.id)
+        d.extra["asked_ku"] = item.ku_id
+    elif rung.tier == 1:
+        d = _open_rule(ctx, item.ku_id, "rule_together")
+        d.rung = item.ku_id, Rung(2, mc.id)
+    elif rung.tier == 2:
+        d = _stay(ctx, "TWO_CHOICES", [_stock("two_choices")], ui="two_choices")
+        d.phase_step, d.review = Step.TWO_CHOICES, item.ku_id
+        d.rung = item.ku_id, Rung(3, mc.id, card_shown=True)
+    else:
+        return None
+    d.extra["echo"] = item.source_turn_seq
+    return d
+
+
+def _open_rule(ctx: TurnContext, ku_id: UUID, category: str) -> Decision:
+    return Decision(State.TEACHING, Step.RULE_REVIEW, _turn_kind(ctx.session), "RULE_REVIEW", [_stock(category)],
+                    truth_card=ctx.concept.card_for_ku(ku_id), review=ku_id, ui_hint="show_truth_card")  # fmt: skip
+
+
+def two_choices(mc: Misconception, session_id: UUID) -> list[dict[str, str]]:
+    """Hai cách làm, thứ tự đổi theo phiên. Không kèm cách nào đúng."""
+    sides = ("right", "wrong") if session_id.int % 2 else ("wrong", "right")
+    return [{"id": i, "text": mc.ladder[side]} for i, side in zip("ab", sides, strict=True)]
+
+
+def judge_choice(mc: Misconception, session_id: UUID, pick: str) -> str | None:
+    text = next((c["text"] for c in two_choices(mc, session_id) if c["id"] == pick), None)
+    return None if text is None else CORRECT if text == mc.ladder["right"] else WRONG
+
+
+def _judge_choice(ctx: TurnContext) -> Decision:
+    """Chọn thế nào cũng xem lại Bí kíp. Chọn chưa đúng thì Bơ vẫn nhớ điều cũ và mang nó đi thi."""
+    ku_id = ctx.session.support.review
+    assert ku_id
+    right = ctx.kid.verdict == CORRECT
+    d = _open_rule(ctx, ku_id, "choice_right" if right else "choice_check")
+    if right:
+        d.memory = [MemoryUpdate(ku_id, CORRECT, None, ctx.quote, "two_choices", ctx.seq)]
+    return d
+
+
+def _cards_first(ctx: TurnContext, d: Decision) -> Decision:
+    """Rời phần Dạy Bơ mà còn thẻ chưa hiện thì xem thẻ đã. KU còn sai thì bài thi chắc chắn hỏi tới, thẻ hiện ở đó."""
+    if ctx.session.state is not State.TEACHING or d.state is not State.CHALLENGE:
+        return d
+    owed = next((k for k in ctx.session.support.owed() if status_of(ctx.session_memory, k) != WRONG), None)
+    if owed is None:
+        return d
+    return replace(_open_rule(ctx, owed, "rule_confirm"), counters=d.counters)
+
+
+def can_start_exam(session: SessionView, session_memory: Memory, core_ku_ids: list[UUID]) -> bool:
+    """Bé tự cho Bơ đi thi được khi đã dạy đủ, hoặc đã thử dạy hết các phần."""
+    return (session.state, session.phase_step) == (State.TEACHING, Step.NONE) and (
+        ready_for_challenge(session_memory, core_ku_ids)
+        or all(status_of(session_memory, k) != NOT_TAUGHT for k in core_ku_ids)
+    )
+
+
+def on_teaching_event(event: str, ctx: TurnContext) -> Decision:
+    """Ba nút của phần Dạy Bơ (§13.6b): `start_teaching`, `close_rule`, `start_exam`."""
+    s = ctx.session
+    at = (s.state, s.phase_step)
+    if event == "start_teaching" and at == (State.WARMUP, Step.NONE):
+        return _warmup(ctx)
+    if event == "close_rule" and at == (State.TEACHING, Step.RULE_REVIEW):
+        return _cards_first(ctx, _after_rule(ctx))
+    if event == "start_exam" and can_start_exam(s, ctx.session_memory, ctx.concept.core_ku_ids):
+        return _cards_first(ctx, _leave_teaching(ctx))
+    raise InvalidEvent(event)
+
+
+def _leave_teaching(ctx: TurnContext, *, timeout: bool = False) -> Decision:
+    if ready_for_challenge(ctx.session_memory, ctx.concept.core_ku_ids):
+        return _open_challenge(ctx)
+    return Decision(State.CHALLENGE, Step.HINT_REVIEW, "PHASE_TRANSITION", "PHASE_INTRO", [_stock("hint_review")],
+                    ui_hint="open_notebook", gate_timeout=timeout)  # fmt: skip
+
+
+def _after_rule(ctx: TurnContext) -> Decision:
+    """Xem thẻ xong: đủ rồi thì đi tiếp, chưa thì Bơ hỏi lại đúng phần đó để bé tự nói bằng lời của mình."""
+    s, support = ctx.session, ctx.session.support
+    spent = s.teaching_turns >= s.teaching_turn_budget or s.off_topic_total >= MAX_OFF_TOPIC
+    if spent or over_cap(s.total_turns, s.elapsed_seconds):
+        return _leave_teaching(ctx, timeout=True)
+    ku = ctx.concept.ku(support.review) if support.review else None
+    rung = support.ladder.get(ku.id) if ku else None
+    if ku and rung and rung.tier == 2 and status_of(ctx.session_memory, ku.id) == WRONG:
+        lines = [_stock("rule_back"), _naive(ku)]
+    elif ready_for_challenge(ctx.session_memory, ctx.concept.core_ku_ids):
+        return _open_challenge(ctx)
+    elif gate_passed(ctx.session_memory, ctx.concept.core_ku_ids):
+        ku, lines = None, [_stock("own_words")]
+    else:
+        ku = next_ku(_without(ctx.concept, ku), ctx.session_memory, ctx.memory)
+        lines = [_naive(ku)] if ku else [_stock("own_words")]
+    d = Decision(State.TEACHING, Step.NONE, State.TEACHING.value, "ASK_NAIVE", lines)
+    if ku:
+        d.extra["asked_ku"] = ku.id
+    return d
+
+
+def _without(concept: Concept, ku: KnowledgeUnit | None) -> Concept:
+    return replace(concept, kus=tuple(k for k in concept.kus if k != ku))
 
 
 def _open_challenge(ctx: TurnContext) -> Decision:
@@ -429,12 +619,18 @@ def caught_with_proof(kid: KidTurn, fake: Misconception) -> bool:
     return _refuted_by_math(kid, fake) and not _any_wrong(kid) and gives_reason(kid.text)
 
 
+def explains_mark(kid: KidTurn) -> bool:
+    """Đã khoanh trúng bước sai, giờ bé nói vì sao."""
+    agrees = local_intent(kid.text) in ("agree_bo", "ask_help")
+    return kid.kind == "utterance" and gives_reason(kid.text) and not _any_wrong(kid) and not agrees
+
+
 def judge_caught(ctx: TurnContext, fake: Misconception) -> str:
     """§11.5.2. "na" nghĩa là chưa đủ rõ để kết luận, không phải "bé bỏ sót"."""
     kid, analysis = ctx.kid, ctx.analysis
     if kid.kind == "widget":
         return "na"
-    if caught_with_proof(kid, fake):
+    if caught_with_proof(kid, fake) or (ctx.session.support.marked and explains_mark(kid)):
         return "caught_and_explained"
     intent, any_wrong = intent_of(ctx), _any_wrong(kid)
     refutes = _refuted_by_math(kid, fake) or intent == "catch_error"
@@ -454,6 +650,8 @@ def judge_caught(ctx: TurnContext, fake: Misconception) -> str:
 def _challenge(ctx: TurnContext) -> Decision:
     ch = ctx.challenge
     assert ch and ch.misconception
+    if ctx.kid.kind == "mark":
+        return _mark(ctx, ch)
     level = judge_caught(ctx, ch.misconception)
     if level == "na" and ctx.session.unclear_streak == 0:
         d = _stay(ctx, "ASK_REPEAT", [_stock("ask_rephrase" if ctx.kid.heard else "ask_repeat")])
@@ -465,6 +663,21 @@ def _challenge(ctx: TurnContext) -> Decision:
         d = _stay(ctx, "CHALLENGE_PROBE", [_stock("challenge_probe")])
     d.caught_level = level
     d.kid_turn_counted = True
+    return d
+
+
+def _mark(ctx: TurnContext, ch: ChallengeView) -> Decision:
+    """Bé khoanh một bước trong bài làm của Bơ (§11.5.5). Khoanh trúng rồi vẫn phải nói vì sao."""
+    error, step = ch.misconception.work["error_step"], ctx.kid.step
+    if step < error and ch.kid_turns_used + 1 >= MAX_CHALLENGE_TURNS:
+        d = _show_truth_card(ctx, ch.card)
+    else:
+        category = "mark_found" if step == error else "mark_later" if step > error else "mark_fine"
+        d = _stay(ctx, "CHALLENGE_PROBE", [_stock(category)])
+    d.marked = step == error
+    d.kid_turn_counted = step < error  # chỗ sau bước sai cũng lạ thật, nên không tính là một lần đoán hụt
+    if step >= error:
+        d.caught_level = "suspected_only"
     return d
 
 
@@ -548,7 +761,7 @@ def _with_counters(ctx: TurnContext, d: Decision) -> Decision:
     off_topic = bool(d.extra.get("off_topic"))
     d.counters = {
         "total_turns": s.total_turns + (not silent),
-        "teaching_turns": min(10, s.teaching_turns + (s.state is State.TEACHING)),
+        "teaching_turns": min(10, s.teaching_turns + (s.state is State.TEACHING and kid.kind != "choice")),
         "silence_streak": s.silence_streak + 1 if silent else 0,
         "unclear_streak": s.unclear_streak + 1 if unclear else (s.unclear_streak if silent else 0),
         "off_topic_streak": s.off_topic_streak + 1 if off_topic else (s.off_topic_streak if silent else 0),
@@ -652,7 +865,8 @@ def on_event(
     repair_attempts: int = 0,
     card_shown: bool = False,
 ) -> EventOutcome:
-    """Whitelist đúng 5 sự kiện, mỗi sự kiện chỉ hợp lệ ở một bước (§13.6b)."""
+    """Năm nút của phần Bắt lỗi và Phòng thi, mỗi nút chỉ hợp lệ ở một bước (§13.6b). Ba nút của phần Dạy Bơ:
+    `on_teaching_event`."""
     at = (session.state, session.phase_step)
     if event == "ack_truth_card" and at == (State.CHALLENGE, Step.TRUTH_CARD):
         if over_cap(session.total_turns, session.elapsed_seconds):

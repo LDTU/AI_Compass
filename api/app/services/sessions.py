@@ -13,8 +13,20 @@ from app.core.cost_logger import Budget, family_spent, voice_row
 from app.core.errors import ApiError
 from app.engine import quiz_engine as qe
 from app.engine import turn_engine as te
-from app.engine.stock_lines import misconception_audio_ref
-from app.engine.types import CORRECT, NOT_TAUGHT, Concept, MemoryItem, State, Step
+from app.engine.evidence import rule_card
+from app.engine.stock_lines import ku_audio_ref, ladder_audio_ref, misconception_audio_ref
+from app.engine.types import (
+    CORRECT,
+    NOT_TAUGHT,
+    Concept,
+    Decision,
+    KnowledgeUnit,
+    MemoryItem,
+    QuizItem,
+    State,
+    Step,
+    Support,
+)
 from app.models import (
     Challenge,
     ClassMember,
@@ -25,9 +37,10 @@ from app.models import (
     SchoolClass,
     Turn,
 )
+from app.reporting.radar import session_radar
 from app.reporting.reporter import TEMPLATE_VERSION
 from app.services import analyzer_worker as worker
-from app.services import views
+from app.services import progress, views
 from app.services.access import active_consents, require_consent
 from app.services.container import Container
 from app.services.state import (
@@ -35,6 +48,7 @@ from app.services.state import (
     add_bo_turn,
     advance_quiz,
     ai_student_for,
+    apply_decision,
     ensure_idle,
     ensure_open,
     load_memory,
@@ -43,6 +57,9 @@ from app.services.state import (
     now,
     owned_session,
     save_memory,
+    save_support,
+    settle_card,
+    used_misconceptions,
     view,
 )
 from app.voice import VoiceError, read_out
@@ -64,6 +81,7 @@ async def create(
     class_invite_code: str | None,
     replace_paused: bool,
     demo: bool,
+    demo_from: str = "challenge",
 ) -> tuple[dict[str, Any], bool]:
     """Trả (dữ liệu, đã tạo mới)."""
     warnings: list[str] = []
@@ -144,7 +162,7 @@ async def create(
         await db.flush()
         await db.refresh(s)
         if demo:
-            await _seed_demo(db, s, concept)
+            await _seed_demo(db, s, concept, demo_from)
         else:
             await add_bo_turn(
                 db, s.id, "WARMUP", "PHASE_INTRO", concept.anchor_problem, stock_line_id=f"anchor_{concept.code}"
@@ -164,6 +182,7 @@ async def _conflict(db: AsyncSession, app: Container, s: LearningSession) -> dic
         "concept_code": snap.concept.code,
         "concept_name": snap.concept.name,
         "truth_card": None,
+        "more_cards": views.owed_cards(snap),  # bài cũ không học tiếp thì câu Bơ làm thử sai cũng phải khép ở đây
     }
     # Bé có thể bỏ hẳn bài cũ từ hộp thoại này: câu Bơ nói sai trong bài đó phải được đính chính tại đây
     ch, attempt = snap.challenge_view(), snap.current_attempt
@@ -188,16 +207,22 @@ async def _class_for(db: AsyncSession, student_id: UUID, invite_code: str | None
     return class_id
 
 
-async def _seed_demo(db: AsyncSession, s: LearningSession, concept: Concept) -> None:
-    """Phiên sân khấu (§21): đã đạt gate, Bơ vừa nói sai, chờ bé bắt lỗi. Mọi phần của bài về cùng một trạng thái để
-    lần tập trước không đổi câu hỏi và lời Bơ giải thích của lần này."""
+async def _seed_demo(db: AsyncSession, s: LearningSession, concept: Concept, demo_from: str) -> None:
+    """Phiên sân khấu (§21). Mọi phần của bài về cùng một trạng thái để lần tập trước không đổi câu hỏi và lời Bơ giải
+    thích của lần này.
+
+    `challenge`: đã đạt gate, Bơ vừa nói sai, chờ bé bắt lỗi. `teaching`: các phần khác đã dạy xong, còn đúng một phần
+    có Lắp thẻ để bé dạy trên sân khấu."""
+    if demo_from == "teaching" and (ku := next((k for k in concept.kus if k.rule_builder), None)):
+        await _seed_demo_teaching(db, s, concept, ku)
+        return
     fake = min((m for m in concept.misconceptions if m.type == "fake_fact"), key=lambda m: (m.difficulty, m.code))
     memory = await load_memory(db, s.ai_student_id)
     taught = dict(memory)
     for ku in concept.kus:
         known = ku.evidence_type == "rule" or ku.id == fake.ku_id
         taught[ku.id] = MemoryItem(ku.id, CORRECT if known else NOT_TAUGHT, None, None, s.id, 0)
-    await save_memory(db, s.ai_student_id, memory, taught, [], None)
+    await save_memory(db, s.ai_student_id, memory, taught, None)
     card = concept.card_for_ku(fake.ku_id)
     db.add(
         Challenge(
@@ -210,6 +235,17 @@ async def _seed_demo(db: AsyncSession, s: LearningSession, concept: Concept) -> 
     )
     s.state, s.phase_step, s.concept_state = State.CHALLENGE, Step.CHALLENGE_ACTIVE, "CHALLENGED"
     await add_bo_turn(db, s.id, "PHASE_TRANSITION", "FAKE_FACT", fake.statement)
+
+
+async def _seed_demo_teaching(db: AsyncSession, s: LearningSession, concept: Concept, ku: KnowledgeUnit) -> None:
+    memory = await load_memory(db, s.ai_student_id)
+    taught = dict(memory)
+    for k in concept.kus:
+        taught[k.id] = MemoryItem(k.id, NOT_TAUGHT if k.id == ku.id else CORRECT, None, None, s.id, 0)
+    await save_memory(db, s.ai_student_id, memory, taught, None)
+    s.state = State.TEACHING
+    save_support(s, Support(asked=ku.id))
+    await add_bo_turn(db, s.id, "TEACHING", "ASK_NAIVE", ku.naive_prompt)
 
 
 def _resume(s: LearningSession) -> None:
@@ -259,16 +295,16 @@ async def describe(
         "teaching_turns": s.teaching_turns,
         "is_first_challenge": s.is_first_challenge,
         "review_concept_code": snap.review_concept.code if snap.review_concept else None,
-        "notebook": views.notebook(concept, snap.memory),
+        "notebook": views.notebook(concept, snap.memory, snap.support),
+        "builders": views.builders(concept),
         "opening": {
             "text": concept.anchor_problem,
             "audio_ref": f"/audio/anchor/{app.settings.voice_id}/{concept.code}.mp3",
             "widget_suggest": dict(concept.anchor_widget) if concept.anchor_widget else None,
         },
         "bo_lines": await _last_lines(db, app, snap),
-        "fake_fact": views.open_false_fact(snap),
+        **views.live(snap),
         "truth_card": None,
-        "can_skip_reinforce": views.can_skip_reinforce(snap),
         "quiz": views.quiz(snap) if snap.attempts else None,
         "summary": None,
         "warnings": warnings or [],
@@ -277,6 +313,8 @@ async def describe(
         challenge = snap.challenge_view()
         if challenge and challenge.card:
             out["truth_card"] = views.truth_card(challenge.card)
+    if s.phase_step == Step.RULE_REVIEW and (card := concept.card_for_ku(snap.support.review)):
+        out["truth_card"] = views.truth_card(card)
     attempt = snap.current_attempt
     if attempt and attempt.card_shown_at and s.phase_step in (Step.QUIZ_CARD, Step.QUIZ_REPAIR):
         out["truth_card"] = _attempt_card(snap, attempt)
@@ -309,20 +347,31 @@ def _audio_of(app: Container, snap: Snapshot, turn: Turn) -> str | None:
             return app.stock.audio_ref(app.stock.get(turn.stock_line_id))
         except KeyError:
             return None
-    fake = next((m for m in snap.concept.misconceptions if m.statement == turn.masked_text), None)
-    return misconception_audio_ref(fake.code) if fake else None
+    # Câu dựng sẵn theo bài: tìm lại theo chữ
+    ready = {k.naive_prompt: ku_audio_ref(k.code) for k in snap.concept.kus}
+    ready |= {m.statement: misconception_audio_ref(m.code) for m in snap.concept.misconceptions}
+    ready |= {m.ladder["counterexample"]: ladder_audio_ref(m.code) for m in snap.concept.misconceptions if m.ladder}
+    return ready.get(turn.masked_text)
 
 
 # ---------- /event ----------
 
+TEACHING_EVENTS = ("start_teaching", "close_rule", "start_exam")
+
 
 async def handle_event(app: Container, student_id: UUID, session_id: UUID, event: str) -> dict[str, Any]:
+    if event == "start_exam":  # chấm nốt lời bé vừa dạy trước khi quyết định Bơ đủ sức đi thi chưa
+        async with app.sessionmaker() as db:
+            await owned_session(db, session_id, student_id)
+        await worker.flush(app, session_id)
     async with app.sessionmaker.begin() as db:
         await require_consent(db, student_id)
         s = await owned_session(db, session_id, student_id, lock=True)
         ensure_open(s)
         ensure_idle(s)
         snap = await load_snapshot(db, app, s)
+        if event in TEACHING_EVENTS:
+            return await _teaching_event(db, app, snap, event)
         attempt = snap.current_attempt
         try:
             out = te.on_event(
@@ -348,8 +397,7 @@ async def handle_event(app: Container, student_id: UUID, session_id: UUID, event
             "truth_card": None,
         }
         if out.show_repair_card and attempt:
-            attempt.card_shown_at = now()
-            result["truth_card"] = _attempt_card(snap, attempt)
+            result["truth_card"] = _reveal(snap, attempt)
         if out.advance_quiz:
             result["next_action"] = advance_quiz(snap)
         category = out.stock_category or ("quiz_move_on" if out.advance_quiz else None)
@@ -363,6 +411,52 @@ async def handle_event(app: Container, student_id: UUID, session_id: UUID, event
         return result
 
 
+async def _teaching_event(db: AsyncSession, app: Container, snap: Snapshot, event: str) -> dict[str, Any]:
+    """Nút bấm của phần Dạy Bơ: engine quyết định như với một lượt nói, chỉ khác là không gọi LLM."""
+    s = snap.session
+    seq = await next_seq(db, s.id)
+    ctx = te.TurnContext(
+        session=view(s), concept=snap.concept, memory=snap.memory, session_memory=snap.session_memory,
+        kid=te.KidTurn("event"), seq=seq, used_misconceptions=await used_misconceptions(db, s),
+        last_asked_ku=snap.support.asked,
+    )  # fmt: skip
+    try:
+        d = te.on_teaching_event(event, ctx)
+    except te.InvalidEvent as exc:
+        raise ApiError("INVALID_PHASE", {"state": s.state, "phase_step": s.phase_step}) from exc
+    lines = await _say(db, app, s, d, seq)
+    apply_decision(db, snap, d)
+    if s.state != State.WARMUP:
+        s.last_turn_at = now()
+    snap.refresh_concept_state()
+    await db.flush()
+    return {
+        "session_id": str(s.id),
+        "next_action": d.ui_hint or "teach",
+        "bo_reply": None,
+        "bo_lines": lines,
+        "truth_card": views.truth_card(d.truth_card) if d.truth_card else None,
+        "notebook": views.notebook(snap.concept, snap.memory, snap.support),
+        "state": s.state,
+        "phase_step": s.phase_step,
+        "remaining_items": 0,
+        **views.live(snap),
+    }
+
+
+async def _say(db: AsyncSession, app: Container, s: LearningSession, d: Decision, seed: int) -> list[dict[str, Any]]:
+    out = []
+    for line in d.lines:
+        if line.source == "template":
+            await add_bo_turn(db, s.id, d.turn_kind, d.action, line.text or "")
+            out.append({"text": line.text, "audio_ref": line.audio_ref, "stock_line_id": None})
+        else:
+            stock = app.stock.pick(line.category or "", seed)
+            await add_bo_turn(db, s.id, d.turn_kind, d.action, stock.text, stock_line_id=stock.id)
+            out.append(views.spoken(app.stock, stock))
+    return out
+
+
 async def _stock_reply(db: AsyncSession, app: Container, s: LearningSession, category: str, action: str) -> dict[str, Any]:
     line = app.stock.pick(category, await next_seq(db, s.id))
     kind = "QUIZ" if s.state == State.QUIZ else "SUMMARY" if s.state == State.SUMMARY else "REINFORCE"
@@ -373,6 +467,35 @@ async def _stock_reply(db: AsyncSession, app: Container, s: LearningSession, cat
 def _attempt_card(snap: Snapshot, attempt: QuizAttempt) -> dict[str, Any] | None:
     card = next((c for c in snap.concept_of(attempt).cards if c.id == attempt.truth_card_id), None)
     return views.truth_card(card) if card else None
+
+
+def _reveal(snap: Snapshot, attempt: QuizAttempt) -> dict[str, Any] | None:
+    """Thẻ của câu thi hiện ra lần đầu."""
+    attempt.card_shown_at = now()
+    if card := next((c for c in snap.concept_of(attempt).cards if c.id == attempt.truth_card_id), None):
+        settle_card(snap.session, card.ku_id)
+    return _attempt_card(snap, attempt)
+
+
+# ---------- Bí kíp ----------
+
+
+async def open_guide(app: Container, student_id: UUID, session_id: UUID, ku_ref: str) -> dict[str, Any]:
+    async with app.sessionmaker.begin() as db:
+        await require_consent(db, student_id)
+        s = await owned_session(db, session_id, student_id, lock=True)
+        ensure_open(s)
+        if s.state not in (State.WARMUP, State.TEACHING):  # đang thi thì không mở tài liệu
+            raise ApiError("INVALID_PHASE", {"state": s.state, "phase_step": s.phase_step})
+        snap = await load_snapshot(db, app, s)
+        ku = next((k for k in snap.concept.kus if ku_ref == k.code), None)
+        card = rule_card(snap.concept, ku.id) if ku else None
+        if ku is None or card is None:
+            raise ApiError("NOT_FOUND")
+        support = snap.support
+        support.guides.add(ku.id)
+        save_support(s, support)
+        return views.guide(snap.concept, ku, card)
 
 
 # ---------- Quiz ----------
@@ -413,40 +536,67 @@ async def _create_attempts(db: AsyncSession, snap: Snapshot) -> list[QuizAttempt
     seen = select(QuizAttempt.quiz_item_id).where(QuizAttempt.session_id.in_(recent))
     recent_items = set() if s.is_demo else set(await db.scalars(seen))
     picked = qe.select_quiz_items(snap.memory, snap.concept, snap.review_concept, recent_items)
-    attempts = []
-    for position, pick in enumerate(picked, 1):
-        concept = snap.review_concept if pick.is_review and snap.review_concept else snap.concept
-        item = pick.item
-        answer = qe.decide_bo_answer(item, snap.memory, {k.id: k.order_index for k in concept.kus})
-        text, source = qe.explain(item, answer, snap.memory)
-        card = concept.card_for_ku(answer.ku_id or item.required_ku_ids[0])
-        attempts.append(
-            QuizAttempt(
-                session_id=s.id,
-                quiz_item_id=item.id,
-                position=position,
-                is_review=pick.is_review,
-                bo_selected_option_id=answer.option_id,
-                correct_option_snapshot=item.correct_option_id,
-                content_version_snapshot=concept.content_version,
-                bo_is_correct=answer.option_id == item.correct_option_id,
-                reason_code=answer.reason_code,
-                memory_snapshot_json={
-                    str(k): {"status": m.status, "misconception_id": str(m.misconception_id) if m.misconception_id else None}
-                    for k in item.required_ku_ids
-                    if (m := snap.memory.get(k))
-                },
-                explanation_text=text,
-                explanation_source=source,
-                verify_mode=qe.verify_mode(item, answer),
-                truth_card_id=card.id if card else None,
-                repair_status="none",
-                repair_attempts=0,
-            )
-        )
+    attempts = [_attempt(snap, pick.item, position, is_review=pick.is_review) for position, pick in enumerate(picked, 1)]
     db.add_all(attempts)
     await db.flush()
     return attempts
+
+
+def _attempt(snap: Snapshot, item: QuizItem, position: int, *, is_review: bool, is_retake: bool = False) -> QuizAttempt:
+    concept = snap.review_concept if is_review and snap.review_concept else snap.concept
+    answer = qe.decide_bo_answer(item, snap.memory, {k.id: k.order_index for k in concept.kus})
+    text, source = qe.explain(item, answer, snap.memory)
+    card = concept.card_for_ku(answer.ku_id or item.required_ku_ids[0])
+    return QuizAttempt(
+        session_id=snap.session.id,
+        quiz_item_id=item.id,
+        position=position,
+        is_review=is_review,
+        is_retake=is_retake,
+        bo_selected_option_id=answer.option_id,
+        correct_option_snapshot=item.correct_option_id,
+        content_version_snapshot=concept.content_version,
+        bo_is_correct=answer.option_id == item.correct_option_id,
+        reason_code=answer.reason_code,
+        memory_snapshot_json={
+            str(k): {"status": m.status, "misconception_id": str(m.misconception_id) if m.misconception_id else None}
+            for k in item.required_ku_ids
+            if (m := snap.memory.get(k))
+        },
+        explanation_text=text,
+        explanation_source=source,
+        verify_mode=qe.verify_mode(item, answer),
+        truth_card_id=card.id if card else None,
+        repair_status="none",
+        repair_attempts=0,
+    )
+
+
+async def retake(app: Container, student_id: UUID, session_id: UUID) -> dict[str, Any]:
+    """Bơ thi lại phần bé vừa dạy lại (§11.4.8). Ký ức chụp mới, nên câu trả lời đổi theo điều bé sửa."""
+    async with app.sessionmaker() as db:
+        await require_consent(db, student_id)
+        await owned_session(db, session_id, student_id)
+    await worker.flush(app, session_id)
+    async with app.sessionmaker.begin() as db:
+        s = await owned_session(db, session_id, student_id, lock=True)
+        ensure_open(s)
+        ensure_idle(s)
+        snap = await load_snapshot(db, app, s)
+        items = progress.retake_items(snap) if s.state == State.SUMMARY else []
+        if not items:
+            raise ApiError("INVALID_PHASE", {"state": s.state, "phase_step": s.phase_step})
+        last = max(a.position for a in snap.attempts)
+        fresh = [
+            _attempt(snap, item, last + n, is_review=failed.is_review, is_retake=True)
+            for n, (failed, item) in enumerate(items, 1)
+        ]
+        db.add_all(fresh)
+        s.state, s.phase_step = State.QUIZ, Step.QUIZ_VERIFY
+        await db.flush()
+        snap.attempts = [*snap.attempts, *fresh]
+        reply = await _stock_reply(db, app, s, "retake_intro", "PHASE_INTRO")
+        return {"state": s.state, "phase_step": s.phase_step, "bo_reply": reply, **views.quiz(snap)}
 
 
 async def verify(app: Container, student_id: UUID, session_id: UUID, item_ref: str, signal: str) -> dict[str, Any]:
@@ -477,8 +627,7 @@ async def verify(app: Container, student_id: UUID, session_id: UUID, item_ref: s
         )  # fmt: skip
         attempt.kid_verification_signal, attempt.verified_at = signal, now()
         attempt.repair_status = out.repair_status
-        if out.show_card:
-            attempt.card_shown_at = now()
+        card = _reveal(snap, attempt) if out.show_card else None
         reply = await _stock_reply(db, app, s, out.stock_category, "QUIZ_REACT")
         step = out.next
         if out.phase_step is None:
@@ -492,12 +641,14 @@ async def verify(app: Container, student_id: UUID, session_id: UUID, item_ref: s
             "bo_was_correct": attempt.bo_is_correct,
             "kid_verification_accurate": None if signal == "skipped" else (signal == "correct") == attempt.bo_is_correct,
             "next": step,
-            "truth_card": _attempt_card(snap, attempt) if out.show_card else None,
+            "truth_card": card,
             "bo_reply": reply,
             "remaining_items": snap.remaining_items,
             "state": s.state,
             "phase_step": s.phase_step,
-            "item": views.quiz_item(attempt, snap.concept_of(attempt)),
+            "item": next(
+                i for a, i in zip(views.current_round(snap), views.quiz(snap)["items"], strict=True) if a is attempt
+            ),
         }
 
 
@@ -531,7 +682,8 @@ async def forget(app: Container, student_id: UUID, session_id: UUID, ku_ref: str
             "display": "chua_hoc",
             "updated_by": "student_notebook_fix",
             "bo_reply": views.spoken(app.stock, line),
-            "notebook": views.notebook(snap.concept, snap.memory),
+            "notebook": views.notebook(snap.concept, snap.memory, snap.support),
+            "can_start_exam": views.live(snap)["can_start_exam"],
         }
 
 
@@ -550,7 +702,7 @@ async def end(
     async with app.sessionmaker.begin() as db:
         s = await owned_session(db, session_id, student_id, lock=True)
         snap = await load_snapshot(db, app, s)
-        card = None
+        card, more_cards = None, []
         if s.ended_at is None:
             if s.state == State.SUMMARY:  # đã xem tổng kết: bấm nút nào để rời đi cũng là học xong
                 _close(s, State.SUMMARY, "completed")
@@ -558,6 +710,9 @@ async def end(
                 raise ApiError("INVALID_PHASE", {"state": s.state, "phase_step": s.phase_step})
             else:
                 card = _close_false_fact(snap) or _close_wrong_answer(snap, quiz_item_id)
+                more_cards = views.owed_cards(snap)
+                for ku_id in snap.support.owed():
+                    settle_card(s, ku_id)
                 if reason == "abandoned":
                     _close(s, State.ABORTED, "abandoned")
                 elif s.state != State.PAUSED:
@@ -577,6 +732,7 @@ async def end(
             "session_id": str(s.id),
             "state": s.state,
             "truth_card": card,
+            "more_cards": more_cards,
             "resume_expires_at": s.resume_expires_at.isoformat()
             if s.state == State.PAUSED and s.resume_expires_at
             else None,
@@ -594,6 +750,7 @@ def _close_false_fact(snap: Snapshot) -> dict[str, Any] | None:
     if s.state == State.PAUSED or not te.leaves_false_fact_open(view(s)) or not (challenge and challenge.card):
         return None
     s.phase_step = Step.TRUTH_CARD
+    settle_card(s, challenge.card.ku_id)
     return views.truth_card(challenge.card)
 
 
@@ -607,8 +764,8 @@ def _close_wrong_answer(snap: Snapshot, seen_item: str | None) -> dict[str, Any]
         a.kid_verification_signal, a.verified_at = "skipped", now()
     elif s.phase_step != Step.QUIZ_REPAIR:
         return None
-    s.phase_step, a.repair_status, a.card_shown_at = Step.QUIZ_CARD, "pending", now()
-    return _attempt_card(snap, a)
+    s.phase_step, a.repair_status = Step.QUIZ_CARD, "pending"
+    return _reveal(snap, a)
 
 
 def _item_code(snap: Snapshot, attempt: QuizAttempt) -> str:
@@ -626,12 +783,29 @@ async def _summary(db: AsyncSession, app: Container, snap: Snapshot) -> dict[str
     if fuzzy:
         parts.append(f"Lần sau bạn nhỏ dạy thêm cho Bơ phần: {fuzzy[0]} nha!")
     line = app.stock.pick("summary_frame", snap.session.total_turns)
+    s = snap.session
+    before = set() if s.is_demo else await progress.passed_concepts(db, s.student_id, before=s.id)
+    passed = progress.passed(snap.attempts)
+    first_round = [a for a in snap.attempts if not a.is_retake]
     return {
         "text": " ".join(parts),
         "closing": views.spoken(app.stock, line),
-        "notebook": views.notebook(snap.concept, snap.memory),
+        "notebook": views.notebook(snap.concept, snap.memory, snap.support),
         "ai_lesson": ai_lesson(app, snap),
-        "quiz": {"bo_correct": sum(a.bo_is_correct for a in snap.attempts), "total": len(snap.attempts)},
+        "quiz": {
+            "bo_correct": len(first_round) - len(progress.still_wrong(snap.attempts)),
+            "total": len(first_round),
+        },
+        "exam": {
+            "passed": passed,
+            "retaken": any(a.is_retake for a in snap.attempts),
+            "can_retake": s.ended_at is None and bool(progress.retake_items(snap)),
+            "bo_level": progress.bo_level(before | {s.concept_id} if passed else before),
+            "level_up": passed and s.concept_id not in before,
+        },
+        # Phiên trình diễn không có báo cáo gửi về nhà, nên người xem thấy radar ngay ở màn tổng kết (§21).
+        # Phiên thật không bao giờ gửi phần này xuống màn của bé
+        "demo_radar": await session_radar(db, snap) if s.is_demo else None,
     }
 
 

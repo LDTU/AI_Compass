@@ -12,6 +12,7 @@ from sqlalchemy.dialects.postgresql import insert
 from app.core import logging as log
 from app.engine.types import State, Step
 from app.models import LearningSession, Report, SafetyEvent, Turn
+from app.reporting.radar import session_radar
 from app.reporting.reporter import TEMPLATE_VERSION, build_report
 from app.services import analyzer_worker as worker
 from app.services.container import Container
@@ -48,7 +49,7 @@ async def create_report(app: Container, session_id: UUID) -> None:
             snap = await load_snapshot(db, app, await db.get_one(LearningSession, session_id))
             safety = list(await db.scalars(select(SafetyEvent).where(SafetyEvent.session_id == session_id)))
             report = (await db.scalars(select(Report).where(Report.session_id == session_id).with_for_update())).one()
-            report.content_json = build_report(snap, ai_lesson(app, snap), safety)
+            report.content_json = build_report(snap, ai_lesson(app, snap), safety, await session_radar(db, snap))
             report.status = "ready" if snap.session.end_reason == "completed" else "partial"
             for event in safety:
                 if event.action_taken == "parent_notified" and event.notified_at is None:

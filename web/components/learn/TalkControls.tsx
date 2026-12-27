@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { vi } from "@/copy/vi";
 import { DEMO } from "@/lib/api";
 import { useTalk } from "@/lib/audio";
@@ -17,12 +17,19 @@ type Mode = "voice" | "text" | "widget";
 const IDLE_MS = 35_000;
 const FillKey = dynamic(() => import("./DemoKeys").then((m) => m.FillKey), { ssr: false });
 
-/** `claimed`: Bơ đã nói tới câu cần bắt lỗi chưa, có rồi mới mời bé chọn đúng hay sai. */
-export function TalkControls({ onAttend, claimed }: { onAttend: (on: boolean) => void; claimed: boolean }) {
+/**
+ * `claimed`: Bơ đã nói tới câu cần bắt lỗi chưa, có rồi mới mời bé chọn đúng hay sai.
+ * `tools`, `exam`: Bí kíp, Lắp thẻ và nút cho Bơ đi thi; nhường chỗ khi bé đang mở thanh phân số.
+ * `held`: bé đang đọc Bí kíp hay lắp thẻ, không tính là im lặng.
+ */
+export function TalkControls({ onAttend, claimed, held, tools, exam }: { onAttend: (on: boolean) => void; claimed: boolean; held: boolean; tools: ReactNode; exam: ReactNode }) {
   const { session, busy, hint, lastCard, problem } = useLearn();
   const cardWidget = lastCard?.reinforce_widget;
   const talking = useTalk((s) => s.talking);
   const step = session?.phase_step ?? "";
+  // Có vở để khoanh thì vở là chính: ô nói thu gọn cho vở có chỗ, khoanh trúng rồi mới mời tô hình
+  const work = step === "CHALLENGE_ACTIVE" && !!session?.fake_fact?.work;
+  const marking = work && !session?.fake_fact?.marked_step;
   const voiceAllowed = session?.input_mode === "voice_ptt";
   const mic = useMic();
   const voiceOk = voiceAllowed && mic.status !== "off";
@@ -35,7 +42,7 @@ export function TalkControls({ onAttend, claimed }: { onAttend: (on: boolean) =>
   const suggested: Mode = hint === "suggest_widget" || (step === "REINFORCE" && cardWidget) ? "widget" : hint === "suggest_typing" || !voiceOk ? "text" : "voice";
   const mode = picked ?? suggested;
 
-  useIdleNudge(!busy && !talking && !problem && text === "", () => void sendTurn({ kind: "silence" }));
+  useIdleNudge(!held && !busy && !talking && !problem && text === "", () => void sendTurn({ kind: "silence" }));
 
   useEffect(() => {
     if (voiceAllowed) void checkMic();
@@ -61,7 +68,7 @@ export function TalkControls({ onAttend, claimed }: { onAttend: (on: boolean) =>
 
   const t = vi.learn;
   const placeholder = step === "QUIZ_REPAIR" ? t.typeRepair : step === "REINFORCE" ? t.typeReinforce : step === "CHALLENGE_ACTIVE" ? t.typeChallenge : t.typeHere;
-  const others = (["voice", "text", "widget"] as const).filter((m) => m !== mode && (m !== "voice" || voiceOk));
+  const others = (["voice", "text", "widget"] as const).filter((m) => m !== mode && (m !== "voice" || voiceOk) && !(marking && m === "widget"));
   const switcher = {
     voice: { icon: "mic", label: t.openVoice },
     text: { icon: "keyboard", label: t.openKeyboard },
@@ -73,9 +80,9 @@ export function TalkControls({ onAttend, claimed }: { onAttend: (on: boolean) =>
 
   return (
     <div className="flex flex-col gap-3">
-      {DEMO && session?.is_demo && step === "CHALLENGE_ACTIVE" && <FillKey fill={start} />}
+      {DEMO && session?.is_demo && <FillKey step={step} fill={start} />}
       {voiceAllowed && mic.denied && <Notice>{vi.mic.denied}</Notice>}
-      {step === "CHALLENGE_ACTIVE" && mode !== "widget" && text === "" && (
+      {step === "CHALLENGE_ACTIVE" && !work && mode !== "widget" && text === "" && (
         <div className={cx("flex flex-wrap justify-center gap-3", !claimed && "invisible")}>
           <Button tone="paper" size="sm" onPress={() => start(t.startRight)}>{t.sayRight}</Button>
           <Button tone="paper" size="sm" onPress={() => start(t.startWrong)}>{t.sayWrong}</Button>
@@ -111,6 +118,8 @@ export function TalkControls({ onAttend, claimed }: { onAttend: (on: boolean) =>
           onSend={(widget) => go({ kind: "widget", widget })}
         />
       )}
+      {mode !== "widget" && exam}
+      {mode === "voice" && tools && <div className="flex justify-center gap-6">{tools}</div>}
       {mode === "voice" ? (
         <div className="grid grid-cols-[1fr_auto_1fr] items-end">
           <div className="justify-self-start">{switches[0]}</div>
@@ -124,7 +133,7 @@ export function TalkControls({ onAttend, claimed }: { onAttend: (on: boolean) =>
           <div className="justify-self-end">{switches[1]}</div>
         </div>
       ) : (
-        <div className="flex justify-center gap-6 typing:hidden">{switches}</div>
+        <div className="flex justify-center gap-6 typing:hidden empty:hidden">{mode === "text" && tools}{switches}</div>
       )}
       <MicSheet open={voiceAllowed && mic.status === "ask"} onClose={(ok) => useMic.setState({ status: ok ? "ok" : "off" })} onDenied={micDenied} />
     </div>

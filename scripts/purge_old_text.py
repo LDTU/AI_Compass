@@ -48,7 +48,7 @@ async def main(days: int, apply: bool) -> None:
             await db.execute(
                 update(Report)
                 .where(Report.session_id.in_(old))
-                .values(content_json=Report.content_json.concat({"evidence_notes": []}))
+                .values(content_json=Report.content_json.concat({"evidence_notes": [], "radar": []}))
             )
         print(f"{count} lượt quá {days} ngày{'' if apply else ' (xem trước, thêm --apply để xóa)'}")
 

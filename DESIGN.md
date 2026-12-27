@@ -108,8 +108,14 @@ Hai phông không cài sẵn trên máy; ai vẽ trong Figma thì lấy từ Goo
 | `Bars` | Các thanh dài bằng nhau để so | `Frac`, `StaticBar` | Một hai độ dài khác nhau thì có vạch đứt gióng mép phần tô |
 | `LessonBar` | Tiến trình là phân số `n/5` | `Frac` | Không đếm lượt, không phần trăm |
 | `TruthCard` + `CardActions` | Điều đúng, soạn theo sách giáo khoa | `Frac`, `StaticBar`, `Button` | Nút ở chân màn |
+| `GuidePanel` | Bí kíp mật, chữ khóa viết bằng mực tàng hình | `MathText`, `Bars`, `Button` | Chạm vết mực mới hiện chữ; đủ chữ mới có hình và ví dụ. Có `mark` để trình đọc màn hình đọc được |
+| `RuleBuilder` | Lắp thẻ chữ vào khung câu | `Choose`, `Button` | Chạm là đủ, kéo chỉ là cách thêm. Không báo lắp sai |
+| `WorkPanel` | Vở bài tập của Bơ, khoanh bước hỏng | `MathText`, `Icon` | Vòng khoanh tím, không đỏ, không gạch |
+| `BrainFlash` | "Vừa vào não Bơ": điều vừa dạy biến thành phép tính nào | `NoteBadge`, `Bars` | Chỉ hiện khi một phần vừa đổi |
+| `ExamResult`, `LevelBadge` | Bơ thi đỗ hay cần thi lại; cấp của Bơ | `Button` | Cấp là thanh chia phần, không phải điểm |
+| `Radar`, `ClassRadar` | Chỗ hay nhầm, cho bố mẹ và cho giáo viên | `MathText`, `Card` | Bố mẹ thấy lời con; giáo viên chỉ thấy số đếm từ 3 em |
 | `QuizSheet` + `JudgeButtons` | Bài làm của Bơ để bé chấm | `Bo`, `MathText`, `Button` | Các dòng là chữ trên giấy, không bấm được |
-| `Notebook` | Sổ tay Bơ | `NoteBadge`, `MathText` | Khóa khi thử thách và làm bài. Trên điện thoại, icon có dấu ✓ từ lúc Bơ hiểu thêm một phần tới khi bé mở ra xem |
+| `Notebook` | Não của Bơ | `NoteBadge`, `MathText` | Khóa khi thử thách và làm bài. Trên điện thoại, icon có dấu ✓ từ lúc Bơ hiểu thêm một phần tới khi bé mở ra xem |
 | `Notice` | Thông báo tại chỗ | – | info, done, warn |
 | `Sheet` | Hộp thoại | React Aria | Tải khi mở |
 | `Page`, `Card`, `Field` | Khung màn người lớn | – | `Card chosen`; `Field` có gợi ý và lỗi |
@@ -198,14 +204,14 @@ Xem từng trạng thái trong Storybook: `npm run storybook` ở `web/`.
 |---|---|---|
 | ≥ 640 px | `sm` | Nút đôi lên 20 px, thẻ bài thành ba cột |
 | ≥ 768 px | `md` | Lời Bơ lên 24 px, hộp thoại ra giữa màn |
-| ≥ 1024 px | `lg` | Sổ tay thành cột phải 40% lúc dạy; ẩn lúc thử thách và làm bài |
+| ≥ 1024 px | `lg` | Não của Bơ thành cột phải 40% lúc dạy; ẩn lúc thử thách và làm bài |
 | Cao ≤ 720 px | trong `LearnScreen` | Bơ thu nhỏ, đứng cạnh bong bóng và dính mép trên |
 | Cao ≤ 480 px, rộng ≥ 576 px | `flat` | Điện thoại xoay ngang: trái là Bơ và thẻ, phải là chỗ trả lời |
 | Cao ≤ 480 px, rộng < 576 px | `typing` | Bàn phím đang mở: ẩn tiến trình và nút đổi cách trả lời |
 
 | Phần | Điện thoại | Máy rộng |
 |---|---|---|
-| Sổ tay | Tờ giấy kéo từ đáy | Cột bên phải |
+| Não của Bơ, Bí kíp, Lắp thẻ | Tờ giấy kéo từ đáy | Não của Bơ là cột bên phải; hai phần kia là hộp thoại giữa màn |
 | Hộp thoại | Dính đáy, bo hai góc trên | Giữa màn, bo bốn góc |
 | Bảng dữ liệu ở `/privacy` | Mỗi dòng thành một khối | Bảng ba cột |
 
@@ -255,7 +261,8 @@ Xem từng trạng thái trong Storybook: `npm run storybook` ở `web/`.
 | con (khi nói với bố mẹ) | trẻ, người dùng |
 | Chưa học, Đang mờ, Bơ đã hiểu | yếu, kém, đạt, thành thạo |
 | Bơ làm đúng 2 trong 3 câu | 2/3, 67%, điểm |
-| Thẻ Sự Thật, Sổ tay Bơ, Góc AI hôm nay | đáp án, lịch sử chat, mẹo |
+| Bơ cần thi lại | Bơ trượt, bạn nhỏ làm sai |
+| Thẻ Sự Thật, Não của Bơ, Bí kíp, Góc AI hôm nay | đáp án, lịch sử chat, mẹo |
 | tô hình | widget, tương tác |
 
 - **Nút:** động từ trước, nói đúng việc sẽ xảy ra: "Cho Bơ xem hình", "Gửi lại".

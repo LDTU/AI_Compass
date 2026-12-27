@@ -36,6 +36,7 @@ def build_concepts(bundle: Bundle) -> dict[str, Concept]:
                 KnowledgeUnit(
                     cid(k.ku_id), k.ku_id, k.title, k.naive_prompt, k.hint_text, k.evidence_type,
                     tuple(k.claim_kinds), k.is_core, i, k.parent_prompt,
+                    k.rule_builder.model_dump() if k.rule_builder else None,
                 )
                 for i, k in enumerate(spec.knowledge_units, 1)
             ),
@@ -43,6 +44,7 @@ def build_concepts(bundle: Bundle) -> dict[str, Concept]:
                 Misconception(
                     cid(m.misconception_id), m.misconception_id, cid(m.ku_id), m.type, m.statement,
                     m.detector_json.kind if m.detector_json else None, m.difficulty,
+                    m.ladder.model_dump() if m.ladder else None, m.work.model_dump() if m.work else None,
                 )
                 for m in bundle.misconceptions
                 if m.concept_id == spec.concept_id
@@ -51,7 +53,7 @@ def build_concepts(bundle: Bundle) -> dict[str, Concept]:
                 KnowledgeCard(
                     cid(c.knowledge_card_id), c.knowledge_card_id, cid(c.ku_id), c.rule_text, c.example_text,
                     c.common_trap, c.source_ref,
-                    c.reinforce_widget_json.model_dump() if c.reinforce_widget_json else None,
+                    c.reinforce_widget_json.model_dump() if c.reinforce_widget_json else None, tuple(c.secret_words),
                 )
                 for c in bundle.cards
                 if c.concept_id == spec.concept_id

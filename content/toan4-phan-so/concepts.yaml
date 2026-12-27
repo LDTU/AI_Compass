@@ -1,6 +1,6 @@
 # Bản nháp do đội soạn. Giáo viên cố vấn CHƯA duyệt (teacher_approved: false), nên seed_content.py từ chối
 # nạp nếu không có --allow-draft. Sửa nội dung thì tăng content_version.
-content_version: "0.4.0"
+content_version: "0.5.0"
 textbook_series: ket-noi-tri-thuc
 subject: toan
 grade: 4
@@ -35,6 +35,16 @@ concepts:
         hint_text: "Đếm xem cả cái bánh có mấy phần, rồi đếm mấy phần đã được tô nhé."
         parent_prompt: "Cái bánh cắt thành 8 miếng bằng nhau, con ăn 3 miếng. Con viết phân số chỉ phần đã ăn, rồi nói xem mỗi số cho biết điều gì nhé?"
         is_core: true
+        rule_builder:
+          frame: "Trong một phân số, mẫu số là {mau}, còn tử số là {tu}."
+          slots:
+            - { id: mau, options: [{ id: lay, text: "số phần được lấy" }, { id: tong, text: "tổng số phần bằng nhau" }] }
+            - { id: tu, options: [{ id: lay, text: "số phần được lấy" }, { id: tong, text: "tổng số phần bằng nhau" }] }
+          outcomes:
+            - { pick: { mau: tong, tu: lay }, result: correct, check: "Hình chia 4 phần bằng nhau, tô 3 phần là 3/4" }
+            - { pick: { mau: lay, tu: tong }, result: misc_ps_dao_tu_mau, check: "Hình chia 4 phần bằng nhau, tô 3 phần là 4/3" }
+            - { pick: { mau: lay, tu: lay }, result: unclear }
+            - { pick: { mau: tong, tu: tong }, result: unclear }
       - ku_id: ku_ps_bieu_dien
         title: Đọc và viết phân số từ hình vẽ
         goal: Viết được phân số chỉ phần đã tô của một hình chia đều.
@@ -63,6 +73,16 @@ concepts:
         hint_text: "Nếu hai cái bánh được chia thành số phần bằng nhau, mình nhìn số phần được lấy nhé."
         parent_prompt: "Hai cái bánh như nhau, cái nào cũng cắt thành 8 miếng bằng nhau. Lấy 3 miếng của cái này hay 5 miếng của cái kia thì được nhiều hơn? Con viết hai phân số đó ra nhé?"
         is_core: true
+        rule_builder:
+          frame: "Hai phân số cùng mẫu số: mình nhìn {nhin}, số lớn hơn thì phân số đó {kq}."
+          slots:
+            - { id: nhin, options: [{ id: mau, text: "mẫu số" }, { id: tu, text: "tử số" }] }
+            - { id: kq, options: [{ id: be, text: "bé hơn" }, { id: lon, text: "lớn hơn" }] }
+          outcomes:
+            - { pick: { nhin: tu, kq: lon }, result: correct, check: "4/5 > 2/5" }
+            - { pick: { nhin: tu, kq: be }, result: misc_ss_cung_mau_nham_tu_be_lon_hon, check: "2/5 > 4/5" }
+            - { pick: { nhin: mau, kq: lon }, result: unclear }
+            - { pick: { nhin: mau, kq: be }, result: unclear }
       - ku_id: ku_ss_cung_tu_quy_tac
         title: So sánh hai phân số cùng tử số
         goal: "Hai phân số cùng tử số: mẫu số lớn hơn thì phân số bé hơn."
@@ -72,6 +92,14 @@ concepts:
         hint_text: "Cùng lấy số phần như nhau, chia thành nhiều phần hơn thì mỗi phần thế nào?"
         parent_prompt: "Cùng một cái bánh, chia đều cho 3 người hay chia đều cho 4 người thì mỗi người được miếng to hơn? Vì sao hả con?"
         is_core: true
+        rule_builder:
+          frame: "Hai phân số cùng tử số: phân số có mẫu số lớn hơn thì {kq}."
+          slots:
+            - { id: kq, options: [{ id: lon, text: "lớn hơn" }, { id: bang, text: "bằng phân số kia" }, { id: be, text: "bé hơn" }] }
+          outcomes:
+            - { pick: { kq: be }, result: correct, check: "1/3 < 1/2" }
+            - { pick: { kq: lon }, result: misc_ss_cung_tu_mau_lon_thi_lon, check: "1/3 > 1/2" }
+            - { pick: { kq: bang }, result: misc_ss_cung_tu_nhin_tu, check: "1/3 = 1/2" }
       - ku_id: ku_ss_vi_du
         title: Nêu được ví dụ so sánh đúng
         goal: Nêu hoặc giải thích được một ví dụ đúng về so sánh phân số.
@@ -100,6 +128,16 @@ concepts:
         hint_text: "Cắt đôi mỗi miếng bánh thì số miếng lấy và tổng số miếng thay đổi thế nào?"
         parent_prompt: "Con có nửa cái bánh, giờ cắt đôi miếng đó ra. Bánh của con có nhiều lên không? Lúc này mình viết phân số thế nào?"
         is_core: true
+        rule_builder:
+          frame: "Muốn có phân số bằng phân số cũ: {lam} cùng một số, {so}."
+          slots:
+            - { id: lam, options: [{ id: cong, text: "cộng với" }, { id: nhan, text: "nhân với" }] }
+            - { id: so, options: [{ id: tu, text: "chỉ tử số thôi" }, { id: ca_hai, text: "cả tử số và mẫu số" }] }
+          outcomes:
+            - { pick: { lam: nhan, so: ca_hai }, result: correct, check: "1/4 = 2/8" }
+            - { pick: { lam: nhan, so: tu }, result: misc_bn_chi_mot_so, check: "1/4 = 2/4" }
+            - { pick: { lam: cong, so: ca_hai }, result: misc_bn_cong_cung_so, check: "1/4 = 3/6" }
+            - { pick: { lam: cong, so: tu }, result: unclear }
       - ku_id: ku_bang_nhau_chia
         title: Chia cả tử số và mẫu số cho cùng một số
         goal: Chia cả tử số và mẫu số cho cùng một số khác 0 thì được phân số bằng phân số đã cho.
@@ -109,6 +147,16 @@ concepts:
         hint_text: "Gộp các miếng bánh lại từng nhóm đều nhau, rồi đếm lại số nhóm nhé."
         parent_prompt: "Cái bánh cắt thành 8 miếng bằng nhau, con lấy 4 miếng. Có cách nào nói gọn hơn là con lấy mấy phần cái bánh không?"
         is_core: true
+        rule_builder:
+          frame: "Muốn các số nhỏ lại mà phân số vẫn bằng: {lam} cùng một số, {so}."
+          slots:
+            - { id: lam, options: [{ id: chia, text: "chia cho" }, { id: tru, text: "trừ đi" }] }
+            - { id: so, options: [{ id: tu, text: "chỉ tử số thôi" }, { id: ca_hai, text: "cả tử số và mẫu số" }] }
+          outcomes:
+            - { pick: { lam: chia, so: ca_hai }, result: correct, check: "6/8 = 3/4" }
+            - { pick: { lam: chia, so: tu }, result: misc_bn_chia_mot_so, check: "6/8 = 3/8" }
+            - { pick: { lam: tru, so: ca_hai }, result: unclear }
+            - { pick: { lam: tru, so: tu }, result: unclear }
       - ku_id: ku_rut_gon
         title: Rút gọn được một phân số
         goal: Rút gọn phân số bằng cách chia cả tử số và mẫu số cho một số mà cả hai đều chia hết.
@@ -137,6 +185,16 @@ concepts:
         hint_text: "Cắt miếng bánh thành những miếng nhỏ hơn thì chỗ bánh của mình có nhiều lên hay ít đi không?"
         parent_prompt: "Con có nửa cái bánh, bố mẹ cắt chỗ đó thành 3 miếng nhỏ bằng nhau. Con được nhiều bánh hơn, ít hơn hay vẫn vậy? Vì sao?"
         is_core: true
+        rule_builder:
+          frame: "Quy đồng xong, các mẫu số {mau}, còn mỗi phân số thì {gt}."
+          slots:
+            - { id: mau, options: [{ id: khac, text: "vẫn khác nhau" }, { id: giong, text: "giống nhau" }] }
+            - { id: gt, options: [{ id: lon, text: "lớn hơn lúc đầu" }, { id: bang, text: "vẫn bằng lúc đầu" }] }
+          outcomes:
+            - { pick: { mau: giong, gt: bang }, result: correct, check: "1/2 = 3/6" }
+            - { pick: { mau: giong, gt: lon }, result: misc_qd_doi_gia_tri, check: "3/6 > 1/2" }
+            - { pick: { mau: khac, gt: bang }, result: unclear }
+            - { pick: { mau: khac, gt: lon }, result: unclear }
       - ku_id: ku_qd_mau_chung
         title: Chọn mẫu số chung
         goal: Khi mẫu số lớn chia hết cho mẫu số bé thì lấy mẫu số lớn làm mẫu số chung.
@@ -155,6 +213,14 @@ concepts:
         hint_text: "Mẫu số nhân với mấy thì tử số cũng nhân với đúng số đó nhé."
         parent_prompt: "Con chọn hai phân số có mẫu số là 4 và 8, rồi đổi cho chúng cùng mẫu số giúp bố mẹ nhé? Con đã nhân với số nào?"
         is_core: true
+        rule_builder:
+          frame: "Mẫu số nhân với số nào để thành mẫu số chung thì tử số {tu}."
+          slots:
+            - { id: tu, options: [{ id: giu, text: "giữ nguyên" }, { id: cong, text: "cộng thêm số đó" }, { id: nhan, text: "cũng nhân với số đó" }] }
+          outcomes:
+            - { pick: { tu: nhan }, result: correct, check: "2/3 = 6/9" }
+            - { pick: { tu: giu }, result: misc_qd_giu_tu, check: "2/3 = 2/9" }
+            - { pick: { tu: cong }, result: unclear }
 
   - concept_id: phep-cong-phan-so
     title: Phép cộng phân số
@@ -174,6 +240,16 @@ concepts:
         hint_text: "Các miếng bánh to bằng nhau rồi, mình đếm xem có tất cả mấy miếng nhé."
         parent_prompt: "Cái bánh cắt thành 8 miếng bằng nhau. Con ăn 2 miếng, bố mẹ ăn 3 miếng. Cả nhà ăn mấy phần cái bánh? Vì sao số ở dưới vẫn là 8?"
         is_core: true
+        rule_builder:
+          frame: "Cộng hai phân số cùng mẫu số: hai tử số thì {tu}, mẫu số thì {mau}."
+          slots:
+            - { id: tu, options: [{ id: giu, text: "giữ nguyên" }, { id: cong, text: "cộng lại" }] }
+            - { id: mau, options: [{ id: cong, text: "cộng lại" }, { id: giu, text: "giữ nguyên" }] }
+          outcomes:
+            - { pick: { tu: cong, mau: giu }, result: correct, check: "1/5 + 2/5 = 3/5" }
+            - { pick: { tu: cong, mau: cong }, result: misc_cong_ca_mau, check: "1/5 + 2/5 = 3/10" }
+            - { pick: { tu: giu, mau: cong }, result: unclear }
+            - { pick: { tu: giu, mau: giu }, result: unclear }
       - ku_id: ku_cong_khac_mau
         title: Cộng hai phân số khác mẫu số
         goal: "Hai phân số khác mẫu số: quy đồng mẫu số rồi cộng hai phân số đó."
@@ -183,6 +259,16 @@ concepts:
         hint_text: "Miếng to với miếng nhỏ mà đếm chung thì có đúng không? Làm sao cho các miếng to bằng nhau nhỉ?"
         parent_prompt: "Con có nửa cái bánh, bố mẹ cho thêm một miếng của cái bánh chia 4. Con được tất cả mấy phần cái bánh? Con cắt lại thế nào để đếm được?"
         is_core: true
+        rule_builder:
+          frame: "Cộng hai phân số khác mẫu số: đầu tiên {dau}, rồi {sau}."
+          slots:
+            - { id: dau, options: [{ id: de_yen, text: "để yên hai phân số" }, { id: quy_dong, text: "quy đồng mẫu số" }] }
+            - { id: sau, options: [{ id: tu, text: "chỉ cộng hai tử số" }, { id: ca_hai, text: "cộng cả tử số lẫn mẫu số" }] }
+          outcomes:
+            - { pick: { dau: quy_dong, sau: tu }, result: correct, check: "1/4 + 1/8 = 3/8" }
+            - { pick: { dau: de_yen, sau: tu }, result: misc_cong_khong_quy_dong, check: "1/4 + 1/8 = 2/8" }
+            - { pick: { dau: de_yen, sau: ca_hai }, result: misc_cong_khac_mau_ca_mau, check: "1/4 + 1/8 = 2/12" }
+            - { pick: { dau: quy_dong, sau: ca_hai }, result: unclear }
       - ku_id: ku_cong_vi_du
         title: Nêu được ví dụ phép cộng đúng
         goal: Nêu được một phép cộng hai phân số có kết quả đúng, và thấy tổng lớn hơn từng phân số.
@@ -211,6 +297,16 @@ concepts:
         hint_text: "Ăn bớt vài miếng thì những miếng còn lại có to lên hay nhỏ đi không?"
         parent_prompt: "Chai nước chia thành 10 vạch đều nhau, nước đang ở vạch 9. Con rót đi 4 vạch thì còn mấy phần chai? Vì sao số ở dưới vẫn là 10?"
         is_core: true
+        rule_builder:
+          frame: "Trừ hai phân số cùng mẫu số: hai tử số thì {tu}, mẫu số thì {mau}."
+          slots:
+            - { id: tu, options: [{ id: giu, text: "giữ nguyên" }, { id: tru, text: "trừ cho nhau" }] }
+            - { id: mau, options: [{ id: cong, text: "cộng lại" }, { id: giu, text: "giữ nguyên" }] }
+          outcomes:
+            - { pick: { tu: tru, mau: giu }, result: correct, check: "5/8 − 2/8 = 3/8" }
+            - { pick: { tu: tru, mau: cong }, result: misc_tru_ca_mau, check: "5/8 − 2/8 = 3/16" }
+            - { pick: { tu: giu, mau: cong }, result: unclear }
+            - { pick: { tu: giu, mau: giu }, result: unclear }
       - ku_id: ku_tru_khac_mau
         title: Trừ hai phân số khác mẫu số
         goal: "Hai phân số khác mẫu số: quy đồng mẫu số rồi trừ hai phân số đó."
@@ -220,6 +316,16 @@ concepts:
         hint_text: "Cắt lại cho các miếng to bằng nhau, rồi mới bớt đi nhé."
         parent_prompt: "Con có nửa cái bánh, con cho bố mẹ một miếng của cái bánh chia 6. Con còn mấy phần cái bánh? Con cắt lại thế nào để tính?"
         is_core: true
+        rule_builder:
+          frame: "Trừ hai phân số khác mẫu số: đầu tiên {dau}, rồi {sau}."
+          slots:
+            - { id: dau, options: [{ id: de_yen, text: "để yên hai phân số" }, { id: quy_dong, text: "quy đồng mẫu số" }] }
+            - { id: sau, options: [{ id: tu, text: "chỉ trừ hai tử số" }, { id: ca_hai, text: "trừ cả tử số lẫn mẫu số" }] }
+          outcomes:
+            - { pick: { dau: quy_dong, sau: tu }, result: correct, check: "5/6 − 1/2 = 2/6" }
+            - { pick: { dau: de_yen, sau: tu }, result: misc_tru_khong_quy_dong, check: "5/6 − 1/2 = 4/6" }
+            - { pick: { dau: de_yen, sau: ca_hai }, result: misc_tru_khac_mau_ca_mau, check: "5/6 − 1/2 = 4/4" }
+            - { pick: { dau: quy_dong, sau: ca_hai }, result: unclear }
       - ku_id: ku_tru_vi_du
         title: Nêu được ví dụ phép trừ đúng
         goal: Nêu được một phép trừ hai phân số có kết quả đúng, và thấy hiệu bé hơn phân số ban đầu.

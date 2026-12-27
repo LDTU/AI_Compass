@@ -2,11 +2,14 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi as mock } from "vitest";
 import { Bars, FractionBar } from "@/components/learn/FractionBar";
+import { ExamResult, WorkPanel } from "@/components/learn/Extras";
 import { QuizSheet } from "@/components/learn/QuizPanel";
+import { RuleBuilder } from "@/components/learn/RuleBuilder";
+import { ClassRadarView } from "@/components/parent/ClassRadar";
 import { ReportView } from "@/components/parent/ReportView";
 import { Button, fractionsIn, MathText } from "@/components/ui/ui";
 import { sampleReport } from "@/copy/sample-report";
-import type { QuizItemData } from "@/lib/schemas";
+import type { Builder, QuizItemData } from "@/lib/schemas";
 
 afterEach(cleanup);
 
@@ -77,12 +80,18 @@ describe("báo cáo", () => {
   const read = (change: Partial<typeof sampleReport>, when?: string) => render(<ReportView content={{ ...sampleReport, ...change }} disclaimer="" when={when} />).container.textContent!;
   const mix = { title: "Nêu được ví dụ so sánh đúng", heard: null, truth: null };
 
-  it("nêu điều Bơ nghe con dạy, điều đúng, và phần con đã sửa", () => {
+  it("radar: lời con, điều đúng, đã tự sửa chưa; hai mục cũ không lặp lại", () => {
     const said = read({});
+    for (const text of ["Radar chỗ hay nhầm", "Con nói: “", "Con đã tự sửa", "Cuối buổi vẫn còn nhầm", "Có thể Bơ nghe nhầm"]) expect(said).toContain(text);
+    expect(said).not.toContain("Chỗ nên hỏi lại con");
+    expect(read({ radar: [{ ...sampleReport.radar![0]!, by_tiles: true, learn_together: true }] })).toMatch(/Nên học cùng con phần này.*Con lắp thẻ thành:/);
+  });
+  it("báo cáo trước khi có radar: vẫn nêu điều Bơ nghe con dạy, điều đúng, và phần con đã sửa", () => {
+    const said = read({ radar: undefined });
     for (const text of [sampleReport.mix_ups![0]!.heard!, sampleReport.mix_ups![0]!.truth!, "Có thể Bơ nghe nhầm", "“So sánh hai phân số cùng tử số”, sau đó con đã giảng lại được"]) expect(said).toContain(text);
   });
   it("không biết con nhầm kiểu gì thì nói chung, không bịa", () => {
-    const said = read({ mix_ups: [mix] });
+    const said = read({ radar: undefined, mix_ups: [mix] });
     expect(said).toContain("Bơ nghe con dạy phần này chưa đúng.");
     expect(said).not.toContain("Điều đúng là");
   });
@@ -91,13 +100,60 @@ describe("báo cáo", () => {
     expect(read({})).toContain("Khoảng 7 phút");
   });
   it("báo cáo cũ chưa có các mục này vẫn đọc được", () => {
-    expect(read({ mix_ups: undefined, fixed_in_session: undefined })).not.toMatch(/hỏi lại con|Lúc đầu/);
+    expect(read({ radar: undefined, mix_ups: undefined, fixed_in_session: undefined })).not.toMatch(/hỏi lại con|Lúc đầu/);
   });
+});
+
+describe("lắp thẻ", () => {
+  const builder: Builder = {
+    ku_code: "a", title: "Cộng khác mẫu", frame: "Muốn cộng thì {first} rồi {then}.",
+    slots: [{ id: "first", options: [{ id: "1", text: "quy đồng" }, { id: "2", text: "để nguyên" }] }, { id: "then", options: [{ id: "1", text: "cộng tử số" }, { id: "2", text: "cộng cả hai" }] }],
+  };
+  it("chạm thẻ thì vào ô đang chờ, đủ ô mới gửi được, chạm ô để đổi", async () => {
+    const send = mock.fn();
+    render(<RuleBuilder builders={[builder]} notes={[]} busy={false} onSend={send} />);
+    const go = screen.getByRole("button", { name: "Đưa vào não Bơ" });
+    await userEvent.click(screen.getByRole("button", { name: "để nguyên" }));
+    expect(go).toHaveProperty("disabled", true);
+    await userEvent.click(screen.getByRole("button", { name: "cộng cả hai" }));
+    await userEvent.click(screen.getByRole("button", { name: "Ô 1: để nguyên, chạm để đổi" }));
+    await userEvent.click(screen.getByRole("button", { name: "quy đồng" }));
+    await userEvent.click(go);
+    expect(send).toHaveBeenCalledWith({ kind: "tiles", tiles: { ku_code: "a", pick: { first: "1", then: "2" } }, says: "Muốn cộng thì quy đồng rồi cộng cả hai." });
+  });
+});
+
+describe("vở của Bơ", () => {
+  const fact = { text: "", work: { problem: "1/2 + 1/3", steps: ["Bơ cộng 1 với 1", "Bơ cộng 2 với 3"] }, marked_step: null };
+  it("khoanh bước nào gửi bước đó; khoanh trúng rồi thì khóa lại", async () => {
+    const mark = mock.fn();
+    const { rerender } = render(<WorkPanel fact={fact} busy={false} onMark={mark} />);
+    await userEvent.click(screen.getByRole("button", { name: /^Khoanh bước 2/ }));
+    expect(mark).toHaveBeenCalledWith(2);
+    rerender(<WorkPanel fact={{ ...fact, marked_step: 2 }} busy={false} onMark={mark} />);
+    expect(screen.getByRole("button", { name: /^Đã khoanh/ })).toHaveProperty("disabled", true);
+  });
+});
+
+it("kết quả thi: chưa đỗ là chuyện của Bơ, không có chữ trượt", () => {
+  const { container } = render(<ExamResult exam={{ passed: false, can_retake: true, bo_level: 1, level_up: false }} quiz={{ bo_correct: 1, total: 3 }} />);
+  expect(container.textContent).toContain("Bơ cần thi lại");
+  expect(container.textContent).not.toMatch(/trượt|sai/i);
+});
+
+it("radar lớp: nhóm nhỏ không hiện con số", () => {
+  const part = { title: "Cộng khác mẫu", students: 4, still_mixed: null, heard: null, truth: null };
+  const data = { days: 30, small_group: 3, members: 9, students: 6, lessons: [{ code: "a", name: "Phép cộng", students: 6, has_small_groups: true, parts: [part] }] };
+  const { container, rerender } = render(<ClassRadarView data={data} />);
+  expect(container.textContent).toContain("4 trong 6 em từng dạy nhầm phần này, dưới 3 em cuối buổi vẫn còn nhầm");
+  rerender(<ClassRadarView data={{ ...data, students: null, lessons: [] }} />);
+  expect(container.textContent).toContain("Cần ít nhất 3 em");
+  expect(container.textContent).not.toContain("9");
 });
 
 describe("QuizSheet", () => {
   const item: QuizItemData = {
-    item_id: "q", position: 1, is_review: false, question_text: "Dấu nào đúng giữa 1/3 và 1/2?",
+    item_id: "q", position: 1, is_review: false, is_retake: false, question_text: "Dấu nào đúng giữa 1/3 và 1/2?",
     options: [{ id: "A", text: "1/3 > 1/2" }, { id: "B", text: "1/3 < 1/2" }],
     bo_answer: { option_id: "A", explanation: "" }, verify_mode: "judge", signal: null, resolved: false, correct_option_id: null,
   };
