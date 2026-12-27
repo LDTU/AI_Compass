@@ -15,6 +15,7 @@ def _code(prefix: str):
     return Annotated[str, StringConstraints(pattern=rf"^{prefix}[a-z0-9_]+$")]
 
 
+TileId = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]*$")]
 ConceptCode = Annotated[str, StringConstraints(pattern=r"^[a-z0-9-]+$")]
 
 
@@ -31,6 +32,30 @@ class Warmup(_Strict):
     widget: WidgetHint | None = None
 
 
+class TileOption(_Strict):
+    id: TileId
+    text: Text = Field(max_length=60)
+
+
+class TileSlot(_Strict):
+    id: TileId
+    options: list[TileOption] = Field(min_length=2, max_length=3)
+
+
+class TileOutcome(_Strict):
+    """Kết luận cho một cách lắp: đúng, chưa rõ, hoặc mã của một lỗi hiểu sai. Người soạn chốt trước, máy kiểm (A19)."""
+
+    pick: dict[TileId, TileId]
+    result: str = Field(pattern=r"^(correct|unclear|misc_[a-z0-9_]+)$")
+    check: Text | None = Field(default=None, max_length=80)
+
+
+class RuleBuilder(_Strict):
+    frame: Text = Field(max_length=160)
+    slots: list[TileSlot] = Field(min_length=1, max_length=3)
+    outcomes: list[TileOutcome] = Field(min_length=2)
+
+
 class KuSpec(_Strict):
     ku_id: _code("ku_")
     title: Text = Field(max_length=160)
@@ -41,6 +66,7 @@ class KuSpec(_Strict):
     hint_text: Text = Field(max_length=200)
     parent_prompt: Text = Field(max_length=200)
     is_core: bool = True
+    rule_builder: RuleBuilder | None = None
 
 
 class ConceptSpec(_Strict):
@@ -67,6 +93,24 @@ class Detector(_Strict):
     kind: str
 
 
+class Ladder(_Strict):
+    """Thang cứu trợ: Bơ làm theo luật sai rồi thấy lạ, sau đó là hai lựa chọn để bé chỉ."""
+
+    counterexample: Text = Field(max_length=220)
+    right: Text = Field(max_length=100)
+    wrong: Text = Field(max_length=100)
+
+
+class Work(_Strict):
+    """Bài Bơ làm trong vở. `error_step` là bước sai ĐẦU TIÊN, đếm từ 1; không bao giờ gửi xuống máy của bé."""
+
+    problem: Text = Field(max_length=80)
+    steps: list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=90)]] = Field(
+        min_length=2, max_length=5
+    )
+    error_step: int = Field(ge=1)
+
+
 class MisconceptionSpec(_Strict):
     misconception_id: _code("misc_")
     concept_id: ConceptCode
@@ -75,6 +119,8 @@ class MisconceptionSpec(_Strict):
     statement: Text = Field(max_length=200)
     detector_json: Detector | None = None
     difficulty: int = Field(default=1, ge=1, le=3)
+    ladder: Ladder | None = None
+    work: Work | None = None
     teacher_approved: bool = False
 
 
@@ -91,6 +137,7 @@ class CardSpec(_Strict):
     example_text: Text = Field(max_length=300)
     common_trap: Text | None = Field(default=None, max_length=200)
     reinforce_widget_json: ReinforceWidget | None = None
+    secret_words: list[Text] = Field(default_factory=list, max_length=4)
     source_ref: Text = Field(min_length=3, max_length=120)  # A8
     teacher_approved: bool = False
 

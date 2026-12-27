@@ -90,6 +90,7 @@ async def seed(db: AsyncSession, bundle: Bundle, security: Security, login: str 
                 id=k.id, concept_id=c.id, code=k.code, title=k.title, goal=goals[k.code], evidence_type=k.evidence_type,
                 naive_prompt=k.naive_prompt, hint_text=k.hint_text, parent_prompt=k.parent_prompt,
                 claim_kinds_json=list(k.claim_kinds), is_core=k.is_core, order_index=k.order_index,
+                rule_builder_json=k.rule_builder,
             )
             for k in c.kus
         )  # fmt: skip
@@ -98,6 +99,7 @@ async def seed(db: AsyncSession, bundle: Bundle, security: Security, login: str 
             MisconceptionRow(
                 id=m.id, concept_id=c.id, ku_id=m.ku_id, code=m.code, type=m.type, statement=m.statement,
                 detector_json={"kind": m.detector_kind} if m.detector_kind else None, difficulty=m.difficulty,
+                ladder_json=m.ladder, work_json=m.work,
             )
             for m in c.misconceptions
         )  # fmt: skip
@@ -106,6 +108,7 @@ async def seed(db: AsyncSession, bundle: Bundle, security: Security, login: str 
                 id=k.id, concept_id=c.id, ku_id=k.ku_id, code=k.code, rule_text=k.rule_text, example_text=k.example_text,
                 common_trap=k.common_trap, source_ref=k.source_ref,
                 reinforce_widget_json=dict(k.reinforce_widget) if k.reinforce_widget else None,
+                secret_words_json=list(k.secret_words),
             )
             for k in c.cards
         )  # fmt: skip

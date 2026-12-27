@@ -57,6 +57,7 @@ class KnowledgeUnitRow(Base):
     hint_text: Mapped[str] = mapped_column(Text)
     parent_prompt: Mapped[str | None] = mapped_column(Text)
     claim_kinds_json: Mapped[Any] = mapped_column(JSONB(none_as_null=True), server_default=FetchedValue())
+    rule_builder_json: Mapped[Any | None] = mapped_column(JSONB(none_as_null=True))
     is_core: Mapped[bool] = mapped_column(Boolean, server_default=FetchedValue())
     order_index: Mapped[int] = mapped_column(SmallInteger)
 
@@ -72,6 +73,8 @@ class MisconceptionRow(Base):
     statement: Mapped[str] = mapped_column(Text)
     detector_json: Mapped[Any | None] = mapped_column(JSONB(none_as_null=True))
     difficulty: Mapped[int] = mapped_column(SmallInteger, server_default=FetchedValue())
+    ladder_json: Mapped[Any | None] = mapped_column(JSONB(none_as_null=True))
+    work_json: Mapped[Any | None] = mapped_column(JSONB(none_as_null=True))
 
 
 class KnowledgeCardRow(Base):
@@ -86,6 +89,7 @@ class KnowledgeCardRow(Base):
     common_trap: Mapped[str | None] = mapped_column(Text)
     source_ref: Mapped[str] = mapped_column(Text)
     reinforce_widget_json: Mapped[Any | None] = mapped_column(JSONB(none_as_null=True))
+    secret_words_json: Mapped[Any] = mapped_column(JSONB(none_as_null=True), server_default=FetchedValue())
     tts_audio_key: Mapped[str | None] = mapped_column(Text)
 
 

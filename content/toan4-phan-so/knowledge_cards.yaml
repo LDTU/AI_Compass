@@ -65,16 +65,19 @@
 
 - { knowledge_card_id: card_cong_cung_mau, concept_id: phep-cong-phan-so, ku_id: ku_cong_cung_mau,
     rule_text: "Hai phân số cùng mẫu số: cộng hai tử số với nhau, mẫu số giữ nguyên.",
+    secret_words: ["cộng hai tử số", "mẫu số giữ nguyên"],
     example_text: "1/5 + 2/5 = 3/5 vì 1 miếng thêm 2 miếng là 3 miếng, miếng nào cũng to như cũ.",
     common_trap: "Mẫu số cho biết miếng to hay nhỏ. Thêm miếng thì các miếng không nhỏ đi.",
     reinforce_widget_json: { parts: 5, target_shaded: 3 }, source_ref: "SGK Toán 4 Kết nối tri thức tập 2, Bài 60 Phép cộng phân số, trang 74–79 (chờ đối chiếu)" }
 - { knowledge_card_id: card_cong_khac_mau, concept_id: phep-cong-phan-so, ku_id: ku_cong_khac_mau,
     rule_text: "Hai phân số khác mẫu số: quy đồng mẫu số trước, rồi cộng như hai phân số cùng mẫu số.",
+    secret_words: ["quy đồng mẫu số trước"],
     example_text: "1/4 + 1/8 = 2/8 + 1/8 = 3/8.",
     common_trap: "Miếng to lẫn miếng nhỏ thì chưa đếm chung được.",
     reinforce_widget_json: { parts: 8, target_shaded: 3 }, source_ref: "SGK Toán 4 Kết nối tri thức tập 2, Bài 60 Phép cộng phân số, trang 74–79 (chờ đối chiếu)" }
 - { knowledge_card_id: card_cong_vi_du, concept_id: phep-cong-phan-so, ku_id: ku_cong_vi_du,
     rule_text: "Cộng xong thì nhìn lại: kết quả phải lớn hơn từng phân số đem cộng.",
+    secret_words: ["lớn hơn"],
     example_text: "2/9 + 4/9 = 6/9, và 6/9 > 4/9.",
     common_trap: "Kết quả bé hơn một phân số ban đầu là đã cộng nhầm.",
     reinforce_widget_json: { parts: 9, target_shaded: 6 }, source_ref: "SGK Toán 4 Kết nối tri thức tập 2, Bài 60 Phép cộng phân số, trang 74–79 (chờ đối chiếu)" }

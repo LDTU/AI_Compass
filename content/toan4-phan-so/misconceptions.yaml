@@ -59,19 +59,37 @@
     statement: "Bơ quy đồng nè: Bơ chỉ đổi mẫu số 3 thành 9 thôi, nên 2/3 bằng 2/9!", detector_json: { kind: SAME_NUM_CLAIM_EQUAL } }
 
 - { misconception_id: misc_cong_ca_mau, concept_id: phep-cong-phan-so, ku_id: ku_cong_cung_mau, type: misunderstanding, difficulty: 1,
-    statement: "Hai phân số cùng mẫu số thì cộng tử số với tử số, cộng luôn mẫu số với mẫu số.", detector_json: { kind: OP_ON_DENOMINATORS } }
+    statement: "Hai phân số cùng mẫu số thì cộng tử số với tử số, cộng luôn mẫu số với mẫu số.", detector_json: { kind: OP_ON_DENOMINATORS },
+    ladder: {
+      counterexample: "Bơ thử với hai nửa cái bánh nha: 1/2 + 1/2 = 2/4. Ơ, sao có hai nửa rồi mà Bơ vẫn chỉ được nửa cái bánh vậy ta?",
+      right: "1/2 + 1/2 = 2/2, vừa đủ một cái bánh",
+      wrong: "1/2 + 1/2 = 2/4, chỉ được nửa cái bánh" } }
 - { misconception_id: misc_cong_ff_ca_mau, concept_id: phep-cong-phan-so, ku_id: ku_cong_cung_mau, type: fake_fact, difficulty: 1,
-    statement: "Bơ cộng hết các số với nhau, nên 1/5 + 2/5 = 3/10!", detector_json: { kind: OP_ON_DENOMINATORS } }
+    statement: "Bơ cộng hết các số với nhau, nên 1/5 + 2/5 = 3/10!", detector_json: { kind: OP_ON_DENOMINATORS },
+    work: { problem: "1/5 + 2/5 = ?", error_step: 2,
+      steps: ["Tử số: 1 + 2 = 3", "Mẫu số: 5 + 5 = 10", "Vậy 1/5 + 2/5 = 3/10"] } }
 - { misconception_id: misc_cong_khong_quy_dong, concept_id: phep-cong-phan-so, ku_id: ku_cong_khac_mau, type: misunderstanding, difficulty: 1,
-    statement: "Khác mẫu số cũng không cần quy đồng, cứ cộng hai tử số rồi lấy một trong hai mẫu số.", detector_json: { kind: OP_WITHOUT_COMMON_DEN } }
+    statement: "Khác mẫu số cũng không cần quy đồng, cứ cộng hai tử số rồi lấy một trong hai mẫu số.", detector_json: { kind: OP_WITHOUT_COMMON_DEN },
+    ladder: {
+      counterexample: "Bơ có nửa cái bánh, được cho thêm một miếng, Bơ tính: 1/2 + 1/4 = 2/4. Ơ, sao thêm bánh rồi mà Bơ vẫn chỉ có nửa cái vậy ta?",
+      right: "1/2 + 1/4 = 3/4, đổi ra miếng bằng nhau rồi mới đếm",
+      wrong: "1/2 + 1/4 = 2/4, cứ đếm chung hai miếng" } }
 - { misconception_id: misc_cong_khac_mau_ca_mau, concept_id: phep-cong-phan-so, ku_id: ku_cong_khac_mau, type: misunderstanding, difficulty: 1,
-    statement: "Khác mẫu số thì cộng tử số với tử số, mẫu số với mẫu số.", detector_json: { kind: OP_ON_DENOMINATORS } }
+    statement: "Khác mẫu số thì cộng tử số với tử số, mẫu số với mẫu số.", detector_json: { kind: OP_ON_DENOMINATORS },
+    ladder: {
+      counterexample: "Bơ có nửa cái bánh, được cho thêm một miếng, Bơ tính: 1/2 + 1/4 = 2/6. Ơ, sao thêm bánh rồi mà Bơ lại còn ít hơn nửa cái vậy ta?",
+      right: "1/2 + 1/4 = 3/4, đổi ra miếng bằng nhau rồi mới đếm",
+      wrong: "1/2 + 1/4 = 2/6, cộng hết các số với nhau" } }
 - { misconception_id: misc_cong_ff_khong_quy_dong, concept_id: phep-cong-phan-so, ku_id: ku_cong_khac_mau, type: fake_fact, difficulty: 2,
-    statement: "Bơ cộng hai tử số rồi lấy mẫu số to hơn, nên 1/4 + 1/8 = 2/8!", detector_json: { kind: OP_WITHOUT_COMMON_DEN } }
+    statement: "Bơ cộng hai tử số rồi lấy mẫu số to hơn, nên 1/4 + 1/8 = 2/8!", detector_json: { kind: OP_WITHOUT_COMMON_DEN },
+    work: { problem: "1/4 + 1/8 = ?", error_step: 1,
+      steps: ["Mẫu số 4 và 8 khác nhau, Bơ cứ để yên", "Cộng hai tử số: 1 + 1 = 2", "Lấy mẫu số to hơn, vậy 1/4 + 1/8 = 2/8"] } }
 - { misconception_id: misc_cong_tong_be_hon, concept_id: phep-cong-phan-so, ku_id: ku_cong_vi_du, type: misunderstanding, difficulty: 2,
     statement: "Cộng hai phân số xong, kết quả bé hơn một phân số ban đầu cũng không sao." }
 - { misconception_id: misc_cong_ff_vi_du, concept_id: phep-cong-phan-so, ku_id: ku_cong_vi_du, type: fake_fact, difficulty: 2,
-    statement: "Bơ có ví dụ nè: 2/9 + 4/9 = 6/18, Bơ tính kỹ lắm rồi đó!", detector_json: { kind: OP_ON_DENOMINATORS } }
+    statement: "Bơ có ví dụ nè: 2/9 + 4/9 = 6/18, Bơ tính kỹ lắm rồi đó!", detector_json: { kind: OP_ON_DENOMINATORS },
+    work: { problem: "2/9 + 4/9 = ?", error_step: 2,
+      steps: ["Tử số: 2 + 4 = 6", "Mẫu số: 9 + 9 = 18", "Vậy 2/9 + 4/9 = 6/18"] } }
 
 - { misconception_id: misc_tru_ca_mau, concept_id: phep-tru-phan-so, ku_id: ku_tru_cung_mau, type: misunderstanding, difficulty: 1,
     statement: "Trừ hai phân số cùng mẫu số thì phải tính cả với mẫu số, không được giữ nguyên.", detector_json: { kind: OP_ON_DENOMINATORS } }

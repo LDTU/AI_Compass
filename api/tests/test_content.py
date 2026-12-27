@@ -18,7 +18,10 @@ def edit(path, value):
     obj = b
     for key in path[:-1]:
         obj = obj[key] if isinstance(key, int) else getattr(obj, key)
-    setattr(obj, path[-1], value)
+    if isinstance(path[-1], int):
+        obj[path[-1]] = value
+    else:
+        setattr(obj, path[-1], value)
     return {f.rule for f in audit_bundle(b) if f.blocking}
 
 
@@ -38,6 +41,28 @@ def test_audit_catches_mistakes():
     assert "A14" in edit(["misconceptions", m, "type"], "misunderstanding")
     assert "A17" in edit(["topic", "concepts", 1, "knowledge_units", 1, "hint_text"], "Nhớ là 1/3 bé hơn 1/2 nhé.")
     assert "A17" in edit(["topic", "concepts", 1, "knowledge_units", 1, "parent_prompt"], "Con thấy 1/3 bé hơn 1/2 chưa?")
+
+
+def test_audit_checks_every_way_to_build_a_rule_and_every_step_of_bo():
+    b = load_bundle()
+    lesson = index(b.topic.concepts, "concept_id", "phep-cong-phan-so")
+    outcomes = ["topic", "concepts", lesson, "knowledge_units", 0, "rule_builder", "outcomes"]
+    assert "A19" in edit([*outcomes, 0, "check"], "1/5 + 2/5 = 3/10")  # cách lắp đúng mà phép tính sai
+    assert "A19" in edit([*outcomes, 1, "result"], "misc_cong_khac_mau_ca_mau")  # lỗi của phần khác
+    assert "A19" in edit([*outcomes, 1, "check"], "1/5 + 2/5 = 3/5")
+    assert "A19" in edit([*outcomes, 2, "result"], "correct")  # hai cách cùng đúng
+    assert "A19" in edit([*outcomes, 3, "pick"], {"tu": "giu", "mau": "cong"})  # thiếu một cách lắp
+    card = index(b.cards, "knowledge_card_id", "card_cong_cung_mau")
+    assert "A20" in edit(["cards", card, "secret_words"], ["nhân chéo"])
+    wrong = index(b.misconceptions, "misconception_id", "misc_cong_ca_mau")
+    assert "A21" in edit(["misconceptions", wrong, "ladder", "right"], "1/2 + 1/2 = 2/4")
+    assert "A21" in edit(["misconceptions", wrong, "ladder", "counterexample"], "Bơ thử nha: 1/2 + 1/2 = 2/2.")
+    fake = index(b.misconceptions, "misconception_id", "misc_cong_ff_ca_mau")
+    work = ["misconceptions", fake, "work"]
+    assert "A22" in edit([*work, "error_step"], 4)
+    assert "A22" in edit([*work, "steps", 0], "Tử số: 1 + 2 = 4")
+    assert "A22" in edit([*work, "steps", 2], "Vậy 1/5 + 2/5 = 3/5")
+    assert "A22" in edit([*work, "steps", 0], "Bơ đoán 1/5 + 2/5 = 3/10")  # đã sai trước error_step
 
 
 def test_stock_covers_every_category_the_engine_uses():
@@ -95,7 +120,14 @@ def test_review_sheet_covers_all_content():
         t for c in b.topic.concepts for k in c.knowledge_units
         for t in (k.title, k.goal, k.naive_prompt, k.hint_text, k.parent_prompt)
     ]  # fmt: skip
+    builders = [k.rule_builder for c in b.topic.concepts for k in c.knowledge_units if k.rule_builder]
+    texts += [
+        r.frame.format(**{s.id: next(o.text for o in s.options if o.id == x.pick[s.id]) for s in r.slots})
+        for r in builders for x in r.outcomes
+    ]  # fmt: skip
     texts += [m.statement for m in b.misconceptions]
+    texts += [t for m in b.misconceptions if m.ladder for t in m.ladder.model_dump().values()]
+    texts += [t for m in b.misconceptions if m.work for t in (m.work.problem, *m.work.steps)]
     texts += [t for c in b.cards for t in (c.rule_text, c.example_text, c.common_trap or "")]
     texts += [t for q in b.quiz_items for t in (q.question_text, *(o.text for o in q.options))]
     texts += [line.text for line in stock.lines]

@@ -1,6 +1,6 @@
 # Bản nháp do đội soạn. Giáo viên cố vấn CHƯA duyệt (teacher_approved: false), nên seed_content.py từ chối
 # nạp nếu không có --allow-draft. Sửa nội dung thì tăng content_version.
-content_version: "0.4.0"
+content_version: "0.5.0"
 textbook_series: ket-noi-tri-thuc
 subject: toan
 grade: 4
@@ -174,6 +174,16 @@ concepts:
         hint_text: "Các miếng bánh to bằng nhau rồi, mình đếm xem có tất cả mấy miếng nhé."
         parent_prompt: "Cái bánh cắt thành 8 miếng bằng nhau. Con ăn 2 miếng, bố mẹ ăn 3 miếng. Cả nhà ăn mấy phần cái bánh? Vì sao số ở dưới vẫn là 8?"
         is_core: true
+        rule_builder:
+          frame: "Cộng hai phân số cùng mẫu số: hai tử số thì {tu}, mẫu số thì {mau}."
+          slots:
+            - { id: tu, options: [{ id: giu, text: "giữ nguyên" }, { id: cong, text: "cộng lại" }] }
+            - { id: mau, options: [{ id: cong, text: "cộng lại" }, { id: giu, text: "giữ nguyên" }] }
+          outcomes:
+            - { pick: { tu: cong, mau: giu }, result: correct, check: "1/5 + 2/5 = 3/5" }
+            - { pick: { tu: cong, mau: cong }, result: misc_cong_ca_mau, check: "1/5 + 2/5 = 3/10" }
+            - { pick: { tu: giu, mau: cong }, result: unclear }
+            - { pick: { tu: giu, mau: giu }, result: unclear }
       - ku_id: ku_cong_khac_mau
         title: Cộng hai phân số khác mẫu số
         goal: "Hai phân số khác mẫu số: quy đồng mẫu số rồi cộng hai phân số đó."
@@ -183,6 +193,16 @@ concepts:
         hint_text: "Miếng to với miếng nhỏ mà đếm chung thì có đúng không? Làm sao cho các miếng to bằng nhau nhỉ?"
         parent_prompt: "Con có nửa cái bánh, bố mẹ cho thêm một miếng của cái bánh chia 4. Con được tất cả mấy phần cái bánh? Con cắt lại thế nào để đếm được?"
         is_core: true
+        rule_builder:
+          frame: "Cộng hai phân số khác mẫu số: đầu tiên {dau}, rồi {sau}."
+          slots:
+            - { id: dau, options: [{ id: de_yen, text: "để yên hai phân số" }, { id: quy_dong, text: "quy đồng mẫu số" }] }
+            - { id: sau, options: [{ id: tu, text: "chỉ cộng hai tử số" }, { id: ca_hai, text: "cộng cả tử số lẫn mẫu số" }] }
+          outcomes:
+            - { pick: { dau: quy_dong, sau: tu }, result: correct, check: "1/4 + 1/8 = 3/8" }
+            - { pick: { dau: de_yen, sau: tu }, result: misc_cong_khong_quy_dong, check: "1/4 + 1/8 = 2/8" }
+            - { pick: { dau: de_yen, sau: ca_hai }, result: misc_cong_khac_mau_ca_mau, check: "1/4 + 1/8 = 2/12" }
+            - { pick: { dau: quy_dong, sau: ca_hai }, result: unclear }
       - ku_id: ku_cong_vi_du
         title: Nêu được ví dụ phép cộng đúng
         goal: Nêu được một phép cộng hai phân số có kết quả đúng, và thấy tổng lớn hơn từng phân số.

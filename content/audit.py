@@ -5,6 +5,7 @@ Lỗi "chặn" thì không seed được. Cảnh báo đưa cho giáo viên cố
 
 from __future__ import annotations
 
+import itertools
 import re
 import sys
 from collections import Counter
@@ -22,7 +23,7 @@ from app.engine.math_check import (
     verify,
 )
 from app.engine.safety_guard import ASKS_PERSONAL, is_inappropriate
-from content.schema import Bundle, StockFile, load_bundle, load_stock
+from content.schema import Bundle, KuSpec, MisconceptionSpec, StockFile, load_bundle, load_stock
 
 MAX_WORDS = 30
 MIN_FAKE_FACTS_PER_CORE_KU = 1
@@ -40,6 +41,8 @@ STOCK_MINIMUM = {
     "quiz_react_check_card": 2, "quiz_teach_now": 2, "quiz_move_on": 2, "repair_retry": 2, "repair_restate": 2,
     "summary_frame": 3, "ai_lesson_1": 2, "ai_lesson_2": 2, "ai_lesson_3": 2, "notebook_forgot": 1, "error_sorry": 2,
 }  # fmt: skip
+MAX_QUOTE = 200  # student_memory_items.evidence_quote
+_WHOLE = re.compile(r"(?<![\d/])(\d+) ([+−]) (\d+) = (\d+)(?![\d/])")
 _GENDERED = re.compile(r"\b(?:thầy|cô|cậu|cô bé|cậu bé|anh|chị)\b", re.I)
 
 
@@ -52,6 +55,12 @@ class Finding:
 
     def __str__(self) -> str:
         return f"[{'CHẶN' if self.blocking else 'xem lại'}] {self.rule} {self.where}: {self.message}"
+
+
+def _fits(text: str | None, m: MisconceptionSpec) -> bool:
+    """Phép tính sai trong `text` đúng là lỗi `m`. Lỗi không có detector thì chỉ cần sai."""
+    wrong = [c for c in extract_claims(text or "") if verify(c) is False]
+    return bool(wrong) and (m.detector_json is None or any(match_detector(c, m.detector_json.kind) for c in wrong))
 
 
 def audit_bundle(b: Bundle) -> list[Finding]:
@@ -90,6 +99,68 @@ def audit_bundle(b: Bundle) -> list[Finding]:
         if any(len(s.split()) > MAX_WORDS for s in re.split(r"[.?!]", text)):
             warn("A10", where, f"có câu dài hơn {MAX_WORDS} từ")
 
+    def audit_builder(k: KuSpec, mcs: dict[str, MisconceptionSpec]) -> None:
+        rb, where = k.rule_builder, k.ku_id
+        slots = {s.id: {o.id: o.text for o in s.options} for s in rb.slots}
+        if set(re.findall(r"\{(\w+)\}", rb.frame)) != set(slots) or len(slots) != len(rb.slots):
+            return fail("A19", where, "khung câu và các ô không khớp nhau")
+        if any(len(s.options) != len(slots[s.id]) for s in rb.slots):
+            return fail("A19", where, "một ô có hai thẻ trùng mã")
+        combos = {tuple(sorted(zip(slots, c, strict=True))) for c in itertools.product(*slots.values())}
+        picks = [tuple(sorted(o.pick.items())) for o in rb.outcomes]
+        if set(picks) != combos or len(picks) != len(combos):
+            fail("A19", where, f"phải kết luận đủ {len(combos)} cách lắp, mỗi cách một lần")
+        if sum(o.result == "correct" for o in rb.outcomes) != 1:
+            fail("A19", where, "phải có đúng một cách lắp đúng")
+        for o in rb.outcomes:
+            sentence = rb.frame.format(**{s: slots[s].get(v, "") for s, v in o.pick.items() if s in slots})
+            text_ok(where, sentence)
+            if len(sentence) > MAX_QUOTE:
+                fail("A19", where, f"câu lắp xong dài hơn {MAX_QUOTE} chữ")
+            truths = [verify(c) for c in extract_claims(o.check or "")]
+            if o.result == "correct":
+                if truths != [True]:
+                    fail("A19", where, "cách lắp đúng cần `check` là một phép tính đúng")
+            elif o.result != "unclear":
+                mc = mcs.get(o.result)
+                if mc is None or mc.type != "misunderstanding" or mc.ku_id != k.ku_id:
+                    fail("A19", where, f"{o.result} không phải lỗi hiểu sai của phần này")
+                    continue
+                if truths != [False] or not _fits(o.check, mc):
+                    fail("A19", where, f"`check` của {o.result} phải là một phép tính sai đúng kiểu lỗi đó")
+                if mc.ladder is None:
+                    warn("A19", where, f"{o.result} chưa có thang cứu trợ")
+
+    def audit_ladder(m: MisconceptionSpec) -> None:
+        where, lad = m.misconception_id, m.ladder
+        if m.type != "misunderstanding":
+            return fail("A21", where, "thang cứu trợ chỉ dành cho lỗi hiểu sai của bé")
+        for text in (lad.counterexample, lad.right, lad.wrong):
+            text_ok(where, text)
+        for name, text in (("counterexample", lad.counterexample), ("wrong", lad.wrong)):
+            if [verify(c) for c in extract_claims(text)].count(False) != 1 or not _fits(text, m):
+                fail("A21", where, f"`{name}` phải có đúng một phép tính sai, đúng kiểu lỗi này")
+        truths = [verify(c) for c in extract_claims(lad.right)]
+        if not truths or not all(truths):
+            fail("A21", where, "`right` phải kiểm được và đúng")
+
+    def audit_work(m: MisconceptionSpec) -> None:
+        where, w = m.misconception_id, m.work
+        if m.type != "fake_fact":
+            return fail("A22", where, "bài làm trong vở chỉ dành cho câu Bơ nói sai")
+        if w.error_step > len(w.steps):
+            return fail("A22", where, "error_step lớn hơn số bước")
+        for i, text in enumerate(w.steps, 1):
+            text_ok(where, text)
+            if i < w.error_step and any(verify(c) is False for c in extract_claims(text)):
+                fail("A22", where, f"bước {i} đã sai trước error_step")
+            for a, op, b_, total in _WHOLE.findall(text):
+                if (int(a) + int(b_) if op == "+" else int(a) - int(b_)) != int(total):
+                    fail("A22", where, f"bước {i} tính nhầm số tự nhiên")
+        said = [c for c in extract_claims(m.statement) if verify(c) is False]
+        if said and not {str(c) for c in said} & {str(c) for c in extract_claims(w.steps[-1])}:
+            fail("A22", where, "bước cuối phải ra đúng kết quả Bơ nói sai")
+
     for c in b.topic.concepts:
         if sum(k.is_core for k in c.knowledge_units) < 2:
             fail("A2", c.concept_id, "cần ít nhất 2 KU lõi")
@@ -110,6 +181,8 @@ def audit_bundle(b: Bundle) -> list[Finding]:
                 text_ok(k.ku_id, text)
                 if extract_claims(text):
                     fail("A17", k.ku_id, "câu hỏi/gợi ý chứa mệnh đề toán, dễ lộ đáp án")
+            if k.rule_builder:
+                audit_builder(k, mcs)
             if not k.is_core:
                 continue
             if sum(m.ku_id == k.ku_id and m.type == "fake_fact" for m in own) < MIN_FAKE_FACTS_PER_CORE_KU:
@@ -126,6 +199,10 @@ def audit_bundle(b: Bundle) -> list[Finding]:
         text_ok(where, m.statement)
         if m.detector_json and m.detector_json.kind not in DETECTOR_KINDS:
             fail("A16", where, f"detector không hợp lệ: {m.detector_json.kind}")
+        if m.ladder:
+            audit_ladder(m)
+        if m.work:
+            audit_work(m)
         if m.type == "fake_fact":
             claims = [c for c in extract_claims(m.statement) if verify(c) is not None]
             if any(verify(c) is not False for c in claims):
@@ -143,6 +220,9 @@ def audit_bundle(b: Bundle) -> list[Finding]:
             text_ok(where, text)
             if any(child_is_right(c) is False for c in extract_claims(text)):
                 fail("A4", where, f"mệnh đề sai: {text!r}")
+        for word in card.secret_words:
+            if word not in card.rule_text:
+                fail("A20", where, f"chữ mực tàng hình {word!r} không có trong quy tắc")
         if card.reinforce_widget_json and card.reinforce_widget_json.target_shaded > card.reinforce_widget_json.parts:
             fail("A9", where, "tô nhiều hơn số phần")
         if "chờ" in card.source_ref:

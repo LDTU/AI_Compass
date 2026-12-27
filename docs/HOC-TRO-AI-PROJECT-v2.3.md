@@ -2458,6 +2458,7 @@ CREATE TABLE knowledge_units (
   hint_text     TEXT NOT NULL CHECK (char_length(hint_text) <= 200),   -- gợi ý Sổ tay, nói với bé
   parent_prompt TEXT CHECK (char_length(parent_prompt) <= 200),        -- câu bố mẹ hỏi con ở nhà; trống ở nội dung phát hành trước 0.3.0
   claim_kinds_json JSONB NOT NULL DEFAULT '[]' CHECK (jsonb_typeof(claim_kinds_json) = 'array'), -- loại mệnh đề math_check thuộc KU này (§11.2.6)
+  rule_builder_json JSONB,                                              -- Lắp thẻ (§11.6.6): khung câu, các ô và kết luận của từng cách lắp
   is_core       BOOLEAN NOT NULL DEFAULT true,
   order_index   SMALLINT NOT NULL CHECK (order_index BETWEEN 1 AND 5), -- tối đa 5 KU/khái niệm
   UNIQUE (concept_id, code),
@@ -2473,6 +2474,8 @@ CREATE TABLE misconceptions (
   statement     TEXT NOT NULL CHECK (char_length(statement) <= 200),
   detector_json JSONB CHECK (detector_json IS NULL OR detector_json ? 'kind'),
   difficulty    SMALLINT NOT NULL DEFAULT 1 CHECK (difficulty BETWEEN 1 AND 3),
+  ladder_json   JSONB,                                         -- (misunderstanding) phản ví dụ và hai lựa chọn của thang cứu trợ (§11.4.7)
+  work_json     JSONB,                                         -- (fake_fact) bài làm của Bơ theo từng bước để bé chấm (§11.5.5)
   UNIQUE (concept_id, code)
 );
 CREATE INDEX idx_misconceptions_ku ON misconceptions(ku_id);
@@ -2491,6 +2494,7 @@ CREATE TABLE knowledge_cards (
       (reinforce_widget_json->>'parts')::int BETWEEN 1 AND 12
       AND (reinforce_widget_json->>'target_shaded')::int
           BETWEEN 0 AND (reinforce_widget_json->>'parts')::int)),
+  secret_words_json     JSONB NOT NULL DEFAULT '[]' CHECK (jsonb_typeof(secret_words_json) = 'array'), -- chữ viết "mực tàng hình" trong Bí kíp (§11.5.6)
   tts_audio_key         TEXT,                                 -- audio tĩnh dựng sẵn (giọng người dẫn)
   UNIQUE (concept_id, code)
 );
@@ -2546,7 +2550,7 @@ CREATE TABLE sessions (
   phase_step           TEXT NOT NULL DEFAULT 'NONE'
                        CHECK (phase_step IN ('NONE','CHALLENGE_ANNOUNCE','CHALLENGE_ACTIVE','TRUTH_CARD',
                                              'REINFORCE','HINT_REVIEW','QUIZ_ITEM','QUIZ_VERIFY','QUIZ_REPAIR',
-                                             'QUIZ_CARD')),
+                                             'QUIZ_CARD','RULE_REVIEW','TWO_CHOICES')),
   concept_state        TEXT NOT NULL DEFAULT 'NOT_TAUGHT'
                        CHECK (concept_state IN ('NOT_TAUGHT','EXPLAINING','NEEDS_EXAMPLE','TAUGHT_WRONG',
                                                 'GATE_READY','CHALLENGED','CAUGHT','MISSED','REINFORCED')),
@@ -2560,6 +2564,7 @@ CREATE TABLE sessions (
   unclear_streak       SMALLINT NOT NULL DEFAULT 0 CHECK (unclear_streak >= 0),
   silence_streak       SMALLINT NOT NULL DEFAULT 0 CHECK (silence_streak >= 0),
   is_first_challenge   BOOLEAN NOT NULL DEFAULT true,
+  support_json         JSONB NOT NULL DEFAULT '{}' CHECK (jsonb_typeof(support_json) = 'object'), -- Bí kíp đã mở, nấc cứu trợ từng KU, bước Bơ bị bắt lỗi (§11.4.7)
   cost_vnd_accum       NUMERIC(10,2) NOT NULL DEFAULT 0 CHECK (cost_vnd_accum >= 0),
   started_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
   last_turn_at         TIMESTAMPTZ,
@@ -2585,8 +2590,10 @@ CREATE TABLE turns (
   speaker             TEXT NOT NULL CHECK (speaker IN ('kid','bo','system')),
   turn_kind           TEXT NOT NULL CHECK (turn_kind IN ('WARMUP','TEACHING','PHASE_TRANSITION','CHALLENGE_ANNOUNCE',
                                                          'CHALLENGE_ACTIVE','TRUTH_CARD','REINFORCE','QUIZ',
-                                                         'QUIZ_REPAIR','NOTEBOOK_FIX','SUMMARY')),
-  input_mode          TEXT NOT NULL CHECK (input_mode IN ('voice_ptt','text','widget','silence','none')),
+                                                         'QUIZ_REPAIR','NOTEBOOK_FIX','SUMMARY',
+                                                         'RULE_REVIEW','TWO_CHOICES')),
+  input_mode          TEXT NOT NULL CHECK (input_mode IN ('voice_ptt','text','widget','silence','none',
+                                                          'tiles','mark','choice')),   -- bé lắp thẻ, chấm vở, chọn một trong hai
   masked_text         TEXT CHECK (char_length(masked_text) <= 1000),     -- đã qua PII Redactor
   widget_payload_json JSONB CHECK (
     widget_payload_json IS NULL OR (
@@ -2596,7 +2603,8 @@ CREATE TABLE turns (
   action              TEXT CHECK (action IN ('ASK_NAIVE','ASK_EXAMPLE','ECHO_CHECK','UNDERSTOOD','FAKE_FACT',
                                              'CHALLENGE_PROBE','ASK_REPEAT','REDIRECT','REFUSE_HELP','NUDGE',
                                              'SAFETY_REPLY','TRUTH_CARD','REINFORCE_PROMPT','QUIZ_EXPLAIN',
-                                             'QUIZ_REACT','PHASE_INTRO','SUMMARY')),
+                                             'QUIZ_REACT','PHASE_INTRO','SUMMARY',
+                                             'RULE_REVIEW','TWO_CHOICES')),
   stock_line_id       TEXT,
   analyzer_mode       TEXT NOT NULL DEFAULT 'none' CHECK (analyzer_mode IN ('none','sync','async')),
   eval_json           JSONB,                                           -- kết quả Analyzer/math_check; NULL + analyzer_mode='async' = đang chờ chấm
@@ -2625,7 +2633,8 @@ CREATE TABLE student_memory_items (
   evidence_quote   TEXT CHECK (char_length(evidence_quote) <= 200),            -- đã mask PII
   source_turn_id   UUID REFERENCES turns(id) ON DELETE SET NULL,
   updated_by                 TEXT NOT NULL DEFAULT 'analyzer'
-                             CHECK (updated_by IN ('analyzer','math_check','student_notebook_fix','reinforce','quiz_repair')),
+                             CHECK (updated_by IN ('analyzer','math_check','student_notebook_fix','reinforce','quiz_repair',
+                                                   'rule_builder','two_choices')),
   last_session_id            UUID REFERENCES sessions(id) ON DELETE SET NULL, -- phiên dạy gần nhất; gate chỉ tính KU của phiên hiện tại
   source_turn_seq            SMALLINT NOT NULL DEFAULT 0,                     -- upsert đơn điệu: kết quả của lượt cũ không ghi đè lượt mới
   version                    INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1),
@@ -2658,8 +2667,9 @@ CREATE TABLE quiz_attempts (
   id                        UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   session_id                UUID NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
   quiz_item_id              UUID NOT NULL REFERENCES quiz_items(id) ON DELETE RESTRICT,
-  position                  SMALLINT NOT NULL CHECK (position BETWEEN 1 AND 3),
+  position                  SMALLINT NOT NULL CHECK (position BETWEEN 1 AND 6),   -- 1–3 thi lần đầu, còn lại là thi lại
   is_review                 BOOLEAN NOT NULL DEFAULT false,
+  is_retake                 BOOLEAN NOT NULL DEFAULT false,                       -- câu của lượt thi lại (§11.4.8)
   bo_selected_option_id     TEXT NOT NULL CHECK (bo_selected_option_id IN ('A','B','C','D')),
   correct_option_snapshot   TEXT NOT NULL CHECK (correct_option_snapshot IN ('A','B','C','D')),
   content_version_snapshot  TEXT NOT NULL,

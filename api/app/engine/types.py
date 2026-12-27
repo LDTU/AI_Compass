@@ -36,6 +36,8 @@ class Step(StrEnum):
     QUIZ_VERIFY = "QUIZ_VERIFY"
     QUIZ_REPAIR = "QUIZ_REPAIR"
     QUIZ_CARD = "QUIZ_CARD"
+    RULE_REVIEW = "RULE_REVIEW"
+    TWO_CHOICES = "TWO_CHOICES"
 
 
 # ---------- Nội dung tĩnh ----------
@@ -53,6 +55,7 @@ class KnowledgeUnit:
     is_core: bool = True
     order_index: int = 1
     parent_prompt: str | None = None  # nội dung phát hành trước 0.3.0 chưa có
+    rule_builder: Mapping[str, Any] | None = None  # {"frame", "slots", "outcomes"} (§11.6.6)
 
 
 @dataclass(frozen=True)
@@ -64,6 +67,8 @@ class Misconception:
     statement: str
     detector_kind: str | None = None
     difficulty: int = 1
+    ladder: Mapping[str, str] | None = None  # {"counterexample", "right", "wrong"} (§11.4.7)
+    work: Mapping[str, Any] | None = None  # {"problem", "steps", "error_step"} (§11.5.5)
 
 
 @dataclass(frozen=True)
@@ -76,6 +81,7 @@ class KnowledgeCard:
     common_trap: str | None
     source_ref: str
     reinforce_widget: Mapping[str, int] | None = None  # {"parts", "target_shaded"}
+    secret_words: tuple[str, ...] = ()  # chữ "mực tàng hình" trong Bí kíp, là đoạn con của rule_text
 
 
 @dataclass(frozen=True)
