@@ -37,6 +37,7 @@ from app.models import (
     SchoolClass,
     Turn,
 )
+from app.reporting.radar import session_radar
 from app.reporting.reporter import TEMPLATE_VERSION
 from app.services import analyzer_worker as worker
 from app.services import progress, views
@@ -645,7 +646,9 @@ async def verify(app: Container, student_id: UUID, session_id: UUID, item_ref: s
             "remaining_items": snap.remaining_items,
             "state": s.state,
             "phase_step": s.phase_step,
-            "item": views.quiz_item(attempt, snap.concept_of(attempt)),
+            "item": next(
+                i for a, i in zip(views.current_round(snap), views.quiz(snap)["items"], strict=True) if a is attempt
+            ),
         }
 
 
@@ -800,6 +803,9 @@ async def _summary(db: AsyncSession, app: Container, snap: Snapshot) -> dict[str
             "bo_level": progress.bo_level(before | {s.concept_id} if passed else before),
             "level_up": passed and s.concept_id not in before,
         },
+        # Phiên trình diễn không có báo cáo gửi về nhà, nên người xem thấy radar ngay ở màn tổng kết (§21).
+        # Phiên thật không bao giờ gửi phần này xuống màn của bé
+        "demo_radar": await session_radar(db, snap) if s.is_demo else None,
     }
 
 

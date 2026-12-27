@@ -57,6 +57,11 @@ async def list_classes(app: App, who: Teacher):
     return {"classes": await accounts.list_classes(app, who.user_id)}
 
 
+@router.get("/classes/{class_id}/radar")
+async def class_radar(class_id: UUID, app: App, who: Teacher):
+    return await accounts.class_radar(app, who.user_id, class_id)
+
+
 @router.get("/classes/lookup")
 async def lookup_class(invite_code: str, app: App, who: AnyUser):
     app.limiter.hit(f"lookup:{who.user_id}", 20)  # mã lớp ngắn: chặn dò

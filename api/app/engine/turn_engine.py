@@ -451,7 +451,7 @@ def _read_back(item: MemoryItem, seq: int) -> list[Line]:
     if not quote:
         return []
     when = "Lúc nãy " if item.source_turn_seq < seq else ""
-    return [Line("template", text=f"{when}Bơ ghi vào vở là: “{quote}”.")]
+    return [Line("template", text=f"{when}Bơ ghi vào vở là: “{quote.rstrip(' .')}”.")]
 
 
 # --------------------------------------------------------------------------------------------------

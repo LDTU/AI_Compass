@@ -10,12 +10,17 @@ from app.models import SafetyEvent
 from app.services import views
 from app.services.state import Snapshot
 
-TEMPLATE_VERSION = "report-v3"
+TEMPLATE_VERSION = "report-v4"
 FORBIDDEN_PHRASES = ("điểm kém", "thành thạo 100%", "yếu", "chẩn đoán", "kém cỏi")
 HELPLINE = "Tổng đài quốc gia bảo vệ trẻ em 111 (miễn phí, 24/7)"
 
 
-def build_report(snap: Snapshot, lesson: dict[str, Any] | None, safety: list[SafetyEvent]) -> dict[str, Any]:
+def build_report(
+    snap: Snapshot,
+    lesson: dict[str, Any] | None,
+    safety: list[SafetyEvent],
+    radar: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
     s, concept, ch = snap.session, snap.concept, snap.challenge
     core = [concept.ku(k) for k in concept.core_ku_ids]
     status = {k.id: snap.memory[k.id].status if k.id in snap.memory else "not_taught" for k in core if k}
@@ -39,6 +44,7 @@ def build_report(snap: Snapshot, lesson: dict[str, Any] | None, safety: list[Saf
         },
         "strengths": [f"Con đã giảng cho Bơ hiểu: {k.title.lower()}" for k in core if k and status[k.id] == CORRECT],
         "needs_practice": [f"Nên cùng con ôn thêm: {k.title.lower()}" for k in fuzzy],
+        "radar": radar or [],
         "mix_ups": _mix_ups(snap),
         "fixed_in_session": _fixed(snap),
         "ai_check_counts": {

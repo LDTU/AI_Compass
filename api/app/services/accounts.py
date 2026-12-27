@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import secrets
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
@@ -174,6 +175,16 @@ async def list_classes(app: Container, teacher_id: UUID) -> list[dict[str, Any]]
             members = await db.scalars(select(ClassMember.student_id).where(ClassMember.class_id == row.id))
             out.append(_class_view(row, len(members.all())))
         return out
+
+
+async def class_radar(app: Container, teacher_id: UUID, class_id: UUID) -> dict[str, Any]:
+    from app.reporting import radar
+
+    async with app.sessionmaker() as db:
+        row = await db.get(SchoolClass, class_id)
+        if row is None or row.teacher_id != teacher_id:
+            raise ApiError("NOT_FOUND")
+        return await radar.class_radar(db, row, datetime.now(UTC))
 
 
 def _class_view(row: SchoolClass, size: int) -> dict[str, Any]:

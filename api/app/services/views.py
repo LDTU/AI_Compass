@@ -138,10 +138,13 @@ def can_skip_reinforce(snap: Snapshot) -> bool:
     return bool(snap.challenge and snap.challenge.reinforce_attempts)
 
 
-def quiz(snap: Snapshot) -> dict[str, Any]:
+def current_round(snap: Snapshot) -> list[QuizAttempt]:
     """Vòng thi đang diễn ra: vòng thi lại chỉ gồm câu thi lại."""
-    again = [a for a in snap.attempts if a.is_retake]
-    return {"items": [{**quiz_item(a, snap.concept_of(a)), "position": n} for n, a in enumerate(again or snap.attempts, 1)]}
+    return [a for a in snap.attempts if a.is_retake] or snap.attempts
+
+
+def quiz(snap: Snapshot) -> dict[str, Any]:
+    return {"items": [{**quiz_item(a, snap.concept_of(a)), "position": n} for n, a in enumerate(current_round(snap), 1)]}
 
 
 def quiz_item(attempt: QuizAttempt, concept: Concept) -> dict[str, Any]:
