@@ -13,6 +13,7 @@ import { rememberOpen } from "@/lib/open-options";
 import { topics as topicsSchema, truthCard, type TruthCardData } from "@/lib/schemas";
 import { useRole } from "@/lib/use-auth";
 import { Bo } from "../bo/Bo";
+import { Icon } from "../ui/Icon";
 import { Button, Notice, Sheet } from "../ui/ui";
 import { StaticBar } from "./FractionBar";
 import { NoteBadge } from "./Notebook";
@@ -34,8 +35,8 @@ export function PickScreen() {
   const router = useRouter();
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
-  const [conflict, setConflict] = useState<{ wanted: OpenOptions; code: string; name: string; card: TruthCardData | null } | null>(null);
-  const [correcting, setCorrecting] = useState(false);
+  const [conflict, setConflict] = useState<{ wanted: OpenOptions; code: string; name: string; cards: TruthCardData[] } | null>(null);
+  const [seen, setSeen] = useState(-1); // đang xem thẻ thứ mấy của bài cũ; -1 là còn ở hộp thoại
   const lesson = useAssigned();
   const { data, isError, refetch } = useQuery({ queryKey: ["topics", auth?.profile.user_id], queryFn: () => get(topicsSchema, "/topics?grade=4"), enabled: !!auth, staleTime: 0 });
   if (!auth) return null;
@@ -53,21 +54,23 @@ export function PickScreen() {
     } catch (error) {
       setBusy(false);
       if (error instanceof ApiError && ["PAUSED_CONFLICT", "SESSION_OPEN_OTHER_CONCEPT"].includes(error.code)) {
-        setConflict({ wanted: options, code: String(error.details.concept_code), name: String(error.details.concept_name), card: truthCard.safeParse(error.details.truth_card).data ?? null });
+        setConflict({ wanted: options, code: String(error.details.concept_code), name: String(error.details.concept_name), cards: [error.details.truth_card, ...((error.details.more_cards as unknown[] | undefined) ?? [])].flatMap((c) => truthCard.safeParse(c).data ?? []) });
       } else setProblem(whyNot(error));
     }
   }
   function startOver() {
     if (conflict) void open({ ...conflict.wanted, replace_paused: true });
     setConflict(null);
-    setCorrecting(false);
+    setSeen(-1);
   }
   const input_mode = voice ? "voice_ptt" : "text";
   const topic = data?.topics[0];
+  const level = data?.bo_level ?? 1;
   const { assigned, others } = splitAssigned(topic?.concepts ?? [], lesson);
 
   // Bài cũ dừng lúc Bơ còn nói sai: bỏ bài đó thì vẫn phải thấy điều đúng trước
-  if (correcting && conflict?.card) return <CardPage card={conflict.card} onAck={startOver} />;
+  const card = conflict?.cards[seen];
+  if (conflict && card) return <CardPage key={seen} card={card} onAck={() => (seen + 1 < conflict.cards.length ? setSeen(seen + 1) : startOver())} />;
   return (
     <main className="paper-grid min-h-dvh px-4 py-6 text-kid">
       <div className="mx-auto flex max-w-3xl flex-col gap-6">
@@ -76,6 +79,7 @@ export function PickScreen() {
           <div className="mb-3 rounded-bubble rounded-bl-tail bg-bo-100 px-5 py-3">
             <p className="font-semibold">{t.hello(auth.profile.nickname)}</p>
             <h1 className="text-2xl sm:text-3xl">{t.title}</h1>
+            {level > 1 && <p className="mt-1 flex items-center gap-1.5 font-bold text-bo-800"><Icon name="star" className="size-5" /> {vi.exam.level(level, vi.exam.levels[level - 1] ?? vi.exam.levels.at(-1)!)}</p>}
           </div>
         </header>
         {topic?.is_draft && <Notice>{t.draft}</Notice>}
@@ -101,7 +105,10 @@ export function PickScreen() {
                     <span className="flex flex-col gap-2">
                       {(PICTURE[c.code] ?? [[1, 2]]).map(([n, d]) => <StaticBar key={`${n}/${d}`} n={n} d={d} tone="bg-bo-600" />)}
                     </span>
-                    <span className="font-display text-2xl font-bold leading-tight">{c.name}</span>
+                    <span className="font-display text-2xl font-bold leading-tight">
+                      {c.name}
+                      {c.passed && <span className="mt-1 flex items-center gap-1.5 font-body text-kid text-seed-800"><Icon name="star" className="size-5" /> {vi.exam.sticker}</span>}
+                    </span>
                     {c.practice_level && <span className="col-start-2 sm:col-start-3"><NoteBadge display={c.practice_level} /></span>}
                   </button>
                 </li>
@@ -109,13 +116,13 @@ export function PickScreen() {
             </ul>
           </section>
         ))}
-        {DEMO && !!topic?.concepts.length && <Button tone="paper" icon="search" isDisabled={busy} onPress={() => void open({ concept_code: "so-sanh-phan-so", input_mode, demo: true })}>{t.demo}</Button>}
+        {DEMO && !!topic?.concepts.length && <Button tone="paper" icon="search" isDisabled={busy} onPress={() => void open({ concept_code: "phep-cong-phan-so", input_mode, demo: true, demo_from: "teaching" })}>{t.demo}</Button>}
         <Button tone="quiet" className="self-center" onPress={() => setAuth(null)}>{t.leave}</Button>
       </div>
-      <Sheet open={!!conflict && !correcting} title={conflict ? t.paused(conflict.name) : ""} onClose={() => setConflict(null)}>
+      <Sheet open={!!conflict} title={conflict ? t.paused(conflict.name) : ""} onClose={() => setConflict(null)}>
         <p className="text-kid">{t.pausedBody}</p>
         <Button onPress={() => { setConflict(null); if (conflict) void open({ concept_code: conflict.code, input_mode }); }}>{t.continue}</Button>
-        <Button tone="paper" onPress={() => (conflict?.card ? setCorrecting(true) : startOver())}>{t.replace}</Button>
+        <Button tone="paper" onPress={() => (conflict?.cards.length ? setSeen(0) : startOver())}>{t.replace}</Button>
       </Sheet>
     </main>
   );

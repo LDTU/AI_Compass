@@ -9,6 +9,7 @@ import { lessonLink } from "@/lib/assigned";
 import { schoolClass, topics as topicsSchema } from "@/lib/schemas";
 import { useRole } from "@/lib/use-auth";
 import { Button, Notice } from "../ui/ui";
+import { ClassRadar } from "./ClassRadar";
 import { Card, Field, goTo, Page, Problem } from "./ui";
 
 const t = adult.teacher;
@@ -39,6 +40,7 @@ export function Teacher() {
             <p>{t.code} <strong className="ml-1 font-display text-3xl tracking-wider">{c.invite_code}</strong></p>
           </div>
           <Invite className={c.name} code={c.invite_code} teacher={me.profile.nickname} lessons={lessons} />
+          <ClassRadar classId={c.class_id} />
         </Card>
       ))}
       <Card>

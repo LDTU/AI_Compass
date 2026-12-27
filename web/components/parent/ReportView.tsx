@@ -5,6 +5,7 @@ import type { Change } from "@/lib/report";
 import type { Report } from "@/lib/schemas";
 import { NoteBadge } from "../learn/Notebook";
 import { MathText, Notice } from "../ui/ui";
+import { Radar } from "./Radar";
 import { Card, shortDay } from "./ui";
 
 const t = adult.report;
@@ -12,7 +13,9 @@ const t = adult.report;
 /** Đọc trong một phút: kết luận trước, chi tiết sau. `when` in lại ngày học vì ô chọn buổi có thể không hiện hoặc bị tên bài dài che. */
 export function ReportView({ content: c, disclaimer, when, change }: { content: NonNullable<Report["content"]>; disclaimer: string; when?: string; change?: Change | null }) {
   const { accurate, total } = c.ai_check_skill.quiz_verification;
-  const [fixed, mixUps] = [c.fixed_in_session ?? [], c.mix_ups ?? []];
+  // Báo cáo cũ chưa có radar: vẫn hiện hai mục trước đây
+  const radar = c.radar ?? [];
+  const [fixed, mixUps] = radar.length ? [[], []] : [c.fixed_in_session ?? [], c.mix_ups ?? []];
   return (
     <article className="flex flex-col gap-5">
       {c.safety_notice && (
@@ -53,6 +56,13 @@ export function ReportView({ content: c, disclaimer, when, change }: { content: 
         )}
         <p className="font-semibold"><MathText>{c.suggested_next}</MathText></p>
       </Card>
+      {radar.length > 0 && (
+        <Card className="flex flex-col gap-3">
+          <h2 className="text-xl">{adult.radar.title}</h2>
+          <Radar spots={radar} />
+          <p className="text-ink-soft">{t.maybe}</p>
+        </Card>
+      )}
       <Card className="flex flex-col gap-2">
         <h2 className="text-xl">{t.aiCheck}</h2>
         <p>{CHALLENGE_TEXT[c.ai_check_skill.challenge] ?? CHALLENGE_TEXT.na}</p>

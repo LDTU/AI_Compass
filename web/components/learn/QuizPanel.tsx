@@ -15,7 +15,7 @@ export function QuizSheet({ item, total }: { item: QuizItemData; total: number }
       <div className="flex flex-col gap-2 px-4 pt-3 pb-4">
         <p className="flex flex-wrap justify-between gap-x-3 font-semibold text-ink-soft">
           <span>{t.of(item.position, total)}</span>
-          {item.is_review && <span>{t.review}</span>}
+          {(item.is_retake || item.is_review) && <span>{item.is_retake ? vi.exam.retaking : t.review}</span>}
         </p>
         <h2 className="font-body text-2xl font-bold leading-snug">
           <MathText>{item.question_text}</MathText>

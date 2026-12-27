@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useEffect, useSyncExternalStore } from "react";
 import { vi } from "@/copy/vi";
@@ -8,7 +9,10 @@ import { speak, speakBlob, stopSpeaking, useTalk } from "@/lib/audio";
 import { readFinished, resetLearn, type Finished } from "@/lib/learn-store";
 import { Bo } from "../bo/Bo";
 import { Button, focusHere } from "../ui/ui";
+import { LevelBadge } from "./Extras";
 import { Notebook } from "./Notebook";
+
+const Radar = dynamic(() => import("../parent/Radar").then((m) => m.Radar), { ssr: false });
 
 let cached: Finished | null | undefined;
 const snapshot = () => (cached === undefined ? (cached = readFinished()) : cached);
@@ -36,8 +40,9 @@ export function DoneScreen() {
           <h1 ref={focusHere} tabIndex={-1} className="text-3xl outline-none">{t.title}</h1>
           <div className="flex flex-col gap-1 rounded-bubble bg-bo-100 px-5 py-3 text-balance text-bubble font-semibold leading-normal">
             <p>{summary.text}</p>
-            {summary.quiz.total > 0 && <p>{t.quiz(summary.quiz.bo_correct, summary.quiz.total)}</p>}
+            {summary.quiz.total > 0 && <p>{vi.exam.score(summary.quiz.bo_correct, summary.quiz.total)}</p>}
           </div>
+          {summary.exam.passed && <LevelBadge level={summary.exam.bo_level} />}
         </header>
         {summary.ai_lesson && (
           <section className="rounded-card border-[3px] border-detective-600 bg-detective-50 p-5">
@@ -50,6 +55,12 @@ export function DoneScreen() {
           <Notebook notes={summary.notebook} />
           <p className="mt-2 rounded-bubble bg-bo-100 px-5 py-3 text-bubble font-semibold leading-normal">{summary.closing.text}</p>
         </section>
+        {summary.demo_radar && summary.demo_radar.length > 0 && (
+          <section className="rounded-card border-2 border-line bg-white p-5">
+            <h2 className="mb-2 text-2xl">{t.radar}</h2>
+            <Radar spots={summary.demo_radar} />
+          </section>
+        )}
       </div>
       {/* Lối ra luôn ở chân màn, bé không phải cuộn đi tìm */}
       <footer className="sticky bottom-0 border-t-2 border-line bg-bg px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">

@@ -16,6 +16,26 @@ export const sampleReport: NonNullable<Report["content"]> = {
   },
   strengths: [],
   needs_practice: [],
+  radar: [
+    {
+      title: "So sánh hai phân số cùng tử số",
+      heard: "Khi tử số giống nhau, mẫu số lớn hơn thì phân số lớn hơn.",
+      quote: "1/8 lớn hơn 1/4 vì 8 lớn hơn 4",
+      by_tiles: false,
+      truth: "Hai phân số có cùng tử số: phân số có mẫu số lớn hơn thì bé hơn.",
+      fixed: true,
+      learn_together: false,
+    },
+    {
+      title: "Nêu được ví dụ so sánh đúng",
+      heard: "Phân số nào có các chữ số to hơn thì phân số đó lớn hơn.",
+      quote: null,
+      by_tiles: false,
+      truth: "Trước khi so sánh, xem hai phân số cùng mẫu số hay cùng tử số để chọn cách làm.",
+      fixed: false,
+      learn_together: false,
+    },
+  ],
   mix_ups: [
     {
       title: "Nêu được ví dụ so sánh đúng",

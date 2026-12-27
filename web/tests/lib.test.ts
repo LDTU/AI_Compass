@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi as mock } from "vitest";
 import { crash, lost } from "@/copy/crash";
-import { demoLine } from "@/copy/demo";
+import { demoLines } from "@/copy/demo";
 import * as parent from "@/copy/parent";
 import { shared } from "@/copy/shared";
 import * as site from "@/copy/site";
@@ -126,7 +126,10 @@ describe("chữ trên giao diện", () => {
   });
 });
 
-it("câu mẫu của phím Alt+1 đúng là câu trong runbook", () => expect(readFileSync("../docs/runbook-demo.md", "utf8")).toContain(demoLine));
+it("hai câu mẫu của phím Alt+1 đúng là câu trong runbook", () => {
+  const book = readFileSync("../docs/runbook-demo.md", "utf8");
+  for (const line of Object.values(demoLines)) expect(book).toContain(line);
+});
 
 describe("trang đầu chỉ dùng câu chữ đã có trong nội dung bài", () => {
   const content = ["toan4-phan-so/knowledge_cards", "toan4-phan-so/concepts", "toan4-phan-so/misconceptions", "stock_lines"]

@@ -88,8 +88,9 @@ test("phiên trình diễn, máy còn đang hỏi micro: Alt+1 chuyển thẳng 
     await expect(box).toBeFocused({ timeout: 300 });
   }).toPass();
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(box).toHaveValue(/^Cộng hai tử số thôi/);
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("heading", { name: "Thẻ Sự Thật" })).toBeVisible();
+  await expect(box).toHaveValue("");
 });
 
 test.describe("mở trong Zalo", () => {

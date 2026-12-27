@@ -159,6 +159,34 @@ export const adult = {
     quotes: "Lời con giảng cho Bơ",
   },
 
+  radar: {
+    title: "Radar chỗ hay nhầm",
+    said: "Con nói:",
+    built: "Con lắp thẻ thành:",
+    heard: "Kiểu nhầm hay gặp:",
+    truth: "Điều đúng là:",
+    fixed: "Con đã tự sửa",
+    still: "Cuối buổi vẫn còn nhầm",
+    together: "Nên học cùng con phần này",
+    togetherWhy: "Con đã qua đủ ba bước gợi ý mới tới được điều đúng. Bố mẹ hỏi con vài phút bằng đồ vật thật nhé.",
+    none: "Buổi này không có chỗ nào con dạy nhầm.",
+  },
+
+  classRadar: {
+    title: "Cả lớp hay nhầm ở đâu",
+    open: "Xem radar của lớp",
+    close: "Ẩn radar",
+    loading: "Đang gom số liệu của lớp…",
+    lead: (days: number, students: number, members: number) => `${students} trong ${members} em có gia đình đồng ý chia sẻ và đã học trong ${days} ngày qua.`,
+    few: (n: number) => `Cần ít nhất ${n} em có gia đình đồng ý chia sẻ và đã học thì radar mới hiện. Ít hơn thì dễ đoán ra là em nào.`,
+    lesson: (name: string, n: number) => `${name}: ${n} em đã học`,
+    lessonFew: (name: string) => `${name}: chưa đủ em học để hiện số`,
+    part: (n: number, all: number) => `${n} trong ${all} em từng dạy nhầm phần này`,
+    still: (n: number | null, small: number) => (n === null ? `dưới ${small} em cuối buổi vẫn còn nhầm` : n ? `${n} em cuối buổi vẫn còn nhầm` : "các em đều đã sửa được trong buổi"),
+    clear: "Chưa có phần nào từ 3 em trở lên cùng nhầm.",
+    small: "Có phần dưới 3 em nhầm, không hiện để tránh đoán ra là em nào.",
+  },
+
   teacher: {
     title: "Lớp của bạn",
     empty: "Bạn chưa có lớp nào. Tạo lớp để lấy mã gửi phụ huynh.",
@@ -187,6 +215,6 @@ ${o.lesson ? `Mời các con học bài “${o.lesson}”, bài lớp vừa họ
 Nếu muốn cho giáo viên xem tiến độ của con, chọn mục “Chia sẻ tiến độ với giáo viên” và nhập mã lớp ${o.code}. Tên người nhận hiện ra phải là ${o.teacher}. Không chia sẻ thì con vẫn học bình thường.
 
 Ứng dụng đang trong giai đoạn thử nghiệm. Giọng nói của con không bị lưu lại, báo cáo sau buổi học không chấm điểm.`,
-    note: "Gửi mã lớp cho phụ huynh. Bảng tiến độ chỉ gồm học sinh có phụ huynh và chính em đồng ý chia sẻ với bạn. Trong giai đoạn thử nghiệm, đội Học Trò AI xuất bảng và gửi cho bạn dưới dạng tệp có mật khẩu.",
+    note: "Gửi mã lớp cho phụ huynh. Radar và bảng tiến độ chỉ gồm học sinh có phụ huynh và chính em đồng ý chia sẻ với bạn; radar không có tên và không có lời của em nào. Trong giai đoạn thử nghiệm, đội Học Trò AI xuất bảng và gửi cho bạn dưới dạng tệp có mật khẩu.",
   },
 };
