@@ -56,7 +56,7 @@ const HUMS = 8; // FILLER_01…08 trong content/stock_lines.yaml
 /** "Để Bơ nghĩ xíu…" trong lúc nghe và nghĩ. Chỉ có tiếng, chữ trên màn là "Bơ đang nghĩ…". Bơ trả lời ngay thì thôi. */
 export function hum(): void {
   const before = stops;
-  const src = resolve(`/audio/stock/bo_v1/FILLER_0${1 + Math.floor(Math.random() * HUMS)}.mp3`);
+  const src = resolve(`/audio/stock/bo_v2/FILLER_0${1 + Math.floor(Math.random() * HUMS)}.mp3`);
   setTimeout(async () => {
     if ((await src) && before === stops && !running && !useTalk.getState().muted) {
       queue.push({ text: "", src });

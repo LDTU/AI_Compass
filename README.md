@@ -27,7 +27,7 @@ docker compose up --build
 
 Mở <http://localhost:3000>, tạo tài khoản phụ huynh, thêm hồ sơ con, đồng ý, rồi đưa máy cho con. Mặc định chạy với LLM giả lập: không cần khóa API, không tốn tiền, nhưng Bơ nhận ra ít cách diễn đạt.
 
-**Nói với Bơ:** đồng ý mục "Nói chuyện bằng giọng" (cả bố mẹ và con), vào học rồi giữ nút micro. Tiếng nói được đổi thành chữ ngay trên máy chủ, không gửi đi đâu và không lưu. Bơ cũng nói bằng tiếng, tổng hợp ngay trên máy chủ. Mở bằng điện thoại thì trang phải là `https`, trình duyệt mới cho dùng micro (Codespaces có sẵn).
+**Nói với Bơ:** đồng ý mục "Nói chuyện bằng giọng" (cả bố mẹ và con), vào học rồi giữ nút micro. Tiếng nói được đổi thành chữ ngay trên máy chủ, không gửi đi đâu và không lưu. Bơ cũng nói bằng tiếng, tổng hợp ngay trên máy chủ. Máy có GPU NVIDIA thì bật giọng riêng của Bơ bằng hai dòng `COMPOSE_PROFILES`, `BO_VOICE_URL` trong `.env` (image khoảng 8 GB); không bật thì những câu Bơ tự nghĩ ra dùng giọng Piper. Mở bằng điện thoại thì trang phải là `https`, trình duyệt mới cho dùng micro (Codespaces có sẵn).
 
 Muốn có tài khoản giáo viên thì đặt `TEACHER_INVITE_CODE` trong `.env` rồi nhập mã đó khi đăng ký.
 
@@ -117,11 +117,11 @@ uv run --env-file ../.env python ../scripts/purge_old_text.py --apply
 - [ ] Chỉ định người phụ trách an toàn trẻ em và điền vào [safeguarding-runbook](docs/safeguarding-runbook.md).
 - [ ] Hoàn tất [DPIA](docs/privacy-dpia.md), rà bản gốc các văn bản pháp luật ở plan §15.1 cùng cố vấn.
 - [ ] Đo phần nghe trên 30–50 câu của trẻ thật: `uv run python ../scripts/voice_spike_eval.py --provider local --samples <thư mục>` (ngưỡng 85% cụm phân số).
-- [ ] Nghe thử giọng Bơ và Thẻ Sự Thật cùng vài bé rồi chốt. Đổi cao độ, tốc độ trong `api/app/voice/speaker.py` thì tăng `VERSION` và chạy lại `uv run python ../scripts/build_stock_tts.py --provider local`.
+- [ ] Nghe thử giọng Bơ và Thẻ Sự Thật cùng vài bé rồi chốt. Đổi cao độ, tốc độ trong `api/app/voice/speaker.py` thì chạy `docker run --rm --gpus all -p 127.0.0.1:8001:8001 hoctroai-voice` (dựng image bằng `docker compose --profile gpu build voice`), rồi `uv run python ../scripts/build_stock_tts.py --provider local --bo-voice-url http://127.0.0.1:8001`; đổi model hay cách đọc thì tăng cả `VERSION`.
 - [ ] `APP_ENV=prod`, `ALLOW_DRAFT_CONTENT=false`. Ở chế độ này server từ chối khởi động nếu còn bật nội dung nháp hoặc LLM giả lập, và `seed_content.py` không nhận bản nháp.
 - [ ] Đặt proxy TLS trước cổng 3000 và để nó gửi `X-Forwarded-For`; không mở thẳng cổng 3000 hay 8000 ra Internet.
 - [ ] Hẹn giờ sao lưu cơ sở dữ liệu và **thử khôi phục một lần** ([cách làm](docs/incident-runbook.md#sao-lưu-và-khôi-phục)).
 
 ## Ghi công
 
-Bơ nghe bằng model Zipformer [`zzasdf/viet_iter3_pseudo_label`](https://huggingface.co/zzasdf/viet_iter3_pseudo_label) (Apache-2.0), chạy bằng [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache-2.0). Bơ nói bằng giọng [Piper](https://huggingface.co/rhasspy/piper-voices/tree/main/vi/vi_VN/vais1000/medium) `vi_VN-vais1000-medium`, học từ bộ tiếng nói VAIS-1000 (CC BY 4.0) trên nền Hi-Fi TTS (CC BY 4.0), đã đổi cao độ và tốc độ.
+Bơ nghe bằng model Zipformer [`zzasdf/viet_iter3_pseudo_label`](https://huggingface.co/zzasdf/viet_iter3_pseudo_label) (Apache-2.0), chạy bằng [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache-2.0). Bơ nói bằng [VieNeu-TTS v3 Turbo](https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Turbo) của Phạm Nguyễn Ngọc Bảo (Apache-2.0), giọng Trúc Ly, kèm [MOSS-Audio-Tokenizer-Nano](https://huggingface.co/OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano) (Apache-2.0). Thẻ Sự Thật và giọng dự phòng của Bơ dùng [Piper](https://huggingface.co/rhasspy/piper-voices/tree/main/vi/vi_VN/vais1000/medium) `vi_VN-vais1000-medium`, học từ bộ tiếng nói VAIS-1000 (CC BY 4.0) trên nền Hi-Fi TTS (CC BY 4.0). Các giọng đều đã đổi cao độ và tốc độ.

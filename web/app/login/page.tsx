@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import { site } from "@/copy/site";
-import { Suspense } from "react";
-import { AuthForm } from "@/components/parent/AuthForm";
+import { Queries } from "@/components/Queries";
+import { Door } from "@/components/parent/Door";
 
 export const metadata: Metadata = { title: site.pages.login };
 
 export default function Page() {
   return (
-    <Suspense>
-      <AuthForm mode="login" />
-    </Suspense>
+    <Queries>
+      <Door mode="login" />
+    </Queries>
   );
 }

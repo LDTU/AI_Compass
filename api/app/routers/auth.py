@@ -5,8 +5,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Body, Request
 
-from app.core.errors import ApiError
-from app.routers.deps import AnyUser, App, Parent, Teacher, client_ip, principal
+from app.routers.deps import AnyUser, App, Household, Parent, Teacher, client_ip, household
 from app.routers.schemas import ChildBody, ClassBody, GrantBody, JoinClassBody, LoginBody, RegisterBody, RevokeBody
 from app.services import accounts, consents
 
@@ -17,7 +16,14 @@ router = APIRouter()
 async def register(body: RegisterBody, app: App, request: Request):
     app.limiter.hit(f"register:{client_ip(request)}", 10, 3600)
     return await accounts.register(
-        app, body.role, body.login_id, body.password, body.nickname, body.real_name, body.teacher_invite_code
+        app,
+        body.role,
+        body.login_id,
+        body.password,
+        body.nickname,
+        body.real_name,
+        body.teacher_invite_code,
+        body.remember,
     )
 
 
@@ -27,12 +33,18 @@ async def login(body: LoginBody, app: App, request: Request):
     if body.grant_type == "password":
         # Dò mật khẩu một tài khoản từ nhiều IP. Băm để login không nằm lại trong bộ nhớ
         app.limiter.hit(f"account:{app.security.login_hmac(body.login_id or '').hex()}", 20, 900)
-        return await accounts.login(app, body.login_id or "", body.password or "")
-    parent = await principal(request, app)
-    if parent.role != "parent":
-        raise ApiError("FORBIDDEN_ROLE")
+        return await accounts.login(app, body.login_id or "", body.password or "", body.remember)
+    who = await household(request, app)
+    if body.grant_type == "unlock":
+        app.limiter.hit(f"unlock:{who.user_id}", 20, 900)
+        return await accounts.unlock(app, who.user_id, body.password or "")
     app.limiter.hit(f"pin:{body.student_id}", 5)  # PIN 4 số: chặn dò
-    return await accounts.child_login(app, parent.user_id, body.student_id, body.pin)
+    return await accounts.child_login(app, who.user_id, body.student_id, body.pin)
+
+
+@router.get("/auth/profiles")
+async def profiles(app: App, who: Household):
+    return {"students": await accounts.list_profiles(app, who.user_id)}
 
 
 @router.post("/students", status_code=201)

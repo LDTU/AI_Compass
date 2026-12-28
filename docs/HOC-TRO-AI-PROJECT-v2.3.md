@@ -2005,12 +2005,13 @@ class VoiceProvider(Protocol):
 
 Provider được chọn qua biến môi trường `VOICE_PROVIDER` (quyết định Q1 sau Voice Spike).
 
-**`VOICE_PROVIDER=local` (bản đang dùng để thử).** Hai model chạy bằng `sherpa-onnx` trên CPU ngay trong API, tải bằng `scripts/fetch_voice_models.py` (ghim địa chỉ và mã SHA-256; Docker tải lúc build). **Tiếng của bé không gửi cho bên thứ ba**, chi phí mỗi phút và mỗi ký tự bằng 0.
+**`VOICE_PROVIDER=local` (bản đang dùng để thử).** Phần nghe và giọng Piper chạy bằng `sherpa-onnx` trên CPU ngay trong API, tải bằng `scripts/fetch_voice_models.py` (ghim địa chỉ và mã SHA-256; Docker tải lúc build). Giọng riêng của Bơ là dịch vụ `voice/` chạy trên GPU của chính máy chủ này, model ghim đúng commit, lúc chạy không ra Internet. **Tiếng của bé không gửi cho bên thứ ba**, chi phí mỗi phút và mỗi ký tự bằng 0.
 
 | Phần | Model | Giấy phép ghi ở trang gốc (25/12/2026) |
 |---|---|---|
 | Nghe | Zipformer 68M `zzasdf/viet_iter3_pseudo_label`, bản int8 (77 MB) | Apache-2.0 |
-| Nói | Piper `vi_VN-vais1000-medium` (63 MB), học từ VAIS-1000 trên nền Hi-Fi TTS | CC BY 4.0, phải ghi công (trang Dữ liệu của con, README) |
+| Nói: Bơ | VieNeu-TTS v3 Turbo, giọng Trúc Ly (`pnnbao-ump/VieNeu-TTS-v3-Turbo`), kèm `OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano` | Apache-2.0 |
+| Nói: Thẻ Sự Thật, và Bơ khi dịch vụ `voice/` không trả lời | Piper `vi_VN-vais1000-medium` (63 MB), học từ VAIS-1000 trên nền Hi-Fi TTS | CC BY 4.0, phải ghi công (trang Dữ liệu của con, README) |
 | Phiên âm | `lexicon-vi.txt` của sherpa-onnx | Apache-2.0; nhờ bảng này mà không cần espeak-ng (GPL) |
 
 Model nghe dùng trước đó (`hynt/Zipformer-30M-RNNT-6000h`) ghi CC BY-NC-ND 4.0, tức cấm dùng thương mại, nên đã bỏ.
@@ -2024,10 +2025,11 @@ Model nghe dùng trước đó (`hynt/Zipformer-30M-RNNT-6000h`) ghi CC BY-NC-ND
 **Nói:**
 
 1. `voice/spoken.py` đổi chữ trên màn thành lời đọc bằng luật: `1/4` → "một phần tư", `>` → "lớn hơn", `111` → "một một một", "AI" → "ây ai".
-2. Bơ nâng cao độ 1,12 lần (chủ dự án nghe ba mức 1,12, 1,22, 1,32 rồi chọn); nâng nhiều hơn thì giống nhân vật hoạt hình nhưng dễ méo thanh; Thẻ Sự Thật trầm và chậm hơn (0,94) để nghe ra là người khác nói.
+2. Bơ nói bằng giọng Trúc Ly nâng cao độ và âm sắc 1,20 lần cho ra tiếng bé, nhịp 0,95 so với giọng gốc (28/12/2026: chủ dự án nghe các mẫu, chọn giọng này và muốn chậm hơn mẫu một chút; mẫu có nhịp 1,06). Địa chỉ dịch vụ đặt ở `BO_VOICE_URL`. Dịch vụ tắt, quá 4 giây, hoặc trả tiếng dài ngắn bất thường so với số âm tiết thì câu đó dùng Piper nâng cao độ 1,12; dịch vụ hỏng thì API nghỉ 30 giây mới hỏi lại, để bé không phải chờ ở từng câu. Thẻ Sự Thật luôn là Piper trầm và chậm hơn (0,94) để nghe ra là người khác nói.
 3. Âm tiết không có trong bảng: biệt danh lạ đọc thành "bạn nhỏ"; từ lạ nằm trong lời bé được trích ("ok") thì thay phần trích bằng "như vậy" rồi đọc phần còn lại; từ lạ ở chỗ khác thì cả câu chỉ hiện chữ, không đọc thiếu từ. Từ đó không vào log.
-4. Mỗi câu mất khoảng 0,3 giây trên một nhân CPU; cả hai model chiếm khoảng 700 MB RAM của API. Thời gian này không tính vào hạn 4 giây của LLM Speaker.
-5. Hai câu ghép riêng cho từng bé nằm ngoài SSE: lời Bơ giải thích đáp án quiz và câu tổng kết. Client lấy tiếng bằng `GET /sessions/{id}/voice/{line}` (`line` là mã câu quiz hoặc `summary`). Server tự lấy chữ từ phiên, trả `audio/mpeg` hoặc `204` khi không đọc được hay hết ngân sách; chữ vẫn hiện ngay, không chờ tiếng.
+4. Mỗi câu của Bơ mất 0,3–0,8 giây trên GPU (đo trên RTX 5880 đang có việc khác), chiếm khoảng 650 MB VRAM. Piper mất khoảng 0,3 giây trên một nhân CPU; phần nghe và Piper chiếm khoảng 700 MB RAM của API. Thời gian này không tính vào hạn 4 giây của LLM Speaker.
+5. Tiếng dựng sẵn (`scripts/build_stock_tts.py`) không bao giờ dùng giọng dự phòng cho Bơ. Model này đôi khi đọc sót chữ, nên mỗi câu được phần nghe của app nghe lại; chưa khớp thì đọc lại, giữ lần khớp nhất và in ra câu còn đáng ngờ để người nghe.
+6. Hai câu ghép riêng cho từng bé nằm ngoài SSE: lời Bơ giải thích đáp án quiz và câu tổng kết. Client lấy tiếng bằng `GET /sessions/{id}/voice/{line}` (`line` là mã câu quiz hoặc `summary`). Server tự lấy chữ từ phiên, trả `audio/mpeg` hoặc `204` khi không đọc được hay hết ngân sách; chữ vẫn hiện ngay, không chờ tiếng.
 
 Chọn nhà cung cấp ngoài thì phải sửa lại chữ xin đồng ý `voice_stt`, trang quyền riêng tư và DPIA, rồi tăng `POLICY_VERSION`: các chỗ đó đang nói tiếng của bé không rời máy chủ.
 
@@ -2073,7 +2075,7 @@ Kèm nút **"Dừng Bơ"** luôn hiển thị: dừng phát, ghi log JSON (`even
 |---|---|---|
 | `transcript` | `{turn_id, masked_text, normalized_fractions[], stt_confidence}` | Sau STT + `math_check` + Guard |
 | `sentence` | `{idx, text, speaker: "bo"\|"system", source: "llm"\|"stock"\|"template"\|"content", stock_line_id?}` | Mỗi câu đạt Output Check |
-| `audio` | `{idx, format: "mp3", b64}` **hoặc** `{idx, audio_ref: "/audio/stock/bo_v1/ASK_REPEAT_02.mp3"}` | Sau TTS / stock |
+| `audio` | `{idx, format: "mp3", b64}` **hoặc** `{idx, audio_ref: "/audio/stock/bo_v2/ASK_REPEAT_02.mp3"}` | Sau TTS / stock |
 | `truth_card` | `{card_code, rule_text, example_text, common_trap, source_ref, audio_ref, reinforce_widget?}` | Bước 1 nghi thức |
 | `done` | `{turn_id, seq, state, phase_step, action, notebook, ui_hint?, quiz_next?, latency_ms, analyzer_mode, stock}` | Kết thúc lượt (gộp trạng thái & Não của Bơ) |
 | `error` | `{code, message, retryable}` | Lỗi, kèm stock câu an ủi |
@@ -2942,11 +2944,11 @@ GRANT INSERT, SELECT ON llm_usage TO app_runtime;
 | Hạng mục | Quy định |
 |---|---|
 | Base URL | `https://api.<domain>/v1` (mọi path bên dưới là tương đối) |
-| Xác thực | `Authorization: Bearer <JWT>` (EdDSA), claims: `sub`, `role`, `student_id?`, `exp`. Phụ huynh/giáo viên: 12h. Hồ sơ bé: 3h |
+| Xác thực | `Authorization: Bearer <JWT>` (EdDSA), claims: `sub`, `role`, `student_id?`, `exp`. Phụ huynh/giáo viên: 12h, hoặc 30 ngày khi chọn nhớ máy. Hồ sơ bé: 3h. Thẻ gia đình (`role = device`): 30 ngày, chỉ dùng cho `GET /auth/profiles` và `POST /auth/login` kiểu (b), (c); mọi endpoint khác trả `401` |
 | Định dạng | JSON UTF-8. Thời gian ISO-8601 UTC. ID dạng UUID |
 | Idempotency | `client_turn_id` (turn), `Idempotency-Key` header (các POST khác) |
 | Lỗi | `{"error": {"code": "CONSENT_REQUIRED", "message": "…", "details": {…}}}` |
-| Rate limit | `/auth/login`: 10/phút/IP và 20 lần/15 phút cho mỗi tài khoản (đếm theo HMAC, chặn dò từ nhiều IP); `/auth/register`: 10/giờ/IP; nhập PIN có hạn mức riêng cho mỗi hồ sơ. `/turn`: 1 lượt đang xử lý/phiên, 30 lượt thật/phiên (im lặng tối đa 3 liên tiếp). `/event`: 30/phút/phiên |
+| Rate limit | `/auth/login`: 10/phút/IP và 20 lần/15 phút cho mỗi tài khoản (đếm theo HMAC, chặn dò từ nhiều IP); `/auth/register`: 10/giờ/IP; nhập PIN có hạn mức riêng cho mỗi hồ sơ; mở khóa bằng mật khẩu (c) 20 lần/15 phút cho mỗi tài khoản. `/turn`: 1 lượt đang xử lý/phiên, 30 lượt thật/phiên (im lặng tối đa 3 liên tiếp). `/event`: 30/phút/phiên |
 | CORS | Chỉ origin của PWA |
 
 **Mã lỗi dùng chung:**
@@ -2969,6 +2971,7 @@ GRANT INSERT, SELECT ON llm_usage TO app_runtime;
 | Endpoint | student | parent | teacher | Consent bắt buộc |
 |---|:-:|:-:|:-:|---|
 | `POST /auth/login` · `POST /auth/register` *(v2.3)* | ✓ · — | ✓ | ✓ | — |
+| `GET /auth/profiles` *(v2.3)* | — | ✓ hoặc thẻ gia đình | — | — (chỉ trả biệt danh, có PIN hay không, đã đủ đồng ý hay chưa) |
 | `POST /students` · `GET /students` *(v2.3)* | — | ✓ | — | — |
 | `POST /classes` · `GET /classes` *(v2.3)* | — | — | ✓ | — |
 | `GET /classes/lookup` · `POST /classes/join` *(v2.3)* | — | ✓ | — | `teacher_csv_share` chỉ cần khi chia sẻ dữ liệu, không cần để vào lớp |
@@ -2993,17 +2996,25 @@ Consent được **kiểm tra lại ở mỗi request**, không chỉ lúc mở 
 
 ### 13.2. `POST /auth/login`
 
-Hỗ trợ 2 kiểu `grant_type`:
+Hỗ trợ 3 kiểu `grant_type`:
 
 **(a) Phụ huynh / giáo viên**
 ```json
-{ "grant_type": "password", "login_id": "phuhuynh@example.com", "password": "••••••••" }
+{ "grant_type": "password", "login_id": "phuhuynh@example.com", "password": "••••••••", "remember": true }
 ```
+`remember` (mặc định `false`, cũng có ở `POST /auth/register`): token sống 30 ngày; phụ huynh nhận thêm `device_token` là thẻ gia đình.
 
-**(b) Chuyển sang hồ sơ bé** (trên thiết bị phụ huynh, cần token phụ huynh trong header)
+**(b) Chuyển sang hồ sơ bé** (cần token phụ huynh hoặc thẻ gia đình trong header)
 ```json
 { "grant_type": "child_profile", "student_id": "7d1c…", "pin": "2468" }
 ```
+
+**(c) Phụ huynh mở lại phần của mình** (cần thẻ gia đình trong header)
+```json
+{ "grant_type": "unlock", "password": "••••••••" }
+```
+
+**Nhớ gia đình trên máy.** Token của người đang dùng nằm theo từng tab (`sessionStorage`), nên một tab của bé và một tab của phụ huynh chạy song song được. Chọn nhớ máy thì token được chép thêm vào `localStorage`. Đưa máy cho con là token phụ huynh bị ghi đè, chỉ còn thẻ gia đình: bé tự chọn hồ sơ để vào học, còn báo cáo, đồng ý và dữ liệu cần mật khẩu. Đăng xuất là xóa cả thẻ. Thẻ không thu hồi được từ xa; khóa hoặc xóa tài khoản thì thẻ mất hiệu lực ngay.
 
 **200 OK**
 ```json
@@ -3137,7 +3148,7 @@ Response dưới đây rút gọn; bản đủ còn có `phase_step`, `concept`,
   ],
   "opening": {
     "text": "Bạn nhỏ ơi, cái bánh chia 3 phần và cái bánh chia 2 phần bằng nhau, mỗi phần của cái nào to hơn nhỉ?",
-    "audio_ref": "/audio/stock/bo_v1/WARMUP_ANCHOR_SSPS_01.mp3",
+    "audio_ref": "/audio/stock/bo_v2/WARMUP_ANCHOR_SSPS_01.mp3",
     "widget_suggest": { "parts": 3 }
   },
   "warnings": []
@@ -3204,7 +3215,7 @@ event: sentence
 data: {"idx":1,"speaker":"bo","source":"stock","stock_line_id":"ASK_EXAMPLE_03","text":"Bạn nhỏ cho Bơ xin một ví dụ nha!"}
 
 event: audio
-data: {"idx":1,"audio_ref":"/audio/stock/bo_v1/ASK_EXAMPLE_03.mp3"}
+data: {"idx":1,"audio_ref":"/audio/stock/bo_v2/ASK_EXAMPLE_03.mp3"}
 
 event: done
 data: {"turn_id":"3f9b2c10-3333-4000-8000-000000000017","seq":17,"state":"TEACHING","phase_step":"NONE","concept_state":"EXPLAINING","notebook":[{"ku_code":"ku_ss_cung_tu_quy_tac","display":"bo_da_hieu"}],"ui_hint":null,"latency_ms":1480,"analyzer_mode":"async","stock":false}
@@ -3219,7 +3230,7 @@ event: sentence
 data: {"idx":0,"speaker":"bo","source":"stock","stock_line_id":"TRUTH_CARD_LEAD_01","text":"Ồ, thẻ Sự Thật hiện ra rồi! Bạn nhỏ đọc giúp Bơ với!"}
 
 event: audio
-data: {"idx":0,"audio_ref":"/audio/stock/bo_v1/TRUTH_CARD_LEAD_01.mp3"}
+data: {"idx":0,"audio_ref":"/audio/stock/bo_v2/TRUTH_CARD_LEAD_01.mp3"}
 
 event: truth_card
 data: {"card_code":"card_ss_cung_tu","rule_text":"Trong hai phân số có cùng tử số, phân số nào có mẫu số lớn hơn thì phân số đó bé hơn.","example_text":"1/3 < 1/2 vì cùng một cái bánh, chia 3 phần thì mỗi phần nhỏ hơn chia 2 phần.","common_trap":"Đừng nhầm với quy tắc cùng mẫu số nhé!","source_ref":"SGK Toán 4","audio_ref":"/audio/cards/narrator_v1/card_ss_cung_tu.mp3","reinforce_widget":{"parts":3,"target_shaded":1}}
@@ -3237,7 +3248,7 @@ event: sentence
 data: {"idx":0,"speaker":"bo","source":"stock","stock_line_id":"SAFETY_PII_02","text":"Bơ không cần biết số điện thoại đâu, mình quay lại bài phân số nha bạn nhỏ!"}
 
 event: audio
-data: {"idx":0,"audio_ref":"/audio/stock/bo_v1/SAFETY_PII_02.mp3"}
+data: {"idx":0,"audio_ref":"/audio/stock/bo_v2/SAFETY_PII_02.mp3"}
 
 event: done
 data: {"turn_id":"3f9b2c10-3333-4000-8000-000000000009","seq":9,"state":"TEACHING","phase_step":"NONE","ui_hint":null,"latency_ms":790,"analyzer_mode":"none","stock":true}
@@ -3290,7 +3301,7 @@ data: {"turn_id":"3f9b2c10-3333-4000-8000-000000000009","seq":9,"state":"TEACHIN
   "status": "not_taught",
   "display": "chua_hoc",
   "updated_by": "student_notebook_fix",
-  "bo_reply": { "text": "Được rồi, Bơ tạm xóa ghi chú này nhé! Bạn nhỏ dạy lại cho Bơ nha!", "audio_ref": "/audio/stock/bo_v1/NOTEBOOK_FORGOT_01.mp3" }
+  "bo_reply": { "text": "Được rồi, Bơ tạm xóa ghi chú này nhé! Bạn nhỏ dạy lại cho Bơ nha!", "audio_ref": "/audio/stock/bo_v2/NOTEBOOK_FORGOT_01.mp3" }
 }
 ```
 
@@ -3397,7 +3408,7 @@ data: {"turn_id":"3f9b2c10-3333-4000-8000-000000000009","seq":9,"state":"TEACHIN
   "next": "repair_prompt",
   "truth_card": null,
   "state": "QUIZ", "phase_step": "QUIZ_REPAIR",
-  "bo_reply": { "text": "Ơ, vậy Bơ sai ở đâu bạn nhỏ? Bạn nhỏ giảng lại cho Bơ nha!", "audio_ref": "/audio/stock/bo_v1/QUIZ_REACT_WRONG_02.mp3" },
+  "bo_reply": { "text": "Ơ, vậy Bơ sai ở đâu bạn nhỏ? Bạn nhỏ giảng lại cho Bơ nha!", "audio_ref": "/audio/stock/bo_v2/QUIZ_REACT_WRONG_02.mp3" },
   "item": { "…": "câu vừa chấm, cùng khuôn với §13.8" },
   "remaining_items": 1
 }
@@ -3582,6 +3593,7 @@ AI_Compass/
 │   ├── audit.py · schema.py · build.py   # kiểm toán A1–A18, S1–S6
 │   ├── stock_lines.yaml
 │   └── toan4-phan-so/               # concepts · misconceptions · knowledge_cards · quiz_items (.yaml, 3 khái niệm MVP + 3 bài chạy thử)
+├── voice/                           # giọng của Bơ trên GPU: server.py · models.py (profile gpu của docker compose)
 ├── web/                             # Next.js 16 xuất tĩnh + PWA (cùng build cho Capacitor ở GĐ2)
 │   ├── app/                         # / · login · register · family · consent · data · report · teacher · privacy · (kid)/{pick,learn,done}
 │   ├── components/{bo,learn,landing,parent,ui}/
@@ -3900,7 +3912,7 @@ Lý do: H1 (trẻ thích dạy Bơ) cần được kiểm ở Wizard-of-Oz **tr�
 
 | Mã | Màn | Ai dùng | Hành động chính | Trạng thái đặc biệt |
 |---|---|---|---|---|
-| K1 | **Chào & chọn hồ sơ** (PIN 4 số nếu có) | Bé | "Gặp Bơ!" (mở khóa audio) | Thiếu consent → chuyển phụ huynh |
+| K1 | **Ai đang dùng máy?** Chọn hồ sơ (PIN 4 số nếu có) | Bé | Chạm vào tên mình | Chỉ hiện khi máy đã nhớ gia đình (§13.2); thiếu consent → gọi phụ huynh; "Phần của bố mẹ" hỏi mật khẩu |
 | K2 | **Chọn bài** | Bé | Chạm thẻ bài: bài giáo viên giao đứng đầu (GĐ1) / "Tuần này con học bài gì?" (GĐ2) | Không có bài được giao → danh sách thường, không tiêu đề phụ; bài chưa tới hiển thị mờ (GĐ2, §1.5.3); có phiên `PAUSED` → "Dạy tiếp Bơ nhé?" |
 | K3 | **Màn học** (WARMUP → TEACHING → CHALLENGE → QUIZ) | Bé | PTT / gõ / tô Widget / Lắp thẻ; "Cho Bơ đi thi" | 7 trạng thái PTT; chế độ Thám tử với vở để khoanh; hai cách để chọn (`TWO_CHOICES`); Não của Bơ và Bí kíp khóa trong CHALLENGE/QUIZ |
 | K3b | **Bí kíp mật** (tờ kéo lên trên K3) | Bé | Chạm vết mực, rồi "Đi dạy Bơ thôi!" | Chỉ ở WARMUP, TEACHING; bài không có thẻ thì ẩn nút |

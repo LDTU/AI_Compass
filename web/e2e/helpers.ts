@@ -35,6 +35,13 @@ export async function signIn(page: Page, login: string): Promise<void> {
   await button(page, "Đăng nhập").click();
 }
 
+/** Máy đang nhớ gia đình: bố mẹ chỉ gõ mật khẩu. */
+export async function unlock(page: Page, password = "mat-khau-1"): Promise<void> {
+  await button(page, "Phần của bố mẹ").click();
+  await page.getByLabel("Mật khẩu").fill(password);
+  await page.getByRole("dialog").getByRole("button", { name: "Đăng nhập" }).click();
+}
+
 /** Mở app với hồ sơ bé đã chọn sẵn. */
 export async function enter(page: Page, kid: Json): Promise<void> {
   await page.addInitScript((auth) => {

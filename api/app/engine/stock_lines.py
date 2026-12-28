@@ -19,7 +19,7 @@ class StockLine:
 
 
 class StockLibrary:
-    def __init__(self, lines: list[StockLine], voice_id: str = "bo_v1") -> None:
+    def __init__(self, lines: list[StockLine], voice_id: str = "bo_v2") -> None:
         self._by_id = {line.id: line for line in lines}
         if len(self._by_id) != len(lines):
             raise ValueError("stock_lines.yaml có id trùng nhau")
@@ -53,28 +53,28 @@ class StockLibrary:
         return f"/audio/stock/{self.voice_id}/{line.id}.mp3"
 
 
-def load_library(path: Path, voice_id: str = "bo_v1") -> StockLibrary:
+def load_library(path: Path, voice_id: str = "bo_v2") -> StockLibrary:
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
     return StockLibrary([StockLine(**row) for row in data["lines"]], voice_id)
 
 
 @lru_cache(maxsize=4)
-def cached_library(path: Path, voice_id: str = "bo_v1") -> StockLibrary:
+def cached_library(path: Path, voice_id: str = "bo_v2") -> StockLibrary:
     return load_library(path, voice_id)
 
 
 def ku_audio_ref(ku_code: str) -> str:
     """Audio dựng sẵn cho `knowledge_units.naive_prompt` (giọng Bơ)."""
-    return f"/audio/ku/bo_v1/{ku_code}.mp3"
+    return f"/audio/ku/bo_v2/{ku_code}.mp3"
 
 
 def misconception_audio_ref(code: str) -> str:
-    return f"/audio/fake/bo_v1/{code}.mp3"
+    return f"/audio/fake/bo_v2/{code}.mp3"
 
 
 def ladder_audio_ref(code: str) -> str:
     """Bơ làm thử theo lời bé rồi thấy lạ: nấc 1 của thang cứu trợ."""
-    return f"/audio/ladder/bo_v1/{code}.mp3"
+    return f"/audio/ladder/bo_v2/{code}.mp3"
 
 
 def card_audio_ref(card_code: str) -> str:

@@ -13,6 +13,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ApiError
+from app.core.security import DEVICE
 from app.engine.math_check import strip_accents
 from app.engine.safety_guard import has_pii, is_inappropriate
 from app.models import ClassMember, DeletionRequest, Family, SchoolClass, User
@@ -23,9 +24,11 @@ from app.services.container import Container
 _CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
 
-def _token(app: Container, user: User, profile: dict[str, Any]) -> dict[str, Any]:
-    token, expires = app.security.issue_token(user.id, user.role)
+def _token(app: Container, user: User, profile: dict[str, Any], remember: bool = False) -> dict[str, Any]:
+    token, expires = app.security.issue_token(user.id, user.role, remember)
+    device = app.security.issue_token(user.id, DEVICE, True)[0] if remember and user.role == "parent" else None
     return {
+        **({"device_token": device} if device else {}),
         "access_token": token,
         "token_type": "Bearer",
         "expires_in": expires,
@@ -35,8 +38,15 @@ def _token(app: Container, user: User, profile: dict[str, Any]) -> dict[str, Any
 
 
 async def register(
-    app: Container, role: str, login_id: str, password: str, nickname: str, real_name: str | None, code: str | None
-):
+    app: Container,
+    role: str,
+    login_id: str,
+    password: str,
+    nickname: str,
+    real_name: str | None,
+    code: str | None,
+    remember: bool = False,
+) -> dict[str, Any]:
     if role == "teacher":
         expected = app.settings.teacher_invite_code
         if expected is None or not secrets.compare_digest(expected.get_secret_value().encode(), (code or "").encode()):
@@ -56,16 +66,27 @@ async def register(
             await db.flush()
     except IntegrityError as exc:
         raise ApiError("LOGIN_ID_TAKEN") from exc
-    return _token(app, user, {})
+    return _token(app, user, {}, remember)
 
 
-async def login(app: Container, login_id: str, password: str) -> dict[str, Any]:
+async def login(app: Container, login_id: str, password: str, remember: bool = False) -> dict[str, Any]:
     async with app.sessionmaker() as db:
         user = await db.scalar(select(User).where(User.login_hmac == app.security.login_hmac(login_id)))
+    return await _with_password(app, user, password, remember)
+
+
+async def unlock(app: Container, parent_id: UUID, password: str) -> dict[str, Any]:
+    """Máy đã nhớ gia đình: phụ huynh chỉ cần gõ mật khẩu."""
+    async with app.sessionmaker() as db:
+        user = await db.get(User, parent_id)
+    return await _with_password(app, user, password, True)
+
+
+async def _with_password(app: Container, user: User | None, password: str, remember: bool) -> dict[str, Any]:
     ok = await app.security.verify_password(password, user.password_hash if user else None)
     if not ok or user is None or user.status != "active":
         raise ApiError("INVALID_CREDENTIALS")
-    return _token(app, user, {})
+    return _token(app, user, {}, remember)
 
 
 async def child_login(app: Container, parent_id: UUID, student_id: UUID, pin: str | None) -> dict[str, Any]:
@@ -122,6 +143,17 @@ async def list_children(app: Container, parent_id: UUID) -> list[dict[str, Any]]
             deletion = await pending_deletion(db, child.id)
             out.append(_child_view(child, await active_scopes(db, child.id), list(classes), deletion))
         return out
+
+
+async def list_profiles(app: Container, parent_id: UUID) -> list[dict[str, Any]]:
+    """Vừa đủ để bé chọn đúng tên mình; năm sinh, lớp và mục đồng ý chỉ dành cho phụ huynh đã đăng nhập."""
+    return [
+        {
+            **{key: child[key] for key in ("student_id", "nickname", "has_pin")},
+            "ready": "app_use" in child["consents_active"] and not child["deletion_due_at"],
+        }
+        for child in await list_children(app, parent_id)
+    ]
 
 
 def _child_view(

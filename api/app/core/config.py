@@ -39,7 +39,8 @@ class Settings(BaseSettings):
 
     voice_provider: Literal["mock", "local", "zen", "commercial"] = "mock"
     voice_models: Path = REPO_ROOT / "api" / ".models"  # cho VOICE_PROVIDER=local
-    voice_id: str = "bo_v1"
+    bo_voice_url: str = ""  # dịch vụ voice/; trống thì Bơ nói bằng Piper
+    voice_id: str = "bo_v2"
     stt_vnd_per_minute: float = 0
     tts_vnd_per_1k_chars: float = 0
     voice_note_enabled: bool = True

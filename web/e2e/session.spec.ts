@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { button, call, enter, family, RULES, say, signIn, startLesson, toChallenge } from "./helpers";
+import { button, call, enter, family, RULES, say, signIn, startLesson, toChallenge, unlock } from "./helpers";
 
 test("gia đình mới: đăng ký, đồng ý, học trọn buổi, đọc báo cáo", async ({ page }) => {
   const login = `${crypto.randomUUID()}@example.com`;
@@ -44,9 +44,7 @@ test("gia đình mới: đăng ký, đồng ý, học trọn buổi, đọc báo
   // Bé không vào được trang của bố mẹ: phải đăng nhập lại
   await page.goto("/family/");
   await expect(page).toHaveURL(/login/);
-  await page.getByLabel("Email hoặc số điện thoại").fill(login);
-  await page.getByLabel("Mật khẩu").fill("mat-khau-1");
-  await button(page, "Đăng nhập").click();
+  await unlock(page);
   await page.getByRole("link", { name: "Báo cáo" }).click();
   await expect(page.getByText("Con đã giảng rõ các phần chính của bài")).toBeVisible();
   await expect(page.getByText("con chỉ ra được chỗ sai")).toBeVisible();
@@ -179,7 +177,7 @@ test("phiên trình diễn 3 phút: Bí kíp, dạy sai, chấm vở, thi hỏng
   await expect(page.getByText("hai nửa cái bánh")).toBeVisible();
 
   await button(page, "Cho Bơ đi thi").click();
-  await button(page, /^Khoanh bước 3/).click();
+  await button(page, /^Khoanh bước 3/).click({ timeout: 15_000 }); // vở mở ra khi Bơ nói xong lời dẫn
   await expect(button(page, /^Đã khoanh/)).toHaveCount(0);
   await settled(page);
   await button(page, /^Khoanh bước 1/).click();
@@ -364,7 +362,7 @@ test("trang phụ huynh hết giờ đăng nhập thì về trang đăng nhập,
   await page.route("**/consents*", (route) => route.fulfill({ status: 401, json: { error: { code: "UNAUTHENTICATED", message: "x" } }, headers: { "Access-Control-Allow-Origin": "*" } }));
   await page.getByRole("link", { name: "Dữ liệu và đồng ý" }).click();
   await expect(page).toHaveURL(/login/);
-  await expect(page.getByLabel("Mật khẩu")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Ai đang dùng máy?" })).toBeVisible();
 });
 
 test("đã yêu cầu xóa dữ liệu: hồ sơ hiện hạn xóa, không mời đồng ý lại", async ({ page }) => {

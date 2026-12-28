@@ -112,7 +112,7 @@ def decode(audio: bytes, mime: str) -> np.ndarray:
 class LocalVoice:
     name = "local"
 
-    def __init__(self, models: Path) -> None:
+    def __init__(self, models: Path, bo_voice_url: str = "") -> None:
         if not all((models / part / "source.txt").exists() for part in ("stt", "tts")):
             raise RuntimeError(f"Chưa có model nghe, nói ở {models}. Chạy: python3 scripts/fetch_voice_models.py")
         model_dir = models / "stt"
@@ -128,7 +128,7 @@ class LocalVoice:
             bpe_vocab=str(model_dir / "bpe.vocab"),
             hotwords_score=HOTWORD_SCORE,
         )
-        self._speaker = Speaker(models / "tts")
+        self.speaker = Speaker(models / "tts", bo_voice_url)
         self._slots = asyncio.Semaphore(max(1, (os.cpu_count() or 1) // _THREADS))
 
     async def transcribe(self, audio: bytes, mime: str, duration_ms: int, lang: str = "vi-VN") -> SttResult:
@@ -151,7 +151,7 @@ class LocalVoice:
         return SttResult(text[:1].upper() + text[1:], confidence, len(samples) * 1000 // RATE)
 
     async def synthesize_stream(self, sentence: str, voice_id: str) -> AsyncIterator[bytes]:
-        chunks = self._speaker.say(sentence, voice_id)
+        chunks = self.speaker.say(sentence, voice_id)
         while True:
             async with self._slots:
                 chunk = await asyncio.to_thread(next, chunks, None)

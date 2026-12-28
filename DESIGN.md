@@ -127,6 +127,7 @@ Hai phông không cài sẵn trên máy; ai vẽ trong Figma thì lấy từ Goo
 |---|---|---|
 | Màn học | `/learn` | Thanh trên, sân khấu cuộn được, chân màn cố định |
 | Trang vở | `/pick`, `/done` | Bơ và bong bóng ở đầu, thẻ xếp dọc |
+| Chọn người dùng | `/login` khi máy nhớ gia đình | Bơ và câu hỏi ở đầu, mỗi bé một nút lớn, "Phần của bố mẹ" ở dưới |
 | Trang người lớn | `/family`, `/consent`, `/data`, `/report`, `/teacher`, đăng nhập | Một cột tối đa 672 px |
 | Trang giới thiệu | `/` | Hai cột từ 1024 px, tối đa 1152 px |
 

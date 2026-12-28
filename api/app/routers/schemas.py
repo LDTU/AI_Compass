@@ -27,6 +27,7 @@ class RegisterBody(Body):
     nickname: _name(40)
     real_name: _name(80) | None = None
     teacher_invite_code: str | None = Field(default=None, max_length=64)
+    remember: bool = False
 
     @field_validator("login_id")
     @classmethod
@@ -38,16 +39,19 @@ class RegisterBody(Body):
 
 
 class LoginBody(Body):
-    grant_type: Literal["password", "child_profile"]
+    grant_type: Literal["password", "child_profile", "unlock"]
     login_id: str | None = Field(default=None, max_length=120)
     password: str | None = Field(default=None, max_length=128)
     student_id: UUID | None = None
     pin: Pin | None = None
+    remember: bool = False
 
     @model_validator(mode="after")
     def _complete(self) -> LoginBody:
         if self.grant_type == "password" and not (self.login_id and self.password):
             raise ValueError("thiếu login_id hoặc password")
+        if self.grant_type == "unlock" and not self.password:
+            raise ValueError("thiếu password")
         if self.grant_type == "child_profile" and self.student_id is None:
             raise ValueError("thiếu student_id")
         return self

@@ -90,7 +90,7 @@ def build_container(settings: Settings, sessionmaker: async_sessionmaker[AsyncSe
         sessionmaker=sessionmaker,
         security=Security(settings),
         llm=llm,
-        voice=make_voice(settings.voice_provider, settings.voice_models),
+        voice=make_voice(settings.voice_provider, settings.voice_models, settings.bo_voice_url),
         stock=load_library(REPO_ROOT / "content" / "stock_lines.yaml", settings.voice_id),
         content=ContentStore(sessionmaker, allow_draft=settings.allow_draft_content),
     )

@@ -5,7 +5,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { adult } from "@/copy/parent";
 import { shared } from "@/copy/shared";
 import { ApiError } from "@/lib/api";
-import { setAuth } from "@/lib/auth";
+import { signOut as leave } from "@/lib/home";
 import { Bo, type Mood } from "../bo/Bo";
 import { Icon, type IconName } from "../ui/Icon";
 import { cx, HOVER, Notice } from "../ui/ui";
@@ -18,7 +18,7 @@ export function Page({ title, back, signOut, bo, says, children }: { title: stri
       <nav className="sticky top-0 z-10 -mx-4 flex min-h-touch items-center justify-between border-b-2 border-line bg-bg px-4 pt-[env(safe-area-inset-top)] font-semibold md:static md:mx-0 md:border-0 md:px-0">
         <Link href={back?.href ?? "/"} className={cx("flex items-center gap-1 py-3", back ? "-ml-1.5" : "font-display text-xl font-bold")}>{back && <Icon name="back" />}{back?.label ?? shared.brand}</Link>
         {signOut && (
-          <button type="button" className="min-h-touch underline underline-offset-4" onClick={() => setAuth(null)}>
+          <button type="button" className="min-h-touch underline underline-offset-4" onClick={leave}>
             {adult.signOut}
           </button>
         )}

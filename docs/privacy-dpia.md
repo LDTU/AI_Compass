@@ -43,7 +43,7 @@ Không thu ảnh, vị trí, danh bạ, định danh quảng cáo. Không có SD
 | CSV gửi nhầm | Trung bình | Chỉ gồm bé có đồng ý cho đúng giáo viên; nhóm dưới 3 em bị ẩn số | Người gửi vẫn có thể nhầm |
 | Bé tin điều Bơ nói sai | Trung bình | Báo trước, chỉ câu đã duyệt, luôn kết thúc bằng Thẻ Sự Thật | Cần quan sát ở pilot |
 | Dữ liệu dùng để xếp loại bé | Trung bình | Không có điểm số; báo cáo ghi rõ là tín hiệu của một buổi | Phụ thuộc cách giáo viên dùng |
-| Máy dùng chung trong nhà | Thấp | Đăng nhập theo tab, hồ sơ bé 3 giờ, PIN tùy chọn, không lưu dữ liệu API trên máy | — |
+| Máy dùng chung trong nhà | Thấp | Hồ sơ bé 3 giờ, PIN tùy chọn, không lưu dữ liệu API trên máy. Phụ huynh chọn nhớ máy (30 ngày) thì sau khi đưa máy cho con chỉ còn thẻ mở hồ sơ bé, phần của phụ huynh cần mật khẩu; đăng xuất là quên. Bỏ chọn thì đóng tab là hết phiên | — |
 
 ## Quyền của gia đình
 Xem, tắt từng mục, xóa toàn bộ ngay trong mục "Dữ liệu của con". Yêu cầu xóa được thực hiện trong 7 ngày bằng `scripts/process_deletions.py`. Bé muốn dừng thì bố mẹ tắt trong cùng trang đó. API đã phân biệt được bé tự rút (`revoked_by: child_assent`), nhưng **chưa có nút riêng cho bé** trên giao diện.

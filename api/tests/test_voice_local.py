@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import io
 import sys
+import threading
 import wave
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 import av
@@ -16,7 +18,7 @@ from app.engine.math_check import normalize
 from app.engine.turn_engine import STT_MIN_CONFIDENCE
 from app.voice import VoiceError, make_voice, read_out
 from app.voice.local import MAX_SECONDS, RATE, decode, settle_tones
-from app.voice.speaker import VOICES
+from app.voice.speaker import SERVED, VOICES, Speaker, _mp3
 from app.voice.spoken import number, spoken
 
 sys.path.append(str(REPO_ROOT / "scripts"))
@@ -161,7 +163,7 @@ def test_numbers_read_like_a_teacher():
     assert {n: number(n) for n in said} == said
 
 
-async def say(voice, text: str, voice_id: str = "bo_v1") -> bytes:
+async def say(voice, text: str, voice_id: str = "bo_v2") -> bytes:
     return b"".join([chunk async for chunk in voice.synthesize_stream(text, voice_id)])
 
 
@@ -184,7 +186,76 @@ async def test_words_it_cannot_read_never_reach_the_log(voice, capfd):
             await say(voice, text)
     assert await say(voice, "...") == b""
     # Từ lạ nằm trong lời bé được trích thì bỏ phần trích, vẫn nói phần còn lại
-    assert await read_out(voice, "Bơ chọn 1/3 vì bạn nhỏ bảo: “ok phần bằng nhau” đó!", "bo_v1")
+    assert await read_out(voice, "Bơ chọn 1/3 vì bạn nhỏ bảo: “ok phần bằng nhau” đó!", "bo_v2")
     with pytest.raises(VoiceError):
-        await read_out(voice, "Okay, vì bạn nhỏ bảo: “phần bằng nhau” đó!", "bo_v1")
+        await read_out(voice, "Okay, vì bạn nhỏ bảo: “phần bằng nhau” đó!", "bo_v2")
     assert "wendyx" not in "".join(capfd.readouterr()).lower()
+
+
+# ---------- giọng riêng của Bơ (dịch vụ voice/) ----------
+
+
+@pytest.fixture
+def service():
+    """Dịch vụ giả: trả `body` với mã `status`, ghi lại câu được nhờ đọc."""
+
+    class Fake(BaseHTTPRequestHandler):
+        body, status, asked = b"", 200, []
+
+        def do_POST(self) -> None:
+            self.asked.append(self.rfile.read(int(self.headers["Content-Length"])).decode())
+            self.send_response(self.status)
+            self.send_header("Content-Length", str(len(self.body)))
+            self.end_headers()
+            self.wfile.write(self.body)
+
+        def log_message(self, *args) -> None:
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Fake)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    Fake.url = f"http://127.0.0.1:{server.server_port}"
+    yield Fake
+    server.shutdown()
+    server.server_close()
+
+
+def tone(seconds: float, rate: int = 48_000) -> np.ndarray:
+    return (0.3 * np.sin(2 * np.pi * 300 * np.arange(int(seconds * rate)) / rate)).astype("<f4")
+
+
+def test_pace_changes_length_but_not_pitch():
+    plain, slow = (decode(_mp3(tone(2), 48_000, tempo), "audio/mpeg") for tempo in (1.0, 0.8))
+    assert len(slow) / RATE == pytest.approx(2 / 0.8 + 0.2, abs=0.15)
+    for x in (plain, slow):
+        x = x[RATE // 4 : RATE // 4 + RATE]
+        assert np.abs(np.fft.rfft(x)).argmax() == pytest.approx(300, abs=3)
+
+
+@needs_model
+def test_bo_speaks_with_its_own_voice_and_the_card_does_not(service):
+    speaker = Speaker(DEFAULT_DIR / "tts", service.url)
+    service.body = tone(1.5).tobytes()
+    _, pitch, pace = SERVED["bo_v2"]
+    (audio,) = speaker.say("Ba phần tư là bao nhiêu?", "bo_v2")
+    assert len(decode(audio, "audio/mpeg")) / RATE == pytest.approx(1.5 / pace + 0.2 / (pace / pitch), abs=0.25)
+    assert "Ba phần tư" in service.asked[0]
+    assert list(speaker.say("Ba phần tư.", "narrator_v1"))
+    assert len(service.asked) == 1
+
+
+@needs_model
+@pytest.mark.parametrize(("status", "seconds"), [(500, 1.5), (200, 0.05), (200, 30)], ids=["hỏng", "nuốt chữ", "lảm nhảm"])
+def test_bad_service_falls_back_to_the_spare_voice(service, status, seconds):
+    service.status, service.body = status, tone(seconds).tobytes()
+    speaker = Speaker(DEFAULT_DIR / "tts", service.url)
+    assert len(list(speaker.say("Bơ nhớ rồi. Cảm ơn bạn nhỏ!", "bo_v2"))) == 2
+    assert len(service.asked) == (1 if status == 500 else 2)  # hỏng thì nghỉ, không bắt bé chờ lại ở câu sau
+    speaker.spare = False
+    with pytest.raises(VoiceError):
+        list(speaker.say("Bơ nhớ rồi.", "bo_v2"))
+
+
+@needs_model
+def test_unreachable_service_falls_back():
+    assert list(Speaker(DEFAULT_DIR / "tts", "http://127.0.0.1:9").say("Bơ nhớ rồi.", "bo_v2"))

@@ -8,11 +8,11 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { adult } from "@/copy/parent";
 import { get, post } from "@/lib/api";
-import { setAuth } from "@/lib/auth";
-import { auth, child as childSchema, type Child } from "@/lib/schemas";
+import { child as childSchema, type Child } from "@/lib/schemas";
 import { useRole } from "@/lib/use-auth";
 import { Button, ButtonLink, Notice, Sheet } from "../ui/ui";
-import { Card, day, Field, goTo, Page, Problem, TileLink } from "./ui";
+import { Avatar, useKidDoor } from "./Profiles";
+import { Card, day, Field, Page, Problem, TileLink } from "./ui";
 
 const t = adult.family;
 const list = z.object({ students: z.array(childSchema) });
@@ -40,29 +40,13 @@ export function Family() {
 
 function ChildCard({ child }: { child: Child }) {
   const router = useRouter();
-  const [asking, setAsking] = useState(false);
-  const [pin, setPin] = useState("");
-  const [pinProblem, setPinProblem] = useState("");
-  const [entering, setEntering] = useState(false);
-  const [failure, setFailure] = useState<unknown>(null);
+  const door = useKidDoor(child, () => router.push("/pick/"));
   const ready = child.consents_active.includes("app_use");
   const q = `?student=${child.student_id}`;
-
-  async function enter(withPin?: string) {
-    setFailure(null);
-    setEntering(true);
-    try {
-      setAuth(await post(auth, "/auth/login", { grant_type: "child_profile", student_id: child.student_id, pin: withPin }));
-      router.push("/pick/");
-    } catch (error) {
-      setEntering(false);
-      setFailure(error);
-    }
-  }
   return (
     <Card className="flex flex-col gap-4">
       <div className="flex items-center gap-3">
-        <span aria-hidden className="grid size-14 shrink-0 place-items-center rounded-full border-[3px] border-seed-800 bg-seed-600 font-display text-2xl font-bold text-white">{[...child.nickname.trim()][0]?.toUpperCase()}</span>
+        <Avatar name={child.nickname} />
         <div className="min-w-0">
           <h2 className="text-2xl break-words">{child.nickname}</h2>
           {child.classes.length > 0 && <p className="text-ink-soft">{t.inClass(child.classes.map((c) => c.name).join(", "))}</p>}
@@ -71,7 +55,7 @@ function ChildCard({ child }: { child: Child }) {
       {child.deletion_due_at ? (
         <Notice>{adult.deletionDue(day(child.deletion_due_at))}</Notice>
       ) : ready ? (
-        <Button isBusy={entering} onPress={() => (child.has_pin ? setAsking(true) : void enter())}>{t.handOver(child.nickname)}</Button>
+        <Button isBusy={door.busy} onPress={door.open}>{t.handOver(child.nickname)}</Button>
       ) : (
         <>
           <p>{t.needConsent}</p>
@@ -82,14 +66,8 @@ function ChildCard({ child }: { child: Child }) {
         <TileLink icon="report" href={`/report/${q}`}>{t.report}</TileLink>
         <TileLink icon="lock" href={`/data/${q}`}>{t.data}</TileLink>
       </div>
-      {!asking && <Problem error={failure} />}
-      <Sheet title={t.pinOf(child.nickname)} open={asking} onClose={() => setAsking(false)}>
-        <form className="flex flex-col gap-4" noValidate onSubmit={(e) => { e.preventDefault(); if (pin.length === 4) return void enter(pin); setPinProblem(adult.child.badPin); goTo("pin"); }}>
-          <Field id="pin" label={t.pinLabel} error={pinProblem} inputMode="numeric" autoComplete="off" maxLength={4} value={pin} onChange={(e) => { setPin(e.target.value.replace(/\D/g, "")); setPinProblem(""); }} />
-          <Problem error={failure} />
-          <Button type="submit" isBusy={entering}>{t.enter}</Button>
-        </form>
-      </Sheet>
+      {door.problem}
+      {door.sheet}
     </Card>
   );
 }

@@ -2,14 +2,11 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { adult } from "@/copy/parent";
-import { post } from "@/lib/api";
-import { setAuth } from "@/lib/auth";
-import { auth } from "@/lib/schemas";
+import { signIn } from "@/lib/home";
 import { Button } from "../ui/ui";
 import { Field, Page, Problem } from "./ui";
 
@@ -20,16 +17,17 @@ const form = z.object({
   password: z.string().min(8, t.needPassword),
   nickname: z.string().trim().min(1, t.needNickname).max(40),
   teacher_invite_code: z.string().trim(),
+  remember: z.boolean(),
 });
 type Values = z.infer<typeof form>;
 
+/** Vào được thì `Door` tự chuyển sang trang chính của vai đó. */
 export function AuthForm({ mode }: { mode: "login" | "register" }) {
-  const router = useRouter();
   const [failure, setFailure] = useState<unknown>(null);
   const signup = mode === "register";
   const { register, handleSubmit, control, formState } = useForm<Values>({
     resolver: zodResolver(signup ? form : form.extend({ nickname: z.string() })),
-    defaultValues: { role: "parent", login_id: "", password: "", nickname: "", teacher_invite_code: "" },
+    defaultValues: { role: "parent", login_id: "", password: "", nickname: "", teacher_invite_code: "", remember: true },
   });
   const { errors, isSubmitting } = formState;
   const role = useWatch({ control, name: "role" });
@@ -41,9 +39,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
       const body = signup
         ? { role: v.role, login_id: v.login_id, password: v.password, nickname: v.nickname, teacher_invite_code: teacher ? v.teacher_invite_code : undefined }
         : { grant_type: "password", login_id: v.login_id, password: v.password };
-      const result = await post(auth, signup ? "/auth/register" : "/auth/login", body);
-      setAuth(result);
-      router.push(result.role === "teacher" ? "/teacher/" : "/family/");
+      await signIn(signup ? "/auth/register" : "/auth/login", body, v.remember);
     } catch (error) {
       setFailure(error);
     }
@@ -62,6 +58,13 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
         <Field id="login_id" label={t.loginId} error={errors.login_id?.message} autoComplete="username" {...register("login_id")} />
         <Field id="password" type="password" label={t.password} hint={signup ? t.passwordHint : undefined} error={errors.password?.message} autoComplete={signup ? "new-password" : "current-password"} {...register("password")} />
         {teacher && <Field id="teacher_invite_code" label={t.inviteCode} hint={t.inviteCodeHint} {...register("teacher_invite_code")} />}
+        <label className="flex min-h-touch cursor-pointer items-start gap-3">
+          <input type="checkbox" className="mt-0.5 size-6 shrink-0 accent-bo-600" {...register("remember")} />
+          <span>
+            <span className="block font-bold">{t.remember}</span>
+            <span className="block text-ink-soft">{t.rememberHint}</span>
+          </span>
+        </label>
         <Problem error={failure} />
         <Button type="submit" isBusy={isSubmitting}>{signup ? t.register : t.login}</Button>
       </form>

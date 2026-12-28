@@ -12,6 +12,7 @@ export const site = {
 
 export const landing = {
   login: "Đăng nhập",
+  back: "Vào học tiếp",
   /** Mỗi câu một dòng */
   headline: ["Bơ nói rất chắc chắn.", "Bơ có đúng không?"],
   lead: "Bơ là học trò của con. Con lớp 4 dạy Bơ phân số, bắt lỗi khi Bơ nói sai và chấm bài cho Bơ. Mỗi buổi 5 đến 8 phút.",
@@ -72,6 +73,7 @@ export const privacy = {
     { title: "Ai nhận dữ liệu", body: "Dịch vụ AI nhận lời con sau khi đã che thông tin riêng. Tiếng của con được đổi thành chữ ngay trên máy chủ Học Trò AI, không gửi cho bên nào khác; giọng Bơ cũng do máy chủ này đọc. Giáo viên chỉ nhận bảng tiến độ khi gia đình đồng ý chia sẻ với đúng giáo viên đó. Không bán dữ liệu, không quảng cáo." },
     { title: "Khi con gặp chuyện khó", body: "Nếu con nói điều cho thấy con đang buồn hoặc không an toàn, Bơ dừng bài, khuyên con nói với người lớn con tin và đưa số 111. Một số tín hiệu được chuyển cho người phụ trách an toàn trẻ em của đội xem xét. Bơ không theo dõi trực tiếp và không thay thế người lớn." },
     { title: "Quyền của bố mẹ và con", body: "Vào Dữ liệu và đồng ý trong hồ sơ gia đình để rút từng mục hoặc yêu cầu xóa toàn bộ. Con cũng có thể nói không với từng mục." },
-    { title: "Giọng của Bơ", body: "Bơ nói bằng giọng máy Piper, học từ bộ tiếng nói VAIS-1000 và Hi-Fi TTS (cùng giấy phép CC BY 4.0), đã đổi cao độ và tốc độ. Không có người nào đang nghe con nói chuyện với Bơ." },
+    { title: "Khi máy nhớ gia đình", body: "Nếu bố mẹ chọn nhớ, trình duyệt giữ tên hiển thị và mã đăng nhập của bố mẹ trong 30 ngày. Từ lúc đưa máy cho con, máy chỉ còn mở được hồ sơ của con; báo cáo và dữ liệu cần mật khẩu. Bấm Đăng xuất là máy quên ngay." },
+    { title: "Giọng của Bơ", body: "Bơ nói bằng giọng máy VieNeu-TTS của Phạm Nguyễn Ngọc Bảo (giấy phép Apache 2.0). Thẻ Sự Thật dùng giọng máy Piper, học từ bộ tiếng nói VAIS-1000 và Hi-Fi TTS (cùng giấy phép CC BY 4.0). Các giọng đều đã đổi cao độ và tốc độ. Không có người nào đang nghe con nói chuyện với Bơ." },
   ],
 };

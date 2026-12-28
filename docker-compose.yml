@@ -39,8 +39,22 @@ services:
       POSTGRES_PASSWORD: ""
       FORWARDED_ALLOW_IPS: "*"   # chỉ nginx và máy này gọi tới được; cần IP thật để giới hạn tần suất
     ports: ["127.0.0.1:8000:8000"]
+    networks: [default, voice]
     depends_on:
       migrate: { condition: service_completed_successfully }
+
+  # Giọng của Bơ trên GPU. Bật bằng COMPOSE_PROFILES=gpu và BO_VOICE_URL=http://voice:8001 trong .env;
+  # không bật, hoặc đang bật mà hỏng, thì API tự nói bằng Piper
+  voice:
+    profiles: [gpu]
+    build: ./voice
+    image: hoctroai-voice
+    networks: [voice]
+    restart: unless-stopped
+    deploy:
+      resources:
+        reservations:
+          devices: [{ driver: nvidia, count: 1, capabilities: [gpu] }]
 
   web:
     build:
@@ -51,6 +65,10 @@ services:
     ports: ["127.0.0.1:3000:80"]
     depends_on:
       api: { condition: service_healthy }
+
+networks:
+  voice:
+    internal: true   # lời Bơ có biệt danh của bé: dịch vụ giọng không có đường ra Internet
 
 volumes:
   db:
