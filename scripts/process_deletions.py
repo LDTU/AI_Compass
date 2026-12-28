@@ -21,18 +21,35 @@ import asyncio
 from datetime import UTC, datetime
 from uuid import UUID
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, or_, select, update
 
 from app.core.config import get_settings
 from app.core.security import Security
-from app.models import Consent, DeletionRequest, Family, LearningSession, SafetyEvent, User
+from app.models import (
+    AiStudent,
+    BoChat,
+    ChatMessage,
+    Consent,
+    DeletionRequest,
+    Family,
+    LearningSession,
+    SafetyEvent,
+    User,
+)
 
 
 async def open_safety(db, student_id: UUID) -> int:
-    query = select(func.count()).select_from(SafetyEvent).join(LearningSession)
+    query = (
+        select(func.count())
+        .select_from(SafetyEvent)
+        .outerjoin(LearningSession, LearningSession.id == SafetyEvent.session_id)
+        .outerjoin(ChatMessage, ChatMessage.id == SafetyEvent.chat_message_id)
+        .outerjoin(BoChat, BoChat.id == ChatMessage.chat_id)
+        .outerjoin(AiStudent, AiStudent.id == BoChat.ai_student_id)
+    )
     return await db.scalar(
         query.where(
-            LearningSession.student_id == student_id,
+            or_(LearningSession.student_id == student_id, AiStudent.student_id == student_id),
             SafetyEvent.level == "L3",
             SafetyEvent.review_status.in_(["pending", "escalated"]),
         )

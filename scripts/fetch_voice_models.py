@@ -1,10 +1,11 @@
-"""Tải model nghe và nói tiếng Việt cho VOICE_PROVIDER=local (khoảng 125 MB, một lần).
+"""Tải model nghe, nói tiếng Việt cho VOICE_PROVIDER=local và model embedding cho trí nhớ của Bơ (khoảng 700 MB, một lần).
 
     python3 scripts/fetch_voice_models.py [thư mục đích]     # mặc định api/.models
 
 Chỉ dùng thư viện chuẩn để chạy được trước khi cài gì. Nguồn và giấy phép đọc ở trang gốc ngày 25/12/2026:
 - Nghe: `zzasdf/viet_iter3_pseudo_label` trên Hugging Face (Apache-2.0), bản int8 do dự án sherpa-onnx đóng gói.
 - Nói: Piper `vi_VN-vais1000-medium`, học từ VAIS-1000 (CC BY 4.0) trên nền Hi-Fi TTS (CC BY 4.0). Phải ghi công.
+- Embedding: `BAAI/bge-m3` (MIT), bản int8 ONNX do `Xenova/bge-m3` đóng gói.
 - Bảng âm tiết `lexicon-vi.txt` của dự án sherpa-onnx (Apache-2.0), nhờ nó mà không cần espeak-ng (GPL).
 """
 
@@ -44,6 +45,14 @@ LEXICON = (
     f"{SHERPA}/tts-models/lexicon-vi.txt",
     "c9ba2697952d3bc68d3edb4faa83e6ba93d1d7ec799ee18db1c7b89d4163cddb",
 )
+
+
+BGE = "https://huggingface.co/Xenova/bge-m3/resolve/4de13258303883538bd53b696b452bf8099f0858"
+EMBED_MODEL = (
+    f"{BGE}/onnx/model_int8.onnx",
+    "a206e10e995aa2a833924bcd725ba5dd6c3425cd34bac3cf2b5677cd2a1c51d6",
+)
+EMBED_PIECES = (f"{BGE}/sentencepiece.bpe.model", "cfc8146abe2a0488e9e2a0c56de7952f7c11ab059eca145a0a727afce0db2865")
 
 
 def download(source: tuple[str, str]) -> bytes:
@@ -110,7 +119,7 @@ def with_metadata(onnx: bytes, config: dict) -> bytes:
     return onnx + b"".join(_field(14, _field(1, k.encode()) + _field(2, v.encode())) for k, v in meta.items())
 
 
-# ---------- hai model ----------
+# ---------- ba model ----------
 
 
 def stt_files() -> dict[str, bytes]:
@@ -134,6 +143,10 @@ def tts_files() -> dict[str, bytes]:
     }
 
 
+def embed_files() -> dict[str, bytes]:
+    return {"model.onnx": download(EMBED_MODEL), "sentencepiece.bpe.model": download(EMBED_PIECES)}
+
+
 def install(target: Path, source: str, files: Callable[[], dict[str, bytes]]) -> None:
     """`source.txt` ghi sau cùng: tải dở hoặc đổi model thì lần sau tải lại."""
     mark = target / "source.txt"
@@ -152,6 +165,7 @@ def install(target: Path, source: str, files: Callable[[], dict[str, bytes]]) ->
 def main(root: Path) -> None:
     install(root / "stt", STT[1], stt_files)
     install(root / "tts", f"{TTS_MODEL[1]} {LEXICON[1]}", tts_files)
+    install(root / "embed", f"{EMBED_MODEL[1]} {EMBED_PIECES[1]}", embed_files)
 
 
 if __name__ == "__main__":

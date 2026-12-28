@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { vi } from "@/copy/vi";
@@ -90,6 +91,10 @@ export function PickScreen() {
             {level > 1 && <p className="mt-1 flex items-center gap-1.5 font-bold text-bo-800"><Icon name="star" className="size-5" /> {vi.exam.level(level, vi.exam.levels[level - 1] ?? vi.exam.levels.at(-1)!)}</p>}
           </div>
         </header>
+        <Link href="/chat/" onClick={unlockAudio} className="flex items-center gap-4 rounded-card border-[3px] border-ink bg-bo-600 p-4 text-white shadow-press active:translate-y-1 active:shadow-none">
+          <Icon name="phone" className="size-9" />
+          <span><strong className="block font-display text-2xl leading-tight">{t.chat}</strong>{t.chatBody}</span>
+        </Link>
         {!mine.length && draft}
         {(problem || isError) && (
           <Notice tone="warn">

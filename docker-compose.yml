@@ -1,7 +1,7 @@
 # web + api + db cho máy phát triển. Chuẩn bị: python scripts/gen_env.py
 services:
   db:
-    image: postgres:16
+    image: pgvector/pgvector:pg16   # Postgres 16 kèm phần mở rộng vector, đọc được dữ liệu của image postgres:16
     environment:
       POSTGRES_DB: hoctroai
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?chạy scripts/gen_env.py trước}
@@ -16,6 +16,15 @@ services:
       interval: 3s
       retries: 20
 
+  # Bật phần mở rộng vector rồi thoát. Chỉ tài khoản postgres làm được, nên tách khỏi migrate
+  db-setup:
+    image: pgvector/pgvector:pg16
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+    command: psql -h db -U postgres -d hoctroai -v ON_ERROR_STOP=1 -c "CREATE EXTENSION IF NOT EXISTS vector"
+    depends_on:
+      db: { condition: service_healthy }
+
   # Tạo bảng và nạp nội dung (bản nháp) rồi thoát
   migrate:
     build: { context: ., dockerfile: api/Dockerfile }
@@ -26,7 +35,7 @@ services:
       SEED_ARGS: ${SEED_ARGS:---allow-draft}   # nội dung đã duyệt: --approver <login giáo viên>
     command: sh -c "alembic upgrade head && python ../scripts/seed_content.py $${SEED_ARGS}"
     depends_on:
-      db: { condition: service_healthy }
+      db-setup: { condition: service_completed_successfully }
 
   api:
     build: { context: ., dockerfile: api/Dockerfile }

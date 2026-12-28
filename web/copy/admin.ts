@@ -1,0 +1,66 @@
+/** Chữ của trang quản trị */
+const number = new Intl.NumberFormat("vi-VN");
+export const count = (n: number) => number.format(Math.round(n));
+export const money = (vnd: number) => `${number.format(vnd < 100 ? Math.round(vnd * 10) / 10 : Math.round(vnd))} đ`;
+export const usd = (n: number) => `${new Intl.NumberFormat("vi-VN", { minimumFractionDigits: 2, maximumFractionDigits: n < 1 ? 4 : 2 }).format(n)} USD`;
+
+export const admin = {
+  title: "Chi phí AI",
+  range: "Khoảng thời gian",
+  days: (n: number) => (n === 1 ? "Hôm nay" : `${n} ngày`),
+  loading: "Đang tính chi phí…",
+  month: "Tháng này",
+  ofCap: (cap: string) => `trên mức trần ${cap}`,
+  capReached: "Đã chạm trần: Bơ ngừng trò chuyện tới hết tháng. Buổi học vẫn chạy.",
+  capNear: "Sắp chạm trần tháng.",
+  today: "Hôm nay",
+  calls: "Lần gọi AI",
+  tokens: "Token vào và ra",
+  tokensOf: (tokensIn: string, tokensOut: string) => `${tokensIn} vào, ${tokensOut} ra`,
+  perTurn: "Mỗi lượt trò chuyện",
+  key: "Khóa OpenRouter",
+  keyLeft: (n: string) => `Còn ${n}`,
+  keyUsed: (n: string) => `Đã dùng ${n}`,
+  keyNone: "Chưa có khóa: Bơ trả lời bằng câu giả lập",
+  keyUnknown: "Không hỏi được OpenRouter lúc này",
+  activity: (kids: number, turns: number, voice: number) => (turns ? `Hôm nay ${kids} bé trò chuyện ${turns} lượt, ${voice} lượt bằng giọng nói` : "Hôm nay chưa bé nào trò chuyện với Bơ"),
+  notes: (n: string) => `Kho tri thức của mọi Bơ: ${n} điều`,
+
+  byDay: "Chi phí theo ngày",
+  byDayNone: "Chưa có chi phí nào trong khoảng này.",
+  tokensOnDay: (n: string) => `${n} token`,
+  asTable: "Xem dạng bảng",
+  date: "Ngày",
+  total: "Tổng",
+  groups: { chat: "Trò chuyện với Bơ", lesson: "Buổi học", authoring: "Soạn bài từ PDF", voice: "Giọng nói" },
+
+  byModel: "Theo model",
+  model: "Model",
+  work: "Việc",
+  works: { analyzer: "Chấm lời bé", bo_speaker: "Lời của Bơ", quiz_phrasing: "Lời giải thích", stt: "Nghe thành chữ", tts: "Đọc thành tiếng", content_authoring: "Soạn bài từ PDF", bo_chat: "Trò chuyện" } as Record<string, string>,
+  callsShort: "Lần gọi",
+  tokensIn: "Token vào",
+  tokensOut: "Token ra",
+  latency: "Thời gian chờ",
+  seconds: (ms: number) => `${new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 }).format(ms / 1000)} giây`,
+  errors: "Lỗi",
+  cost: "Chi phí",
+  localNote: "Nghe và đọc chạy trên máy chủ này nên không tốn tiền.",
+
+  families: "Gia đình dùng nhiều nhất tháng này",
+  familiesNote: "Chỉ có mã, không có tên. Mã giữ nguyên qua các tháng.",
+  family: "Mã gia đình",
+
+  limits: "Mức trần",
+  limitsLead: "Có hiệu lực ngay, không cần khởi động lại.",
+  chatEnabled: "Cho phép trò chuyện với Bơ",
+  chatEnabledHint: "Tắt thì chỉ phần trò chuyện dừng, buổi học vẫn chạy.",
+  dailyTurns: "Số lượt trò chuyện mỗi bé mỗi ngày",
+  familyCap: "Trần mỗi gia đình mỗi tháng (đồng)",
+  familyCapHint: "Gồm cả buổi học. Hết mức thì Bơ dùng câu soạn sẵn.",
+  systemCap: "Trần cả hệ thống mỗi tháng (đồng)",
+  systemCapHint: "Hết mức thì Bơ ngừng trò chuyện, buổi học vẫn chạy.",
+  save: "Lưu mức trần",
+  saved: "Đã lưu",
+  needNumber: "Cần một số nguyên hợp lệ",
+} as const;

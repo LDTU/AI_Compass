@@ -20,6 +20,7 @@ import { Button, cx, focusHere, IconButton, MathText, Notice, Sheet } from "../u
 import { StaticBar } from "./FractionBar";
 import { LessonBar } from "./LessonBar";
 import { Notebook } from "./Notebook";
+import { SafetyScreen } from "./SafetyScreen";
 import { TalkControls } from "./TalkControls";
 import { CardActions, CardPage, TruthCard } from "./TruthCard";
 
@@ -98,22 +99,7 @@ function Center({ mood, still, children }: { mood: Mood; still?: boolean; childr
 function Safety() {
   const lines = useLearn((s) => s.lines);
   const router = useRouter();
-  const said = lines.length ? lines : [{ text: vi.safety.listened }];
-  const note = vi.safety.callNote; // câu của Bơ có thể đã nói đúng ý này
-  return (
-    <main className="grid min-h-dvh place-items-center bg-bg p-5">
-      <div className="flex w-full max-w-md flex-col items-center gap-5 text-center text-kid">
-        <Bo mood="idle" still className="h-44" />
-        <h1 ref={focusHere} tabIndex={-1} className="sr-only">{vi.safety.title}</h1>
-        {said.map((l) => <p key={l.text} className="text-bubble font-semibold">{l.text}</p>)}
-        <a href="tel:111" className="flex min-h-14 w-full flex-col items-center justify-center rounded-full bg-truth-600 px-6 py-2 font-display text-2xl font-bold leading-tight text-white">
-          {vi.safety.call}
-        </a>
-        {!said.some((l) => l.text.toLowerCase().includes(note.toLowerCase())) && <p className="text-ink-soft">{note}</p>}
-        <Button tone="paper" onPress={() => { router.push("/pick/"); resetLearn(); }}>{vi.safety.done}</Button>
-      </div>
-    </main>
-  );
+  return <SafetyScreen said={lines.map((l) => l.text)} onDone={() => { router.push("/pick/"); resetLearn(); }} />;
 }
 
 function Paused() {

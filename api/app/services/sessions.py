@@ -9,7 +9,7 @@ from uuid import UUID
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.cost_logger import Budget, family_spent, voice_row
+from app.core.cost_logger import voice_row
 from app.core.errors import ApiError
 from app.engine import quiz_engine as qe
 from app.engine import turn_engine as te
@@ -40,7 +40,7 @@ from app.models import (
 from app.reporting.radar import session_radar
 from app.reporting.reporter import TEMPLATE_VERSION
 from app.services import analyzer_worker as worker
-from app.services import progress, views
+from app.services import limits, progress, views
 from app.services.access import active_consents, lesson_owners, require_consent
 from app.services.container import Container
 from app.services.state import (
@@ -837,7 +837,7 @@ async def read_aloud(app: Container, student_id: UUID, session_id: UUID, line: s
                 raise ApiError("NOT_FOUND")
             text = attempt.explanation_text
         family = await worker.family_of(db, student_id)
-        budget = Budget(app.settings, float(s.cost_vnd_accum), await family_spent(db, family))
+        budget = await limits.budget(db, app.settings, family, float(s.cost_vnd_accum))
     if not text or not budget.allows("tts", chars=len(text)):  # lời quá hạn lưu thì đã xóa (P15)
         return b""
     try:

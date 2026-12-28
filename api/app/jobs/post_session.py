@@ -15,7 +15,7 @@ from app.models import LearningSession, Report, SafetyEvent, Turn
 from app.reporting.radar import session_radar
 from app.reporting.reporter import TEMPLATE_VERSION, build_report
 from app.services import analyzer_worker as worker
-from app.services import documents
+from app.services import documents, knowledge
 from app.services.container import Container
 from app.services.state import load_snapshot, now
 
@@ -36,6 +36,7 @@ async def create_report(app: Container, session_id: UUID) -> None:
     from app.services.sessions import ai_lesson
 
     await worker.flush(app, session_id)
+    await remember_lesson(app, session_id)
     async with app.sessionmaker.begin() as db:
         ended = (LearningSession.id == session_id, LearningSession.ended_at.is_not(None))
         s = await db.scalar(select(LearningSession).where(*ended, HAS_REPORT))
@@ -61,6 +62,18 @@ async def create_report(app: Container, session_id: UUID) -> None:
         async with app.sessionmaker.begin() as db:
             report = (await db.scalars(select(Report).where(Report.session_id == session_id))).one()
             report.status = "failed"
+
+
+async def remember_lesson(app: Container, session_id: UUID) -> None:
+    """Chép phần vừa học vào kho tri thức để Bơ trả bài được lúc trò chuyện. Hỏng thì báo cáo vẫn phải ra: lần mở trò
+    chuyện sau sẽ chép bù."""
+    try:
+        async with app.sessionmaker.begin() as db:
+            s = await db.get_one(LearningSession, session_id)
+            if not s.is_demo:
+                await knowledge.sync_lessons(app, db, s.ai_student_id)
+    except Exception:
+        log.exception("remember_lesson_failed", session_id=session_id)
 
 
 async def _log_stock_ratio(db, session_id: UUID) -> None:

@@ -44,5 +44,5 @@ export async function enterAs(student_id: string, pin?: string): Promise<void> {
 }
 
 /** Trang chính của từng vai. */
-export const START = { parent: "/family/", teacher: "/teacher/", student: "/pick/" } as const;
+export const START = { parent: "/family/", teacher: "/teacher/", student: "/pick/", admin: "/admin/" } as const;
 export const startOf = () => { const me = getAuth(); return me && START[me.role]; };

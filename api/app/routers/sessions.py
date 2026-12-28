@@ -8,10 +8,10 @@ from fastapi import APIRouter, Request, Response
 from pydantic import ValidationError
 from sqlalchemy import select
 from sse_starlette import EventSourceResponse
-from starlette.datastructures import UploadFile
 
 from app.core.errors import ApiError
 from app.models import LearningSession
+from app.routers.clips import read_clip
 from app.routers.deps import AnyUser, App, Student
 from app.routers.schemas import EndBody, EventBody, MemoryBody, SessionBody, TurnBody, VerifyBody
 from app.services import progress, sessions, turns, views
@@ -20,7 +20,6 @@ from app.services.classes import assigned_lessons
 from app.services.state import load_memory
 
 router = APIRouter()
-AUDIO_MIMES = ("audio/webm", "audio/mp4", "audio/ogg", "audio/mpeg", "audio/wav", "audio/aac")
 
 
 @router.get("/topics")
@@ -104,27 +103,8 @@ async def _read_turn(request: Request) -> turns.TurnInput:
             body.client_turn_id, body.kind, body.text, widget, choice=body.choice, step=body.mark, **tiles
         )
 
-    # Chặn theo Content-Length trước khi đọc: phần dưới 1MB luôn nằm trong RAM, không bao giờ ghi ra đĩa (P6)
-    length = request.headers.get("content-length", "")
-    if not length.isdigit() or int(length) > turns.MAX_AUDIO_BYTES:
-        raise ApiError("CLIP_TOO_LARGE")
-    async with request.form(max_files=1, max_fields=4) as form:
-        audio = form.get("audio")
-        try:
-            client_turn_id = UUID(str(form.get("client_turn_id")))
-            duration_ms = int(str(form.get("duration_ms")))
-        except ValueError as exc:
-            raise ApiError("VALIDATION_ERROR") from exc
-        if not isinstance(audio, UploadFile) or not (audio.content_type or "").startswith(AUDIO_MIMES):
-            raise ApiError("VALIDATION_ERROR", {"field": "audio"})
-        if duration_ms < turns.MIN_AUDIO_MS:
-            raise ApiError("CLIP_TOO_SHORT")
-        if duration_ms > turns.MAX_AUDIO_MS:
-            raise ApiError("CLIP_TOO_LARGE")
-        blob = await audio.read()
-        return turns.TurnInput(
-            client_turn_id, "utterance", audio=blob, mime=audio.content_type or "", duration_ms=duration_ms
-        )
+    clip = await read_clip(request, "client_turn_id")
+    return turns.TurnInput(clip.id, "utterance", audio=clip.audio, mime=clip.mime, duration_ms=clip.duration_ms)
 
 
 @router.post("/sessions/{session_id}/event")

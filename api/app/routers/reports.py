@@ -6,11 +6,12 @@ from uuid import UUID
 from fastapi import APIRouter, Response
 from sqlalchemy import func, select
 
-from app.core.cost_logger import Budget, family_spent, voice_row
+from app.core.cost_logger import voice_row
 from app.core.errors import ApiError
 from app.models import LearningSession, Report
 from app.reporting.voice_note import render_script
 from app.routers.deps import App, Parent
+from app.services import limits
 from app.services.access import require_guardian
 from app.voice import VoiceError, read_out
 
@@ -79,7 +80,7 @@ async def voice_note(report_id: UUID, app: App, who: Parent):
         if report is None:
             raise ApiError("NOT_FOUND")
         await require_guardian(db, who.user_id, report.student_id)
-        budget = Budget(app.settings, 0, await family_spent(db, who.user_id))
+        budget = await limits.budget(db, app.settings, who.user_id)
     if report.status not in ("ready", "partial"):
         raise ApiError("INVALID_PHASE")
     if not _can_read(app, report):

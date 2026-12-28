@@ -3,7 +3,7 @@
     uv run python ../scripts/purge_old_text.py                        # xem trước, mặc định quá 365 ngày
     uv run python ../scripts/purge_old_text.py --days 90 --apply      # khi kết thúc pilot
 
-Xóa lời của bé và lời Bơ trong các buổi cũ, câu trích trong Sổ tay, trong bài thi của Bơ và trong báo cáo.
+Xóa tin trò chuyện cũ, lời của bé và lời Bơ trong các buổi cũ, câu trích trong Sổ tay, trong bài thi của Bơ và trong báo cáo.
 Giữ lại tín hiệu luyện tập (đã dạy đúng/sai) vì không chứa lời của bé, và buổi có tín hiệu nguy cấp chưa xem xong
 (scripts/list_safety_queue.py).
 """
@@ -17,9 +17,9 @@ import argparse
 import asyncio
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import delete, func, or_, select, update
 
-from app.models import LearningSession, MemoryRow, QuizAttempt, Report, SafetyEvent, Turn
+from app.models import ChatMessage, LearningSession, MemoryRow, QuizAttempt, Report, SafetyEvent, Turn
 
 
 async def main(days: int, apply: bool) -> None:
@@ -50,7 +50,23 @@ async def main(days: int, apply: bool) -> None:
                 .where(Report.session_id.in_(old))
                 .values(content_json=Report.content_json.concat({"evidence_notes": [], "radar": []}))
             )
-        print(f"{count} lượt quá {days} ngày{'' if apply else ' (xem trước, thêm --apply để xóa)'}")
+        # Trò chuyện: xóa cả tin. Điều đã ghi vào vở của Bơ thì còn, vì đó là kho tri thức chứ không phải lời thoại
+        open_chats = select(SafetyEvent.chat_message_id).where(
+            SafetyEvent.chat_message_id.is_not(None),
+            SafetyEvent.level == "L3",
+            SafetyEvent.review_status.in_(["pending", "escalated"]),
+        )
+        old_chat = (
+            ChatMessage.created_at < datetime.now(UTC) - timedelta(days=days),
+            ChatMessage.id.not_in(open_chats),
+        )
+        messages = await db.scalar(select(func.count()).select_from(ChatMessage).where(*old_chat))
+        if apply:
+            await db.execute(delete(ChatMessage).where(*old_chat))
+        print(
+            f"{messages} tin trò chuyện và {count} lượt học quá {days} ngày"
+            f"{'' if apply else ' (xem trước, thêm --apply để xóa)'}"
+        )
 
 
 if __name__ == "__main__":

@@ -62,7 +62,10 @@ async def create() -> TestDb:
     await admin.close()
     base = ADMIN_URL.rsplit("/", 1)[0]
     db = await asyncpg.connect(f"{base}/{name}")
-    await db.execute("GRANT USAGE, CREATE ON SCHEMA public TO app_owner; GRANT USAGE ON SCHEMA public TO app_runtime")
+    await db.execute(
+        "GRANT USAGE, CREATE ON SCHEMA public TO app_owner; GRANT USAGE ON SCHEMA public TO app_runtime; "
+        "CREATE EXTENSION vector"
+    )
     await db.close()
     host = base.split("@")[-1]
     test_db = TestDb(

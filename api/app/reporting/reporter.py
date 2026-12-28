@@ -13,6 +13,11 @@ from app.services.state import Snapshot
 TEMPLATE_VERSION = "report-v4"
 FORBIDDEN_PHRASES = ("điểm kém", "thành thạo 100%", "yếu", "chẩn đoán", "kém cỏi")
 HELPLINE = "Tổng đài quốc gia bảo vệ trẻ em 111 (miễn phí, 24/7)"
+CHAT_NOTICE = {
+    "text": "Lúc trò chuyện với Bơ, con có nói một điều khiến Bơ dừng lại. Bố mẹ dành thời gian trò chuyện nhẹ nhàng "
+    "với con nhé. Đây chỉ là cảnh báo sớm bằng từ khóa và có thể nhầm.",
+    "helpline": HELPLINE,
+}
 
 
 def build_report(

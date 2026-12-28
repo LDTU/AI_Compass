@@ -25,6 +25,7 @@ class LLMUsage:
     cached_in: int = 0
     latency_ms: int = 0
     status: str = "ok"  # ok | timeout | error | fallback
+    cost_usd: float | None = None  # số tiền nhà cung cấp tự báo; có thì dùng thay bảng giá
 
 
 @dataclass
@@ -187,13 +188,24 @@ class AnthropicClient:
 
 
 class OpenAICompatibleClient:
-    def __init__(self, models: dict[str, str], *, base_url: str, api_key: str, disable_thinking: bool = True) -> None:
+    def __init__(
+        self,
+        models: dict[str, str],
+        *,
+        base_url: str,
+        api_key: str,
+        disable_thinking: bool = True,
+        extra: dict[str, Any] | None = None,
+    ) -> None:
+        """`extra`: tham số riêng của nhà cung cấp, thay cho cách tắt suy luận mặc định bên dưới."""
         if not base_url or not api_key:
             raise RuntimeError("LLM_PROVIDER=openai_compatible cần LLM_BASE_URL và LLM_API_KEY")
         self._http = httpx.AsyncClient(base_url=base_url.rstrip("/") + "/", headers={"Authorization": f"Bearer {api_key}"})
         self._models = models
         # Quy ước của vLLM/SGLang. API của chính OpenAI không nhận tham số này: đặt LLM_DISABLE_THINKING=false
         self._extra: dict[str, Any] = {"chat_template_kwargs": {"enable_thinking": False}} if disable_thinking else {}
+        if extra is not None:
+            self._extra = extra
         # Phân loại thì không bốc thăm. Model có suy luận từ chối `temperature` nên chỉ gửi khi đã tắt suy luận.
         self._steady: dict[str, Any] = {"temperature": 0} if disable_thinking else {}
 
@@ -265,6 +277,21 @@ class OpenAICompatibleClient:
         await self._http.aclose()
 
 
+OPENROUTER_URL = "https://openrouter.ai/api/v1"
+
+
+def make_openrouter(models: dict[str, str], api_key: str, max_price: dict[str, float]) -> OpenAICompatibleClient:
+    """`usage.include`: phản hồi kèm số tiền thật. `data_collection: deny`: chỉ đi qua nơi cam kết không giữ lại lời gửi
+    lên để huấn luyện. `max_price` (USD cho một triệu token): cùng một model mà nơi đắt nhất gấp hơn 40 lần nơi rẻ nhất, nên
+    chọn nơi nhanh nhất trong những nơi vừa giá. Không gửi HTTP-Referer hay X-Title: lời gọi không kèm tên dự án."""
+    extra = {
+        "reasoning": {"enabled": False},
+        "usage": {"include": True},
+        "provider": {"data_collection": "deny", "require_parameters": True, "sort": "latency", "max_price": max_price},
+    }
+    return OpenAICompatibleClient(models, base_url=OPENROUTER_URL, api_key=api_key, extra=extra)
+
+
 def make_llm(
     provider: str, models: dict[str, str], *, disable_thinking: bool = True, base_url: str = "", api_key: str = ""
 ) -> LLMClient:
@@ -291,4 +318,7 @@ def _usage(model: str, usage: Any, started: float) -> LLMUsage:
 def _openai_usage(model: str, usage: dict[str, Any] | None, started: float) -> LLMUsage:
     usage = usage or {}
     cached = (usage.get("prompt_tokens_details") or {}).get("cached_tokens") or 0
-    return LLMUsage(model, usage.get("prompt_tokens") or 0, usage.get("completion_tokens") or 0, cached, _since(started))
+    return LLMUsage(
+        model, usage.get("prompt_tokens") or 0, usage.get("completion_tokens") or 0, cached, _since(started),
+        cost_usd=usage.get("cost"),
+    )  # fmt: skip

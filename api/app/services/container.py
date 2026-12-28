@@ -13,10 +13,12 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core import logging as log
 from app.core.config import REPO_ROOT, Settings
-from app.core.llm_client import LLMClient, make_llm
+from app.core.embedder import Embedder, make_embedder
+from app.core.llm_client import LLMClient, make_llm, make_openrouter
 from app.core.mock_llm import MockLLMClient
 from app.core.ratelimit import RateLimiter
 from app.core.security import Security
+from app.engine.bo_chat import load_lines
 from app.engine.stock_lines import StockLibrary, load_library
 from app.services.content_store import ContentStore
 from app.voice import VoiceProvider, make_voice
@@ -43,14 +45,18 @@ class Container:
     sessionmaker: async_sessionmaker[AsyncSession]
     security: Security
     llm: LLMClient
+    chat_llm: LLMClient  # trò chuyện với Bơ chạy model khác, nhà cung cấp khác
+    embedder: Embedder
     voice: VoiceProvider
     stock: StockLibrary
     content: ContentStore
+    chat_lines: dict[str, list[str]]
     limiter: RateLimiter = field(default_factory=RateLimiter)
     analyzer_locks: SessionLocks = field(default_factory=lambda: SessionLocks())
     _tasks: set[asyncio.Task] = field(default_factory=set)
     analyzer_prompt: str = (PROMPTS / "analyzer_v2.txt").read_text(encoding="utf-8")
     author_prompt: str = (PROMPTS / "author_v1.txt").read_text(encoding="utf-8")
+    chat_prompt: str = (PROMPTS / "bo_chat_v1.txt").read_text(encoding="utf-8")
     speaker_prompt: str = (PROMPTS / "bo_speaker_v1.txt").read_text(encoding="utf-8")
 
     def spawn(self, coro: Coroutine, name: str) -> asyncio.Task:
@@ -89,6 +95,13 @@ def make_client(settings: Settings) -> LLMClient:
     )
 
 
+def make_chat_client(settings: Settings) -> LLMClient:
+    if settings.openrouter_key is None:
+        return MockLLMClient()
+    price = {"prompt": settings.chat_price_in_usd_per_mtok, "completion": settings.chat_price_out_usd_per_mtok}
+    return make_openrouter({"bo_chat": settings.chat_model}, settings.openrouter_key.get_secret_value(), price)
+
+
 def build_container(settings: Settings, sessionmaker: async_sessionmaker[AsyncSession]) -> Container:
     llm = MockLLMClient() if settings.llm_provider == "mock" else make_client(settings)
     return Container(
@@ -96,7 +109,10 @@ def build_container(settings: Settings, sessionmaker: async_sessionmaker[AsyncSe
         sessionmaker=sessionmaker,
         security=Security(settings),
         llm=llm,
+        chat_llm=make_chat_client(settings),
+        embedder=make_embedder(settings.embed_provider, settings.voice_models),
         voice=make_voice(settings.voice_provider, settings.voice_models, settings.bo_voice_url),
         stock=load_library(REPO_ROOT / "content" / "stock_lines.yaml", settings.voice_id),
         content=ContentStore(sessionmaker, allow_draft=settings.allow_draft_content),
+        chat_lines=load_lines(REPO_ROOT / "content" / "chat_lines.yaml"),
     )

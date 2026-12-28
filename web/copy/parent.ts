@@ -5,8 +5,8 @@ export const SCOPES: Record<Scope, { title: string; body: string; required?: boo
   app_use: {
     title: "Dùng Học Trò AI",
     required: true,
-    body: "Lưu biệt danh, năm sinh, lời con gõ (đã che tên, số điện thoại, địa chỉ, trường) và tiến độ từng bài. Lời con đã che được gửi tới dịch vụ AI để soạn câu trả lời. Không dùng để quảng cáo.",
-    kid: "Con dạy Bơ học toán. Bơ nhớ những gì con dạy để lần sau học tiếp.",
+    body: "Lưu biệt danh, năm sinh, lời con gõ (đã che tên, số điện thoại, địa chỉ, trường) tiến độ từng bài và những điều con kể cho Bơ. Lời con đã che được gửi tới dịch vụ AI, có thể đặt ở nước ngoài, để soạn câu trả lời. Không dùng để quảng cáo.",
+    kid: "Con dạy Bơ học toán và trò chuyện với Bơ. Bơ nhớ những gì con dạy để lần sau học tiếp.",
     kidYes: "Con muốn dạy Bơ",
   },
   voice_stt: {

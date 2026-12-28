@@ -154,6 +154,8 @@ export const vi = {
     others: "Bài khác",
     demo: "Phiên trình diễn 3 phút",
     leave: "Thoát hồ sơ",
+    chat: "Trò chuyện với Bơ",
+    chatBody: "Đố xem Bơ còn thuộc bài không",
   },
   done: {
     title: "Cảm ơn bạn nhỏ đã dạy Bơ!",

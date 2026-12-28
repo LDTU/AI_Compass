@@ -18,7 +18,7 @@ from uuid import UUID, uuid4
 from sqlalchemy import func, or_, select, update
 
 from app.core import logging as log
-from app.core.cost_logger import Budget, family_spent, llm_row, voice_row
+from app.core.cost_logger import llm_row, voice_row
 from app.core.errors import ApiError
 from app.core.llm_client import LLMError, LLMUsage
 from app.engine import turn_engine as te
@@ -55,7 +55,7 @@ from app.engine.types import (
 )
 from app.models import Family, LearningSession, LlmUsage, SafetyEvent, Turn, User
 from app.services import analyzer_worker as worker
-from app.services import views
+from app.services import limits, views
 from app.services.access import active_scopes
 from app.services.container import Container
 from app.services.state import (
@@ -227,8 +227,8 @@ class _Processor:
                 raise ApiError("INVALID_PHASE")
             snap = await load_snapshot(db, app, s)
             self.family_id = await worker.family_of(db, s.student_id)
-            self.budget = Budget(app.settings, float(s.cost_vnd_accum), await family_spent(db, self.family_id))
-            self.names = await _real_names(db, app, snap.student)
+            self.budget = await limits.budget(db, app.settings, self.family_id, float(s.cost_vnd_accum))
+            self.names = await real_names(db, app, snap.student)
             history = await _history(db, s)
 
         raw, confidence = await self._listen()
@@ -676,7 +676,7 @@ def _repair_view(snap: Snapshot) -> RepairView | None:
     return RepairView(card, ku_id, attempt.card_shown_at is not None, attempt.repair_attempts)
 
 
-async def _real_names(db, app: Container, student: User) -> list[str]:
+async def real_names(db, app: Container, student: User) -> list[str]:
     """Tên thật của bé và phụ huynh, chỉ giải mã trong RAM để che và để chặn ở đầu ra."""
     parents = select(User).join(Family, Family.parent_id == User.id).where(Family.student_id == student.id)
     people = [student, *(await db.scalars(parents))]

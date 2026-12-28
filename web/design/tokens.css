@@ -32,6 +32,7 @@
   --color-done: #1e5e26;
   --color-done-bg: #d7f2d4;
   --color-fix-700: #b4441c;
+  --color-chart-3: #c98500; /* cột thứ ba của biểu đồ chi phí; đã kiểm phân biệt được với xanh, tím, chàm khi mù màu */
 
   --font-display: "Baloo 2", system-ui, sans-serif;
   --font-body: "Nunito", system-ui, sans-serif;

@@ -15,7 +15,8 @@ Dùng khi nghi dữ liệu của trẻ hoặc gia đình bị lộ, mất, gửi
 | Lộ cái gì | Làm |
 |---|---|
 | `JWT_PRIVATE_KEY` | Thay khóa, khởi động lại API. Mọi người phải đăng nhập lại |
-| Khóa LLM/giọng nói | Thu hồi ở trang nhà cung cấp, đặt khóa mới |
+| Khóa LLM/giọng nói, `OPENROUTER_KEY` | Thu hồi ở trang nhà cung cấp, đặt khóa mới. Xem `/admin` có chi phí lạ không |
+| Mật khẩu quản trị viên | Chạy lại `scripts/create_admin.py` với cùng email để đặt mật khẩu mới. Tài khoản này chỉ thấy số liệu chi phí và mức trần |
 | Mật khẩu DB | Đổi mật khẩu `app_owner`, `app_runtime`; đóng cổng DB |
 | `ENC_KEY` | Coi như tên thật và liên hệ đã lộ. Chưa có công cụ mã hóa lại: dừng dịch vụ, mã hóa lại bằng khóa mới trước khi mở |
 | `HMAC_KEY` | Đổi khóa làm mọi tài khoản không đăng nhập được, phải tính lại `login_hmac` từ liên hệ đã giải mã |
@@ -25,7 +26,7 @@ Dùng khi nghi dữ liệu của trẻ hoặc gia đình bị lộ, mất, gửi
 
 ## 24 giờ: biết phạm vi
 - Bao nhiêu trẻ, loại dữ liệu nào, trong khoảng thời gian nào. Log chỉ có mã phiên và mã luật nên phải tra trong DB.
-- Dữ liệu **không thể** lộ vì hệ thống không lưu: audio, ảnh, vị trí. Có thể lộ: tên thật và liên hệ (đã mã hóa), biệt danh, lời thoại đã che, báo cáo, đồng ý.
+- Dữ liệu **không thể** lộ vì hệ thống không lưu: audio, ảnh, vị trí. Có thể lộ: tên thật và liên hệ (đã mã hóa), biệt danh, lời thoại và tin nhắn đã che, điều bé kể cho Bơ, báo cáo, đồng ý.
 
 ## 72 giờ: báo
 - Báo gia đình bị ảnh hưởng: chuyện gì, dữ liệu nào, đội đã làm gì, gia đình nên làm gì, gọi ai. Nói thẳng, không giảm nhẹ.

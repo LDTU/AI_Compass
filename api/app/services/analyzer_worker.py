@@ -12,12 +12,13 @@ from uuid import UUID
 
 from sqlalchemy import and_, or_, select, update
 
-from app.core.cost_logger import Budget, family_spent, llm_row
+from app.core.cost_logger import llm_row
 from app.engine.analyzer import TurnAnalysis, TurnToAnalyze, analyze
 from app.engine.evidence import analyzer_updates, apply_updates, quote_of, without_copies
 from app.engine.math_check import extract_claims
 from app.engine.types import Concept, State, Step
 from app.models import Family, LearningSession, MemoryRow, SafetyEvent, Turn
+from app.services import limits
 from app.services.container import Container
 from app.services.state import add_bo_turn, load_memory, load_snapshot, now, save_memory, support_of
 
@@ -93,7 +94,7 @@ async def drain_session(app: Container, session_id: UUID, *, minimum: int = 1) -
                     return
                 concept: Concept = await app.content.by_id(s.concept_id)
                 family = await family_of(db, s.student_id)
-                budget = Budget(app.settings, float(s.cost_vnd_accum), await family_spent(db, family))
+                budget = await limits.budget(db, app.settings, family, float(s.cost_vnd_accum))
             usage = None
             if budget.allows("analyzer"):
                 results, usage = await analyze(

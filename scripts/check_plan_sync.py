@@ -38,6 +38,7 @@ def expected() -> dict[Path, str]:
         PROMPTS / "analyzer_v2.txt": fenced(plan, "### B1. Prompt `Analyzer`", "text"),
         PROMPTS / "bo_speaker_v1.txt": fenced(plan, "### B2. Prompt `Bơ Speaker`", "text"),
         PROMPTS / "author_v1.txt": fenced(plan, "### B3b. Prompt `Soạn bài`", "text"),
+        PROMPTS / "bo_chat_v1.txt": fenced(plan, "### B3c. Prompt `Trò chuyện với Bơ`", "text"),
         PROMPTS / "quiz_phrasing_v1.txt": fenced(plan, "### B3. Prompt `Quiz Phrasing`", "text"),
     }
 

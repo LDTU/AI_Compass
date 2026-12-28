@@ -31,8 +31,9 @@ async def main(args: argparse.Namespace) -> None:
         query = select(SafetyEvent).where(open_status, SafetyEvent.level == "L3")
         events = list(await db.scalars(query.order_by(SafetyEvent.created_at)))
         for e in events:
+            where = f"trò chuyện, tin {e.chat_message_id}" if e.chat_message_id else f"phiên {e.session_id}"
             note = " · ĐANG THEO DÕI" if e.review_status == "escalated" else ""
-            print(f"{e.created_at:%Y-%m-%d %H:%M} · {e.category} · {e.matched_rule} · phiên {e.session_id} · {e.id}{note}")
+            print(f"{e.created_at:%Y-%m-%d %H:%M} · {e.category} · {e.matched_rule} · {where} · {e.id}{note}")
         waiting = sum(e.review_status == "pending" for e in events)
         print(f"{waiting} mục chờ xem, {len(events) - waiting} mục đang theo dõi")
 

@@ -19,6 +19,7 @@ class SafetyEvent(Base):
     id: Mapped[UUID] = mapped_column(PgUUID(as_uuid=True), primary_key=True, server_default=FetchedValue())
     session_id: Mapped[UUID | None] = mapped_column(PgUUID(as_uuid=True), ForeignKey("sessions.id"))
     turn_id: Mapped[UUID | None] = mapped_column(PgUUID(as_uuid=True), ForeignKey("turns.id"))
+    chat_message_id: Mapped[UUID | None] = mapped_column(PgUUID(as_uuid=True), ForeignKey("chat_messages.id"))
     stage: Mapped[str] = mapped_column(Text)
     level: Mapped[str] = mapped_column(Text)
     category: Mapped[str] = mapped_column(Text)
@@ -61,4 +62,14 @@ class LlmUsage(Base):
     request_status: Mapped[str] = mapped_column(Text, server_default=FetchedValue())
     latency_ms: Mapped[int | None] = mapped_column(Integer)
     cost_vnd: Mapped[Decimal] = mapped_column(Numeric(10, 2), server_default=FetchedValue())
+    cost_usd: Mapped[Decimal | None] = mapped_column(Numeric(12, 8))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=FetchedValue())
+
+
+class AppSetting(Base):
+    __tablename__ = "app_settings"
+
+    key: Mapped[str] = mapped_column(Text, primary_key=True)
+    value_json: Mapped[Any] = mapped_column(JSONB)
+    updated_by: Mapped[UUID | None] = mapped_column(PgUUID(as_uuid=True), ForeignKey("users.id"))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=FetchedValue())

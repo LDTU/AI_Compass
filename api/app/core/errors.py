@@ -40,6 +40,7 @@ MESSAGES = {
     "PARTS_NOT_CHECKED": (400, "Cần xác nhận đã đọc từng phần trước khi duyệt."),
     "DAILY_LIMIT": (429, "Hôm nay đã soạn đủ số bài cho phép, mai làm tiếp."),
     "RATE_LIMITED": (429, "Thao tác hơi nhanh, chờ một chút rồi thử lại."),
+    "CHAT_CLOSED": (503, "Bơ đang nghỉ, lúc khác mình trò chuyện nha."),
     "FEATURE_DISABLED": (503, "Chức năng này chưa mở."),
     "PROVIDER_UNAVAILABLE": (503, "Dịch vụ đang bận, thử lại sau."),
 }

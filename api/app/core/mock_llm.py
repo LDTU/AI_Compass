@@ -28,6 +28,9 @@ class MockLLMClient:
         self.calls.append((component, user))
         await asyncio.sleep(self.latency_s)
         ctx = json.loads(user)
+        if component == "bo_chat":
+            text = json.dumps(_chat(ctx), ensure_ascii=False)
+            return LLMResult(text, _usage(self.model_for(component), system + user, text))
         text = json.dumps({"turns": [_judge(ctx, turn) for turn in ctx["turns"]]}, ensure_ascii=False)
         return LLMResult(text, _usage(self.model_for(component), system + user, text))
 
@@ -69,6 +72,28 @@ def _judge(ctx: dict, turn: dict) -> dict:
         "at": turn["t"], "intent": "teach", "gist": gist, "idea": idea,
         "ku": out[:2], "caught": caught, "safety": False,
     }  # fmt: skip
+
+
+def _chat(ctx: dict) -> dict:
+    """Đọc lời bé bằng vài luật từ khóa, đủ để thử mọi nhánh của phần trò chuyện khi chưa có khóa OpenRouter."""
+    say = ctx["be_noi"].lower()
+    words = set(re.findall(r"\w{2,}", say)) - {"bơ", "có", "là", "gì", "bao", "nhiêu", "không", "thì", "và", "sao", "rồi"}
+    shared = {
+        x["n"]: len(words & set(re.findall(r"\w{2,}", f"{x['chu_de']} {x['noi_dung']}".lower()))) for x in ctx["ghi_chu"]
+    }
+    note = max(shared, key=shared.get) if shared and max(shared.values()) >= 2 else None
+    out = {"intent": "small_talk", "note": note, "points_out": False, "fact": None, "topic": None, "conflicts": False}
+    if re.search(r"\b(sai|nhầm|không đúng|không phải)\b", say):
+        out |= {"intent": "reject", "points_out": len(words) > 4 or bool(re.search(r"\d", say))}
+    elif "?" in say or re.search(r"\b(là gì|bao nhiêu|mấy|thế nào|vì sao|tại sao|nhớ)\b", say):
+        out |= {"intent": "ask"}
+    elif re.search(r"\b(đúng rồi|giỏi|chuẩn)\b", say):
+        out |= {"intent": "agree"}
+    elif len(words) >= 3:
+        out |= {"intent": "teach", "fact": ctx["be_noi"], "topic": " ".join(ctx["be_noi"].split()[:4])}
+    said = next((x["noi_dung"] for x in ctx["ghi_chu"] if x["n"] == note), None)
+    reply = f"Bơ nhớ nè: {said}" if said and out["intent"] == "ask" else "Ồ, vậy hả bạn nhỏ?"
+    return out | {"doubt": False, "safety": False, "reply": reply}
 
 
 def _speak(ctx: dict) -> str:

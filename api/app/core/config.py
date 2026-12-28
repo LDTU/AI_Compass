@@ -21,7 +21,7 @@ class Settings(BaseSettings):
     hmac_key: SecretStr  # 32 byte base64, tra cứu đăng nhập
     jwt_private_key: SecretStr  # hạt giống Ed25519 32 byte base64
     cors_origins: str = ""  # các origin của PWA, cách nhau bởi dấu phẩy
-    policy_version: str = "privacy-2027-01"
+    policy_version: str = "privacy-2027-02"
 
     llm_provider: Literal["mock", "anthropic", "openai_compatible"] = "mock"
     llm_base_url: str = ""  # chỉ cho openai_compatible, vd https://host/v1
@@ -44,6 +44,20 @@ class Settings(BaseSettings):
     analyzer_timeout_s: float = 2.0  # lượt bé đang chờ Bơ trả lời
     # Lượt chấm nền. Để rời khỏi hạn trên: lượt sau có thể phải chờ lời gọi nền này xong rồi mới chấm được
     analyzer_background_timeout_s: float = 3.6
+
+    # Trò chuyện với Bơ (§11.10). Có khóa thì gọi OpenRouter; không có thì dùng câu giả lập, và bản prod đóng tính năng này
+    openrouter_key: SecretStr | None = None
+    chat_model: str = "deepseek/deepseek-v4.1-flash-1214"
+    chat_timeout_s: float = 8
+    # Giá cao nhất chấp nhận khi OpenRouter chọn nơi chạy, cũng là mức giữ chỗ ngân sách trước khi gọi. Sau khi gọi thì
+    # ghi theo số tiền OpenRouter báo
+    chat_price_in_usd_per_mtok: float = 0.08
+    chat_price_out_usd_per_mtok: float = 0.40
+    embed_provider: Literal["auto", "local", "mock"] = "auto"
+    # Bốn mục dưới là mặc định; quản trị viên đổi được ở /admin mà không cần khởi động lại
+    chat_enabled: bool = True
+    chat_daily_turns: int = 80  # mỗi bé
+    system_monthly_cap_vnd: float = 90_000  # mọi khoản AI của cả hệ thống
 
     voice_provider: Literal["mock", "local", "zen", "commercial"] = "mock"
     voice_models: Path = REPO_ROOT / "api" / ".models"  # cho VOICE_PROVIDER=local
@@ -72,6 +86,10 @@ class Settings(BaseSettings):
         if self.app_env == "prod" and any(unfit.values()):
             raise ValueError("APP_ENV=prod không chạy với " + ", ".join(name for name, on in unfit.items() if on))
         return self
+
+    @property
+    def chat_ready(self) -> bool:
+        return self.openrouter_key is not None or self.app_env != "prod"
 
     @property
     def authoring_model(self) -> str:

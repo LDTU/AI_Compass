@@ -12,3 +12,5 @@ GRANT INSERT, SELECT ON llm_usage TO app_runtime;
 -- Bản nháp: runtime soạn và nhận quyết định của giáo viên, nhưng không ghi được vào kho tĩnh ở trên. Đưa bài vào kho là
 -- việc của tiến trình phát hành (scripts/publish_lessons.py, role app_owner), sau khi kiểm toán lại.
 GRANT SELECT, INSERT, UPDATE, DELETE ON source_documents, content_drafts TO app_runtime;
+GRANT SELECT, INSERT, UPDATE ON bo_chats, chat_messages, app_settings TO app_runtime;
+GRANT SELECT, INSERT, UPDATE, DELETE ON bo_knowledge TO app_runtime;   -- bé cho Bơ quên một điều đã kể

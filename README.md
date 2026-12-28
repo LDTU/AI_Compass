@@ -31,7 +31,26 @@ Mở <http://localhost:3000>, tạo tài khoản phụ huynh, thêm hồ sơ con
 
 **Giáo viên:** chọn vai Giáo viên khi tạo tài khoản (ai cũng tự chọn được, ứng dụng không xác minh), tạo lớp rồi gửi link mời cho gia đình. Phụ huynh mở link hoặc bấm **Vào lớp bằng mã** ở trang gia đình. Vào lớp chỉ cho giáo viên thấy biệt danh của bé; tiến độ học cần bố mẹ và bé đồng ý riêng.
 
+## Trò chuyện với Bơ và trang chi phí
+
+Ở màn chọn bài, bé bấm **Trò chuyện với Bơ** để đố bài cũ, kể thêm điều mới, nhắn tin hoặc gọi. Bơ quên dần khi lâu không ôn, và chỉ chịu nhận sai khi bé nói được sai ở đâu ([cách hoạt động](docs/HOC-TRO-AI-PROJECT-v2.3.md), mục 11.10). Không có khóa thì Bơ trả lời bằng câu giả lập; dùng model thật thì lấy khóa ở [OpenRouter](https://openrouter.ai/keys) và đặt trong `.env`:
+
+```bash
+OPENROUTER_KEY=<key>
+CHAT_MODEL=deepseek/deepseek-v4.1-flash-1214
+```
+
+Đo ngày 28/12/2026: khoảng 1,4–2đ một lượt, Bơ đáp sau 1–2 giây. Đổi model thì sửa cả `CHAT_PRICE_*`. Nên đặt thêm hạn mức ngay trên trang khóa của OpenRouter.
+
+**Quản trị viên** xem token, chi phí và đổi mức trần ở `/admin`. Trang đăng ký không tạo được tài khoản này; tạo bằng lệnh (hỏi mật khẩu lúc chạy, chạy lại để đổi mật khẩu):
+
+```bash
+docker compose run --rm migrate python ../scripts/create_admin.py <email>
+```
+
 ## Dùng LLM thật
+
+Phần này là Bơ **trong buổi học**, cấu hình riêng với phần trò chuyện.
 
 ```bash
 ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
@@ -73,14 +92,14 @@ Lệnh ghi `content/thu-chu-vi/` với `teacher_approved: false`. In phiếu duy
 
 ## Phát triển
 
-Cần Python 3.12 với [uv](https://docs.astral.sh/uv/), Node 22, PostgreSQL 16.
+Cần Python 3.12 với [uv](https://docs.astral.sh/uv/), Node 22, PostgreSQL 16 có [pgvector](https://github.com/pgvector/pgvector) (image trong `docker-compose.yml` đã kèm).
 
 ```bash
 docker compose up -d db migrate
 ```
 
 ```bash
-python3 scripts/fetch_voice_models.py   # model nghe và nói tiếng Việt, 125 MB, một lần. Không cần thì đặt VOICE_PROVIDER=mock
+python3 scripts/fetch_voice_models.py   # model nghe, nói tiếng Việt và embedding, 700 MB, một lần. Không tải thì đặt VOICE_PROVIDER=mock, trí nhớ của Bơ tìm theo từ trùng
 ```
 
 ```bash
@@ -105,11 +124,11 @@ cd web && npm install && npm run dev
 
 | Thư mục | Nội dung |
 |---|---|
-| `api/app/engine` | Luật của buổi học, thuần Python: trạng thái, kiểm toán học, chọn đáp án của Bơ, lọc an toàn |
+| `api/app/engine` | Luật của buổi học, thuần Python: trạng thái, kiểm toán học, chọn đáp án của Bơ, lọc an toàn, trò chuyện và mức độ thuộc bài |
 | `api/app/services` | Nối engine với PostgreSQL; `routers` là lớp HTTP/SSE |
 | `content` | Bài học và câu thoại soạn sẵn (YAML) cùng bộ kiểm toán |
-| `web` | Ứng dụng cho bé, phụ huynh, giáo viên (Next.js xuất tĩnh, PWA) |
-| `scripts` | Nạp nội dung, dựng audio, xuất CSV, xóa dữ liệu, hàng đợi an toàn, đo giọng nói |
+| `web` | Ứng dụng cho bé, phụ huynh, giáo viên, quản trị viên (Next.js xuất tĩnh, PWA) |
+| `scripts` | Nạp nội dung, dựng audio, xuất CSV, xóa dữ liệu, hàng đợi an toàn, tạo quản trị viên, đo giọng nói |
 | `docs` | Plan, [sơ đồ trạng thái](docs/state-machine.md), [runbook demo](docs/runbook-demo.md), [sự cố dữ liệu](docs/incident-runbook.md), [an toàn trẻ em](docs/safeguarding-runbook.md), [DPIA](docs/privacy-dpia.md) |
 
 ## Việc chạy hằng ngày khi vận hành

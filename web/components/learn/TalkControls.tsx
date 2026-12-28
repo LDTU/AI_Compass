@@ -5,12 +5,11 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from "rea
 import { vi } from "@/copy/vi";
 import { DEMO } from "@/lib/api";
 import { useTalk } from "@/lib/audio";
-import { inAppBrowser } from "@/lib/browser";
 import { checkMic, micDenied, useMic } from "@/lib/mic";
-import { canRecord, startRecording } from "@/lib/recorder";
 import { sendTurn, useLearn } from "@/lib/learn-store";
-import { Button, cx, IconButton, Notice, Sheet } from "../ui/ui";
+import { Button, cx, IconButton, Notice } from "../ui/ui";
 import { FractionBar } from "./FractionBar";
+import { MicSheet } from "./MicSheet";
 import { PttButton } from "./PttButton";
 
 type Mode = "voice" | "text" | "widget";
@@ -166,32 +165,6 @@ function Symbols({ fractions, input, onType }: { fractions: boolean; input: RefO
         </button>
       ))}
     </div>
-  );
-}
-
-function MicSheet({ open, onClose, onDenied }: { open: boolean; onClose: (ok: boolean) => void; onDenied: () => void }) {
-  const app = open ? inAppBrowser() : null;
-  const blocked = app || (open && !canRecord());
-  return (
-    <Sheet open={open} title={app ? vi.inApp.title : vi.mic.title} dismissable={false}>
-      {blocked ? (
-        <>
-          {app && <p className="text-kid">{vi.inApp.body(app)}</p>}
-          {app && (
-            <ol className="flex list-decimal flex-col gap-1 pl-6 text-kid">
-              {vi.inApp.steps.map((s) => <li key={s}>{s}</li>)}
-            </ol>
-          )}
-          <Button icon="keyboard" onPress={() => onClose(false)}>{vi.inApp.type}</Button>
-        </>
-      ) : (
-        <>
-          <p className="text-kid">{vi.mic.body}</p>
-          <Button icon="mic" onPress={() => startRecording().then((r) => { r.cancel(); onClose(true); }, onDenied)}>{vi.mic.allow}</Button>
-          <Button tone="quiet" onPress={() => onClose(false)}>{vi.mic.type}</Button>
-        </>
-      )}
-    </Sheet>
   );
 }
 

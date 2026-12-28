@@ -178,7 +178,7 @@ export type Scope = z.infer<typeof scope>;
 export const auth = z.object({
   access_token: z.string(),
   expires_in: z.number(),
-  role: z.enum(["parent", "teacher", "student"]),
+  role: z.enum(["parent", "teacher", "student", "admin"]),
   profile: z.object({ user_id: z.string(), nickname: z.string() }),
   consents_active: z.optional(z.array(z.string())),
 });
@@ -194,6 +194,7 @@ export const child = z.object({
   consents_active: z.array(z.string()),
   classes: z.array(z.object({ class_id: z.string(), name: z.string(), invite_code: z.string(), teacher_name: z.string(), recipient_name: z.string(), shared: z.boolean() })),
   deletion_due_at: z.nullish(z.string()),
+  safety_notice: z.nullish(z.object({ text: z.string(), helpline: z.string() })), // con nói điều đáng lo lúc trò chuyện với Bơ
 });
 export type Child = z.infer<typeof child>;
 

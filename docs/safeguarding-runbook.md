@@ -17,7 +17,7 @@ Bộ từ khóa và Analyzer chỉ là cảnh báo sớm; chúng có thể nhầ
 |---|---|---|
 | Ví dụ | muốn biến mất, tự làm đau mình | bị đánh, bị đụng chạm, bị dọa phải giữ bí mật |
 | Bé thấy | Lời dịu dàng, gợi ý kể với bố mẹ hoặc người lớn tin cậy, số 111 | "Đó không phải lỗi của bạn nhỏ", gợi ý một người lớn bé tin, số 111. Không nhắc bố mẹ |
-| Phụ huynh thấy | Lời nhắn nhẹ trong báo cáo | **Không gì cả** |
+| Phụ huynh thấy | Lời nhắn nhẹ trong báo cáo; nói lúc trò chuyện với Bơ thì lời nhắn nằm ở thẻ của con trên trang gia đình, trong 14 ngày | **Không gì cả** |
 | Người phụ trách | Có trong hàng đợi | Có trong hàng đợi |
 
 Không báo phụ huynh ở cột phải vì người gây hại có thể là người đọc tin nhắn, và bé có thể bị trả đũa.
@@ -30,7 +30,7 @@ uv run --env-file ../.env python ../scripts/list_safety_queue.py
 ```
 
 Với mỗi mục:
-1. **Đọc bối cảnh.** Hàng đợi chỉ có mã phiên. Người phụ trách, và chỉ người này, đọc các lượt của phiên đó trong DB. Ghi lại là mình đã xem, lúc nào.
+1. **Đọc bối cảnh.** Hàng đợi chỉ có mã phiên học hoặc mã tin trò chuyện. Người phụ trách, và chỉ người này, đọc các lượt quanh đó trong DB (`turns`, hoặc `chat_messages` cùng `chat_id`). Ghi lại là mình đã xem, lúc nào.
 2. **Phân loại.**
    - Từ khóa bắt nhầm (ví dụ bé kể chuyện phim): đánh dấu `false_positive`.
    - Có khả năng thật: **hỏi chuyên gia hoặc 111 trong ngày** (nghĩa vụ báo theo Luật Trẻ em 102/2016/QH13: chờ cố vấn pháp lý xác nhận, plan §15.1), không tự điều tra, không hỏi dồn bé.

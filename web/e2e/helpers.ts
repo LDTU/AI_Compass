@@ -21,7 +21,7 @@ export async function family(scopes = ["app_use"]): Promise<Family> {
   const parent = (await call<Auth>("POST", "/auth/register", { login_id: login, password: "mat-khau-1", nickname: "Mẹ Mun" })).access_token;
   const { student_id } = await call<{ student_id: string }>("POST", "/students", { nickname: "Mèo Mun", birth_year: 2017 }, parent);
   if (scopes.length) await call("POST", "/consents", {
-    action: "grant", student_id, policy_version: "privacy-2027-01",
+    action: "grant", student_id, policy_version: "privacy-2027-02",
     scopes: scopes.map((scope) => ({ scope, child_assent: { assented: true } })),
   }, parent);
   const kid = scopes.length ? await call<Auth>("POST", "/auth/login", { grant_type: "child_profile", student_id }, parent) : ({} as Auth);

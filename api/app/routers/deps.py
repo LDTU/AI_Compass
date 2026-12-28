@@ -58,6 +58,7 @@ Household = Annotated[Principal, Depends(household)]
 Student = Annotated[Principal, Depends(role("student"))]
 Parent = Annotated[Principal, Depends(role("parent"))]
 Teacher = Annotated[Principal, Depends(role("teacher"))]
+Admin = Annotated[Principal, Depends(role("admin"))]
 
 
 def client_ip(request: Request) -> str:

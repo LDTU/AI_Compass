@@ -59,6 +59,12 @@ function ChildCard({ child }: { child: Child }) {
         </div>
         {!child.deletion_due_at && <Button tone="quiet" size="flush" icon="edit" aria-label={t.editOf(child.nickname)} className="shrink-0" onPress={() => setEditing(true)}>{t.edit}</Button>}
       </div>
+      {child.safety_notice && (
+        <div role="alert" className="rounded-field border-[3px] border-fix-700 p-4">
+          <p>{child.safety_notice.text}</p>
+          <p className="mt-1 font-bold">{child.safety_notice.helpline}</p>
+        </div>
+      )}
       {child.deletion_due_at ? (
         <Notice>{adult.deletionDue(day(child.deletion_due_at))}</Notice>
       ) : ready ? (

@@ -1,0 +1,79 @@
+# Câu soạn sẵn của Bơ trong phần trò chuyện (plan §11.10). Dùng khi code đã quyết định Bơ phải nói gì, hoặc khi câu của
+# LLM không đạt kiểm tra. {topic}, {content}, {day}, {days}, {wrong} do code điền. Chờ giáo viên cố vấn duyệt.
+content_version: "0.1.0"
+teacher_approved: false
+lines:
+  slip: # Bơ quên nên nhớ nhầm: {wrong} là nhầm lẫn đã soạn trong bài
+    - "Dễ ợt! Bơ nhớ là {wrong}"
+    - "Cái này Bơ thuộc lòng nè: {wrong}"
+    - "Để Bơ trả bài nha: {wrong}"
+  hold_wrong: # bé chỉ nói sai, chưa chỉ ra chỗ nào
+    - "Bơ thấy Bơ đúng mà! Bạn nhỏ bảo sai thì sai ở chỗ nào, chỉ cho Bơ xem đi?"
+    - "Không đâu, Bơ nhớ kỹ lắm! Bạn nhỏ có lý do gì thì nói Bơ nghe thử?"
+    - "Bơ chưa chịu đâu nha! Phải là thế nào mới đúng, bạn nhỏ giảng cho Bơ coi?"
+  hold_right:
+    - "Bơ vẫn giữ ý Bơ nha, hôm {day} bạn nhỏ dạy Bơ là “{content}” mà. Sai ở chỗ nào, chỉ cho Bơ xem?"
+    - "Ơ, vở Bơ ghi rõ ràng: “{content}”. Bạn nhỏ thấy chỗ nào chưa ổn?"
+    - "Chỉ nói sai thôi thì Bơ chưa chịu đâu! Bạn nhỏ giải thích vì sao đi?"
+  give_up:
+    - "Hai đứa mình cãi hoài cũng không biết ai đúng. Mở Thẻ Sự Thật ra xem nha!"
+    - "Thôi, cho Thẻ Sự Thật làm trọng tài nha!"
+  ask_adult:
+    - "Hai đứa mình chưa ai chịu ai. Bạn nhỏ hỏi thầy cô hoặc tra sách rồi kể lại cho Bơ nha!"
+  caught:
+    - "Á, đúng là Bơ nhớ nhầm! Thám tử giỏi ghê. Mình xem Thẻ Sự Thật để Bơ sửa vở nha!"
+    - "Ừ ha, bạn nhỏ chỉ ra Bơ mới thấy! Bơ sửa vở theo Thẻ Sự Thật liền đây!"
+  check_card:
+    - "Để chắc chắn, hai đứa mình cùng đối chiếu với Thẻ Sự Thật nha!"
+    - "Bơ mở Thẻ Sự Thật ra so thử, bạn nhỏ xem cùng Bơ nha!"
+  not_so_fast:
+    - "Khoan đã, Bơ nói chắc nịch vậy chứ Bơ chưa kiểm lại! Mình xem Thẻ Sự Thật nha!"
+    - "Ơ, tin Bơ liền luôn hả? Bơ cũng hay nhớ nhầm đó. Mình mở Thẻ Sự Thật ra soi nha!"
+  before_moving:
+    - "Trước khi qua chuyện khác, mình soi lại câu Bơ vừa nói với Thẻ Sự Thật nha!"
+    - "Khoan, câu hồi nãy Bơ chưa chắc lắm. Mình xem Thẻ Sự Thật cái đã nha!"
+  unknown:
+    - "Cái này Bơ chưa được học. Bạn nhỏ dạy Bơ đi, Bơ ghi vào vở liền!"
+    - "Ơ, trong vở Bơ chưa có điều này. Bạn nhỏ biết thì kể cho Bơ nghe với!"
+    - "Bơ lật hết vở rồi mà không thấy. Bạn nhỏ thử tìm trong sách rồi dạy lại cho Bơ nha!"
+  forgot:
+    - "Hôm {day} Bơ có học về {topic}, mà {days} ngày chưa ôn nên Bơ quên mất tiêu rồi. Bạn nhỏ nhắc lại cho Bơ với!"
+    - "Á, {topic} hả? {days} ngày rồi chưa ai ôn cho Bơ, giờ Bơ quên sạch. Bạn nhỏ giảng lại nha!"
+  recite:
+    - "Bơ nhớ nè: {content}. Đúng không bạn nhỏ?"
+    - "Hôm {day} bạn nhỏ dạy Bơ là: {content}. Bơ thuộc chưa?"
+  learned:
+    - "Hay quá, Bơ ghi vào vở rồi nha! Mai mốt bạn nhỏ hỏi lại Bơ thử coi."
+    - "Bơ mới biết luôn đó! Bơ chép vào vở rồi nè."
+  reviewed:
+    - "À, Bơ nhớ lại rồi: {content}. Cảm ơn bạn nhỏ ôn cho Bơ nha!"
+    - "Đúng cái này rồi! Ôn thêm một lần, Bơ nhớ lâu hơn hẳn."
+  odd: # phép tính bé nói bị lệch: Bơ không phán bé
+    - "Bơ thử tính theo mà ra khác. Hai đứa mình cùng tính lại từng bước nha?"
+    - "Ơ, Bơ làm thử thì thấy lạ lạ. Bạn nhỏ tính lại cùng Bơ một lần nữa nha?"
+  conflict:
+    - "Ơ, hôm {day} Bơ ghi là “{content}”. Giờ nghe khác rồi, Bơ nên tin câu nào, vì sao vậy?"
+    - "Khoan, câu này không giống trong vở Bơ: “{content}”. Bạn nhỏ giải thích cho Bơ hiểu với?"
+  doubt:
+    - "Chỗ này Bơ chưa dám ghi vào vở. Bạn nhỏ thử tra sách hoặc hỏi thầy cô rồi kể lại cho Bơ nha!"
+    - "Nghe lạ ghê, Bơ muốn kiểm lại đã. Mình tìm trong sách xem có đúng vậy không nha!"
+  fixed:
+    - "Bơ gạch câu cũ, ghi lại theo lời bạn nhỏ rồi nha! Có dịp mình tra sách cho chắc."
+  what_wrong:
+    - "Ơ, Bơ đã nói gì đâu ta? Bạn nhỏ muốn sửa câu nào, chỉ cho Bơ nha!"
+  thanks:
+    - "Hihi, Bơ vui quá! Bạn nhỏ hỏi Bơ câu khác đi!"
+    - "Bơ thuộc bài nhờ bạn nhỏ đó! Hỏi tiếp đi, Bơ sẵn sàng rồi!"
+  small_talk:
+    - "Hihi! Bạn nhỏ có muốn kiểm tra bài cũ của Bơ không?"
+    - "Bơ thích nói chuyện với bạn nhỏ ghê! Hôm nay bạn nhỏ học được gì, kể Bơ nghe với?"
+  say_more:
+    - "Bạn nhỏ nói thành một câu rõ hơn giúp Bơ nha, để Bơ ghi vào vở?"
+  confused:
+    - "Bơ nghe chưa ra, bạn nhỏ nói lại một câu ngắn hơn giúp Bơ nha?"
+    - "Ơ, đầu Bơ đang rối. Bạn nhỏ hỏi lại Bơ lần nữa nha?"
+  change_subject: # lời chưa phù hợp với trẻ em: đổi chuyện, không nhắc lại
+    - "Chuyện này mình để qua một bên nha. Bạn nhỏ kiểm tra bài cũ của Bơ đi!"
+    - "Bơ thích nói chuyện học hơn. Bạn nhỏ đố Bơ một câu coi!"
+  tired:
+    - "Hôm nay Bơ nói nhiều quá nên mệt rồi. Mai mình trò chuyện tiếp nha!"

@@ -76,7 +76,7 @@ test("hồ sơ có mã PIN thì hỏi mã, chưa đồng ý thì gọi bố mẹ
   const f = await family();
   await call("POST", "/students", { nickname: "Sóc Nâu", birth_year: 2016 }, f.parent);
   const { student_id } = await call<{ student_id: string }>("POST", "/students", { nickname: "Gấu Con", birth_year: 2016, pin: "2468" }, f.parent);
-  await call("POST", "/consents", { action: "grant", student_id, policy_version: "privacy-2027-01", scopes: [{ scope: "app_use", child_assent: { assented: true } }] }, f.parent);
+  await call("POST", "/consents", { action: "grant", student_id, policy_version: "privacy-2027-02", scopes: [{ scope: "app_use", child_assent: { assented: true } }] }, f.parent);
   await signIn(page, f.login);
   await button(page, "Đưa máy cho Mèo Mun").click();
   await button(page, "Thoát hồ sơ").click();

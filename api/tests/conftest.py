@@ -35,7 +35,9 @@ async def database():
 @pytest_asyncio.fixture(scope="session")
 async def api(database):
     """App thật trên DB thật, LLM và giọng nói giả lập."""
-    settings = Settings(_env_file=None, **{k.lower(): v for k, v in database.env.items() if k != "DATABASE_OWNER_URL"})
+    settings = Settings(
+        _env_file=None, embed_provider="mock", **{k.lower(): v for k, v in database.env.items() if k != "DATABASE_OWNER_URL"}
+    )
     app = create_app(settings)
     async with app.router.lifespan_context(app):
         container = app.state.container

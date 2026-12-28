@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Any
 from uuid import UUID
 
@@ -13,10 +14,24 @@ from app.core.errors import ApiError
 from app.core.security import DEVICE
 from app.engine.math_check import strip_accents
 from app.engine.safety_guard import has_pii, is_inappropriate
-from app.models import ClassMember, DeletionRequest, Family, SchoolClass, User
+from app.models import (
+    AiStudent,
+    BoChat,
+    ChatMessage,
+    ClassMember,
+    DeletionRequest,
+    Family,
+    SafetyEvent,
+    SchoolClass,
+    User,
+)
+from app.reporting.reporter import CHAT_NOTICE
 from app.services import classes
 from app.services.access import active_scopes, pending_deletion, require_guardian
 from app.services.container import Container
+from app.services.state import now
+
+NOTICE_FOR = timedelta(days=14)
 
 
 def _token(app: Container, user: User, profile: dict[str, Any], remember: bool = False) -> dict[str, Any]:
@@ -145,7 +160,7 @@ async def edit_child(app: Container, parent_id: UUID, student_id: UUID, changes:
 
 
 async def list_children(app: Container, parent_id: UUID) -> list[dict[str, Any]]:
-    async with app.sessionmaker() as db:
+    async with app.sessionmaker.begin() as db:
         query = select(User, Family.relationship).join(Family, Family.student_id == User.id)
         rows = await db.execute(
             query.where(Family.parent_id == parent_id, User.status == "active").order_by(User.created_at)
@@ -155,7 +170,31 @@ async def list_children(app: Container, parent_id: UUID) -> list[dict[str, Any]]
 
 async def _full_child(db: AsyncSession, child: User, relationship: str) -> dict[str, Any]:
     scopes, deletion = await active_scopes(db, child.id), await pending_deletion(db, child.id)
-    return _child_view(child, relationship, scopes, await classes.of_child(db, child.id), deletion)
+    joined = await classes.of_child(db, child.id)
+    return _child_view(child, relationship, scopes, joined, deletion, await _chat_notice(db, child.id))
+
+
+async def _chat_notice(db: AsyncSession, student_id: UUID) -> dict[str, str] | None:
+    """Con nói điều đáng lo lúc trò chuyện với Bơ. Trò chuyện không có báo cáo buổi học nên lời báo nằm ở trang gia đình.
+    Chỉ `distress_signal`; `abuse_signal` không bao giờ tới đây (§11.7.2)."""
+    query = (
+        select(SafetyEvent)
+        .join(ChatMessage, ChatMessage.id == SafetyEvent.chat_message_id)
+        .join(BoChat, BoChat.id == ChatMessage.chat_id)
+        .join(AiStudent, AiStudent.id == BoChat.ai_student_id)
+        .where(
+            AiStudent.student_id == student_id,
+            SafetyEvent.level == "L3",
+            SafetyEvent.category == "distress_signal",
+            SafetyEvent.review_status != "false_positive",
+            SafetyEvent.created_at > now() - NOTICE_FOR,
+        )
+        .order_by(SafetyEvent.created_at.desc())
+    )
+    events = list(await db.scalars(query))
+    for event in events:
+        event.notified_at = event.notified_at or now()
+    return {**CHAT_NOTICE, "at": events[0].created_at.isoformat()} if events else None
 
 
 async def list_profiles(app: Container, parent_id: UUID) -> list[dict[str, Any]]:
@@ -175,6 +214,7 @@ def _child_view(
     scopes: set[str],
     joined: list[dict[str, Any]],
     deletion: DeletionRequest | None = None,
+    safety_notice: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     return {
         "student_id": str(child.id),
@@ -186,6 +226,7 @@ def _child_view(
         "consents_active": sorted(scopes),
         "classes": joined,
         "deletion_due_at": deletion.due_at.isoformat() if deletion else None,
+        "safety_notice": safety_notice,
     }
 
 

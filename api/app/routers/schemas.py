@@ -174,6 +174,21 @@ class TurnBody(Body):
         return self
 
 
+class ChatBody(Body):
+    client_id: UUID
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
+    note_id: UUID | None = None  # bé bấm hỏi đúng một điều trong vở của Bơ
+
+
+class LimitsBody(Body):
+    """Mục nào không gửi thì giữ nguyên."""
+
+    chat_enabled: bool | None = None
+    chat_daily_turns: int | None = Field(default=None, ge=1, le=500)
+    family_monthly_cap_vnd: int | None = Field(default=None, ge=0, le=10_000_000)
+    system_monthly_cap_vnd: int | None = Field(default=None, ge=0, le=100_000_000)
+
+
 class EventBody(Body):
     event: Literal[
         "ack_truth_card", "skip_reinforce", "close_hint", "ack_quiz_card", "skip_repair",

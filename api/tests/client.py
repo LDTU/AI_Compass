@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from typing import Any
 from uuid import uuid4
 
-POLICY = "privacy-2027-01"
+POLICY = "privacy-2027-02"
 SS = "so-sanh-phan-so"
 
 

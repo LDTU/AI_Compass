@@ -2,6 +2,10 @@
 -- Học Trò AI · Schema v1 · PostgreSQL 16
 -- =====================================================================
 
+-- Kho tri thức của Bơ (§11.10). Cài extension cần superuser: dịch vụ db-setup trong docker-compose.yml làm việc đó
+-- trước migration, nên ở đây câu này chỉ xác nhận là đã có.
+CREATE EXTENSION IF NOT EXISTS vector;
+
 -- ---------- 1. NGƯỜI DÙNG, GIA ĐÌNH, LỚP, ĐỒNG Ý ----------
 
 CREATE TABLE users (
@@ -438,7 +442,7 @@ CREATE TABLE llm_usage (
   session_id        UUID REFERENCES sessions(id) ON DELETE SET NULL,
   turn_id           UUID REFERENCES turns(id) ON DELETE SET NULL,
   component         TEXT NOT NULL CHECK (component IN ('analyzer','bo_speaker','quiz_phrasing',
-                                                       'stt','tts','content_authoring')),
+                                                       'stt','tts','content_authoring','bo_chat')),
   call_mode         TEXT NOT NULL CHECK (call_mode IN ('sync','async','batch')),
   model_or_provider TEXT NOT NULL,
   tokens_in         INTEGER NOT NULL DEFAULT 0 CHECK (tokens_in >= 0),
@@ -449,6 +453,7 @@ CREATE TABLE llm_usage (
   request_status    TEXT NOT NULL DEFAULT 'ok' CHECK (request_status IN ('ok','timeout','error','fallback')),
   latency_ms        INTEGER CHECK (latency_ms >= 0),
   cost_vnd          NUMERIC(10,2) NOT NULL DEFAULT 0 CHECK (cost_vnd >= 0),
+  cost_usd          NUMERIC(12,8) CHECK (cost_usd >= 0),            -- số nhà cung cấp báo; NULL = tự ước lượng theo bảng giá
   created_at        TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX idx_llm_usage_session ON llm_usage(session_id);
@@ -501,3 +506,63 @@ CREATE TABLE content_drafts (
 );
 CREATE INDEX idx_content_drafts_teacher ON content_drafts (teacher_id, created_at DESC);
 CREATE INDEX idx_content_drafts_queue ON content_drafts (updated_at) WHERE status = 'approved';
+
+-- ---------- Trò chuyện với Bơ (§11.10) ----------
+
+CREATE TABLE bo_knowledge (
+  id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  ai_student_id    UUID NOT NULL REFERENCES ai_students(id) ON DELETE CASCADE,
+  source           TEXT NOT NULL CHECK (source IN ('lesson','chat')),
+  ku_id            UUID REFERENCES knowledge_units(id) ON DELETE RESTRICT,
+  topic            TEXT NOT NULL CHECK (char_length(topic) BETWEEN 1 AND 160),
+  content          TEXT NOT NULL CHECK (char_length(content) BETWEEN 1 AND 240),  -- một câu ngắn; lời bé thì đã che thông tin riêng
+  status           TEXT NOT NULL CHECK (status IN ('verified','checked','unverified')),
+                   -- verified: nội dung bài học · checked: code đã tính lại phép toán · unverified: bé kể, chưa ai kiểm
+  embedding        vector(1024) NOT NULL,
+  embed_model      TEXT NOT NULL,                                -- đổi model thì tính lại vector
+  learned_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+  last_reviewed_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  review_count     SMALLINT NOT NULL DEFAULT 0 CHECK (review_count >= 0),
+  stability_days   SMALLINT NOT NULL DEFAULT 2 CHECK (stability_days BETWEEN 1 AND 60),  -- số ngày Bơ còn nhớ rõ
+  UNIQUE (ai_student_id, ku_id),
+  CHECK ((source = 'lesson') = (ku_id IS NOT NULL)),
+  CHECK (source <> 'lesson' OR status = 'verified')
+);
+CREATE INDEX idx_bo_knowledge_owner ON bo_knowledge (ai_student_id);  -- mỗi Bơ vài chục tới vài trăm dòng: quét đúng, không cần HNSW
+
+CREATE TABLE bo_chats (
+  id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  ai_student_id  UUID NOT NULL UNIQUE REFERENCES ai_students(id) ON DELETE CASCADE,   -- mỗi Bơ một cuộc trò chuyện kéo dài
+  standing_json  JSONB,                                          -- câu Bơ vừa khẳng định; `wrong` = còn nợ Thẻ Sự Thật
+  turn_lock_at   TIMESTAMPTZ,
+  last_at        TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE chat_messages (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  chat_id       UUID NOT NULL REFERENCES bo_chats(id) ON DELETE CASCADE,
+  seq           INTEGER NOT NULL CHECK (seq >= 1),
+  client_id     UUID,
+  speaker       TEXT NOT NULL CHECK (speaker IN ('kid','bo','card')),
+  input_mode    TEXT NOT NULL DEFAULT 'none' CHECK (input_mode IN ('text','voice','none')),
+  masked_text   TEXT CHECK (char_length(masked_text) <= 1000),   -- đã qua bộ lọc; NULL sau hạn lưu
+  intent        TEXT CHECK (intent IN ('ask','teach','reject','agree','small_talk','blocked')),
+  knowledge_id  UUID REFERENCES bo_knowledge(id) ON DELETE SET NULL,
+  truth_card_id UUID REFERENCES knowledge_cards(id) ON DELETE RESTRICT,
+  reply_json    JSONB,                                           -- (tin của bé) câu trả lời đã gửi, để phát lại khi mạng rớt
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (chat_id, seq),
+  CHECK (speaker <> 'kid' OR client_id IS NOT NULL),
+  CHECK ((speaker = 'card') = (truth_card_id IS NOT NULL))
+);
+CREATE UNIQUE INDEX uq_chat_messages_client ON chat_messages (chat_id, client_id) WHERE client_id IS NOT NULL;
+
+ALTER TABLE safety_events ADD COLUMN chat_message_id UUID REFERENCES chat_messages(id) ON DELETE CASCADE;
+
+-- Mức trần và công tắc quản trị viên chỉnh lúc chạy (§11.10.6). Thiếu dòng thì dùng giá trị trong .env
+CREATE TABLE app_settings (
+  key        TEXT PRIMARY KEY CHECK (key IN ('chat_enabled','chat_daily_turns','family_monthly_cap_vnd','system_monthly_cap_vnd')),
+  value_json JSONB NOT NULL,
+  updated_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);

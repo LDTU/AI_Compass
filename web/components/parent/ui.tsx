@@ -12,9 +12,9 @@ import { Button, cx, Notice } from "../ui/ui";
 
 /** Khung chung phía người lớn: chữ 17 px. `bo`: Bơ đứng ở đầu trang và nói `says`; không đặt Bơ giữa phần cần đọc.
  * Điện thoại: thanh trên dính lại khi cuộn, lối về luôn trong tầm tay. */
-export function Page({ title, back, signOut, bo, says, children }: { title: string; back?: { href: string; label: string }; signOut?: boolean; bo?: Mood; says?: string; children: ReactNode }) {
+export function Page({ title, back, signOut, bo, says, wide, children }: { title: string; wide?: boolean; back?: { href: string; label: string }; signOut?: boolean; bo?: Mood; says?: string; children: ReactNode }) {
   return (
-    <main className="mx-auto flex min-h-dvh max-w-2xl flex-col gap-5 px-4 pb-6 md:gap-6 md:pt-6">
+    <main className={cx("mx-auto flex min-h-dvh flex-col gap-5 px-4 pb-6 md:gap-6 md:pt-6", wide ? "max-w-5xl" : "max-w-2xl")}>
       <nav className="sticky top-0 z-10 -mx-4 flex min-h-touch items-center justify-between border-b-2 border-line bg-bg px-4 pt-[env(safe-area-inset-top)] font-semibold md:static md:mx-0 md:border-0 md:px-0">
         <Link href={back?.href ?? "/"} className={cx("flex items-center gap-1 py-3", back ? "-ml-1.5" : "font-display text-xl font-bold")}>{back && <Icon name="back" />}{back?.label ?? shared.brand}</Link>
         {signOut && (
