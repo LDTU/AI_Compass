@@ -57,6 +57,8 @@ export const adult = {
     passwordHint: "Ít nhất 8 ký tự.",
     inviteCode: "Mã mời giáo viên",
     inviteCodeHint: "Mã do đội Học Trò AI gửi.",
+    loginLead: "Bơ đang chờ con dạy tiếp.",
+    registerLead: "Tạo xong là thêm được hồ sơ cho con.",
     hasAccount: "Đã có tài khoản?",
     noAccount: "Chưa có tài khoản?",
     needNickname: "Nhập tên muốn hiển thị.",
@@ -66,6 +68,7 @@ export const adult = {
 
   family: {
     hello: (name: string) => `Chào ${name}`,
+    ready: "Đưa máy cho con là con dạy Bơ được ngay.",
     empty: "Thêm hồ sơ cho con để bắt đầu. Sau đó bố mẹ và con cùng xem phần đồng ý sử dụng.",
     add: "Thêm hồ sơ con",
     inClass: (names: string) => `Lớp ${names}`,

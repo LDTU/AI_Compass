@@ -51,7 +51,7 @@ function Board({ builder, busy, onSend }: { builder: Builder; busy: boolean; onS
               onClick={() => setActive(part)}
               className={cx("mx-1 inline-block min-h-touch min-w-24 rounded-field border-[3px] px-3 align-middle leading-tight", text ? "border-solid bg-bo-100" : "border-dashed bg-paper", active === part ? "border-bo-600" : "border-line-strong")}
             >
-              {text ?? <span aria-hidden>?</span>}
+              {text ? <span key={text} className="pop inline-block">{text}</span> : <span aria-hidden>?</span>}
             </button>
           );
         })}

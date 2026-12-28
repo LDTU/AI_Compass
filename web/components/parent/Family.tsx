@@ -11,9 +11,8 @@ import { get, post } from "@/lib/api";
 import { setAuth } from "@/lib/auth";
 import { auth, child as childSchema, type Child } from "@/lib/schemas";
 import { useRole } from "@/lib/use-auth";
-import { Bo } from "../bo/Bo";
 import { Button, ButtonLink, Notice, Sheet } from "../ui/ui";
-import { Card, day, Field, goTo, Page, Problem } from "./ui";
+import { Card, day, Field, goTo, Page, Problem, TileLink } from "./ui";
 
 const t = adult.family;
 const list = z.object({ students: z.array(childSchema) });
@@ -25,13 +24,10 @@ export function Family() {
   if (!me) return null;
   const kids = data?.students;
   return (
-    <Page title={t.hello(me.profile.nickname)} signOut>
+    <Page title={t.hello(me.profile.nickname)} bo="talking" says={kids?.some((k) => k.consents_active.includes("app_use") && !k.deletion_due_at) ? t.ready : undefined} signOut>
       <Problem error={error} />
       {kids?.length === 0 && (
-        <Card className="flex items-center gap-4">
-          <Bo mood="talking" still className="h-28 shrink-0" />
-          <p>{t.empty}</p>
-        </Card>
+        <Card><p>{t.empty}</p></Card>
       )}
       {kids?.map((k) => <ChildCard key={k.student_id} child={k} />)}
       {kids && <Button tone={kids.length ? "paper" : "bo"} icon="plus" onPress={() => setAdding(true)}>{t.add}</Button>}
@@ -65,9 +61,12 @@ function ChildCard({ child }: { child: Child }) {
   }
   return (
     <Card className="flex flex-col gap-4">
-      <div>
-        <h2 className="text-2xl">{child.nickname}</h2>
-        {child.classes.length > 0 && <p className="text-ink-soft">{t.inClass(child.classes.map((c) => c.name).join(", "))}</p>}
+      <div className="flex items-center gap-3">
+        <span aria-hidden className="grid size-14 shrink-0 place-items-center rounded-full border-[3px] border-seed-800 bg-seed-600 font-display text-2xl font-bold text-white">{[...child.nickname.trim()][0]?.toUpperCase()}</span>
+        <div className="min-w-0">
+          <h2 className="text-2xl break-words">{child.nickname}</h2>
+          {child.classes.length > 0 && <p className="text-ink-soft">{t.inClass(child.classes.map((c) => c.name).join(", "))}</p>}
+        </div>
       </div>
       {child.deletion_due_at ? (
         <Notice>{adult.deletionDue(day(child.deletion_due_at))}</Notice>
@@ -79,9 +78,9 @@ function ChildCard({ child }: { child: Child }) {
           <ButtonLink href={`/consent/${q}`}>{t.seeConsent}</ButtonLink>
         </>
       )}
-      <div className="grid gap-3 sm:grid-cols-2">
-        <ButtonLink tone="paper" href={`/report/${q}`}>{t.report}</ButtonLink>
-        <ButtonLink tone="paper" href={`/data/${q}`}>{t.data}</ButtonLink>
+      <div className="grid grid-cols-2 gap-3">
+        <TileLink icon="report" href={`/report/${q}`}>{t.report}</TileLink>
+        <TileLink icon="lock" href={`/data/${q}`}>{t.data}</TileLink>
       </div>
       {!asking && <Problem error={failure} />}
       <Sheet title={t.pinOf(child.nickname)} open={asking} onClose={() => setAsking(false)}>

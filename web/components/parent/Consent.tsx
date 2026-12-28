@@ -10,7 +10,7 @@ import { consentList, type Scope } from "@/lib/schemas";
 import { useRole } from "@/lib/use-auth";
 import { Bo } from "../bo/Bo";
 import { Button, Notice } from "../ui/ui";
-import { Card, day, Field, goTo, Page, Problem, toFamily } from "./ui";
+import { Card, day, Dock, Field, goTo, Page, Problem, toFamily } from "./ui";
 
 const t = adult.consent;
 
@@ -120,7 +120,7 @@ export function Consent() {
         return (
           <Card key={s} chosen={on} className="flex flex-col gap-3">
             <label className="flex min-h-touch cursor-pointer items-start gap-3">
-              <input id={`scope-${s}`} type="checkbox" checked={on} onChange={() => { setChosen(on ? chosen.filter((x) => x !== s) : [...chosen, s]); setTodo(""); }} className="mt-1 size-6 shrink-0 accent-bo-600" />
+              <input id={`scope-${s}`} type="checkbox" checked={on} onChange={() => { setChosen(on ? chosen.filter((x) => x !== s) : [...chosen, s]); setTodo(""); }} className="mt-1 size-6 shrink-0 scroll-mb-44 accent-bo-600" />
               <span>
                 <span className="block text-lg font-bold">{SCOPES[s].title}{SCOPES[s].required && ` ${t.required}`}</span>
                 <span className="block">{SCOPES[s].body}</span>
@@ -139,10 +139,10 @@ export function Consent() {
         );
       })}
       {data && !leaving && offered.length > 0 && (
-        <>
+        <Dock>
           {todo && <Notice tone={recipient && todo === t.checkRecipient(recipient.name) ? "info" : "warn"}>{todo}</Notice>}
           <Button onPress={proceed}>{t.submit}</Button>
-        </>
+        </Dock>
       )}
     </Page>
   );

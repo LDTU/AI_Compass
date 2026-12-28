@@ -36,7 +36,7 @@ export function QuizSheet({ item, total }: { item: QuizItemData; total: number }
               )}
               {right && (
                 <span className="flex items-center gap-1 font-bold text-done">
-                  <Icon name="check" className="size-5" /> {t.right}
+                  <Icon name="check" className="draw size-5" /> {t.right}
                 </span>
               )}
             </li>

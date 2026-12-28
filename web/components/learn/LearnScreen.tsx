@@ -154,7 +154,7 @@ function Lesson() {
   const detective = step === "CHALLENGE_ACTIVE";
   const mood = moodOf({
     state, step, action: s.boAction, hint: s.hint, attending, waiting,
-    talking, broken: !!s.problem?.retry, celebrate,
+    talking, broken: !!s.problem?.retry, celebrate: celebrate || !!session.summary?.exam.passed,
   });
   const item = s.settled ?? currentItem(s);
   const notebookOpen = state === "WARMUP" || state === "TEACHING" || step === "HINT_REVIEW";
@@ -180,7 +180,7 @@ function Lesson() {
 
   const tool = (name: "guide" | "tiles", icon: "key" | "tiles") => <IconButton key={name} name={icon} label={t[name]} showLabel onPress={() => setPanel(name)} className="min-w-16 px-1" />;
   const tools = teaching && [s.notebook.some((n) => n.has_guide) && tool("guide", "key"), state === "TEACHING" && session.builders.length > 0 && tool("tiles", "tiles")];
-  const exam = teaching && session.can_start_exam && <Button size="sm" icon="star" className="self-center typing:hidden" isDisabled={!!s.busy} onPress={() => void sendTaught("start_exam")}>{t.startExam}</Button>;
+  const exam = teaching && session.can_start_exam && <Button size="sm" icon="star" className="invite self-center typing:hidden" isDisabled={!!s.busy} onPress={() => void sendTaught("start_exam")}>{t.startExam}</Button>;
   let action: ReactNode = <TalkControls onAttend={setAttending} claimed={claimed} held={!!panel} tools={tools} exam={exam} />;
   if (card) action = <CardActions card={card} busy={!!s.busy} onAck={() => (!s.card ? setReviewing("") : step === "RULE_REVIEW" ? void sendTaught("close_rule") : void sendEvent(state === "QUIZ" ? "ack_quiz_card" : "ack_truth_card"))} />;
   else if (state === "SUMMARY") {
@@ -233,19 +233,19 @@ function Lesson() {
           <LessonBar state={state} className="typing:hidden flat:w-1/2 flat:pb-0" />
         </div>
 
-        <div ref={stage} role="region" aria-label={vi.phase[state as keyof typeof vi.phase]} tabIndex={0} className={cx("flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto border-t-2 border-line px-4 py-4 -outline-offset-4", detective ? "bg-detective-50" : "paper-grid")}>
+        <div ref={stage} role="region" aria-label={vi.phase[state as keyof typeof vi.phase]} tabIndex={0} className={cx("flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto border-t-2 border-line px-4 py-4 -outline-offset-4", detective ? "spotlight" : "paper-grid")}>
           <div className={cx("mx-auto flex w-full max-w-2xl gap-3", !side && "mt-auto", small ? "flex-row items-start" : "flex-col items-center")}>
             <LiveBo mood={mood} className={cx("shrink-0", small ? cx("sticky top-0 h-28", !side && "lg:h-40") : wordy ? "h-[25dvh] min-h-36" : "h-[36dvh] min-h-40 max-h-96")} />
             <Bubble side={small ? "left" : "top"} detective={detective}>
               {waiting || said.length === 0 ? (
                 <p className="text-ink-soft">{slow ? t.slow : t.waiting}</p>
               ) : (
-                said.map((l, i) => <p key={i}><MathText inline>{l.text}</MathText></p>)
+                said.map((l, i) => <p key={i + l.text} className="say"><MathText inline>{l.text}</MathText></p>)
               )}
             </Bubble>
           </div>
           {(kidText || kidShape) && (
-            <div className="mx-auto w-full max-w-2xl text-right text-kid">
+            <div key={kidText} className="say-kid mx-auto w-full max-w-2xl text-right text-kid">
               <div className="inline-block rounded-bubble rounded-br-tail border-2 border-line bg-white px-4 py-2 text-left">
                 {kidText && <><span className="sr-only">{t.you}: </span><MathText inline>{kidText}</MathText></>}
                 {/* Không ghi phân số cạnh hình: đó là điều bé phải tự nói ra */}

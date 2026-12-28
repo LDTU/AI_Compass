@@ -29,6 +29,7 @@ export function PttFace({ state, level = 0, progress = 0 }: { state: PttState; l
             (recording || state === "opening") && "scale-110",
             state === "waiting" && "opacity-60",
             state === "too_short" && "animate-nudge",
+            state === "ready" && "ptt-ready",
           )}
         >
           <Icon name={state === "disabled" ? "lock" : "mic"} className="size-10" />

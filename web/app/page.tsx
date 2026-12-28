@@ -2,7 +2,9 @@ import Link from "next/link";
 import { CatchBo } from "@/components/landing/CatchBo";
 import { RememberLesson } from "@/components/landing/RememberLesson";
 import { SampleReport } from "@/components/landing/SampleReport";
-import { ButtonLink, Frac } from "@/components/ui/ui";
+import { Steps } from "@/components/landing/Steps";
+import { Bo } from "@/components/bo/Bo";
+import { ButtonLink } from "@/components/ui/ui";
 import { shared } from "@/copy/shared";
 import { landing as t } from "@/copy/site";
 
@@ -30,17 +32,7 @@ export default function Home() {
       <section className="border-y-[3px] border-ink bg-paper">
         <div className="mx-auto max-w-6xl px-4 py-14">
           <h2 className="text-3xl sm:text-4xl">{t.stepsTitle}</h2>
-          <ol className="mt-8 grid overflow-hidden rounded-card border-[3px] border-ink md:grid-cols-5">
-            {t.steps.map(([name, body], i) => (
-              <li key={name} className="flex gap-4 border-ink bg-white p-5 max-md:not-first:border-t-[3px] md:flex-col md:gap-3 md:not-first:border-l-[3px]">
-                <span className="text-3xl text-bo-600"><Frac n={i + 1} d={5} /></span>
-                <div>
-                  <h3 className="text-2xl">{name}</h3>
-                  <p className="mt-1">{body}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
+          <Steps />
         </div>
       </section>
 
@@ -55,6 +47,18 @@ export default function Home() {
             {f.sample && <SampleReport />}
           </div>
         ))}
+      </section>
+
+      {/* Đọc tới cuối thì lối vào nằm ngay đây, không phải cuộn ngược lên */}
+      <section className="paper-grid overflow-hidden border-t-[3px] border-ink">
+        <div className="mx-auto flex max-w-6xl flex-col items-center gap-5 px-4 pt-10 text-center md:flex-row-reverse md:justify-center md:gap-12 md:text-left">
+          <div className="flex flex-col items-center gap-4 md:items-start md:pb-10">
+            <h2 className="text-3xl sm:text-4xl">{t.last.title}</h2>
+            <p className="text-lg">{t.last.body}</p>
+            <ButtonLink href="/register/">{t.signUp}</ButtonLink>
+          </div>
+          <Bo mood="idle" className="-mb-4 h-52 shrink-0" />
+        </div>
       </section>
     </main>
   );

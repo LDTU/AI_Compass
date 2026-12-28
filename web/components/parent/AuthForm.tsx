@@ -50,7 +50,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
   }
 
   return (
-    <Page title={signup ? t.register : t.login}>
+    <Page title={signup ? t.register : t.login} bo="talking" says={signup ? t.registerLead : t.loginLead}>
       <form noValidate onSubmit={handleSubmit(submit)} className="flex flex-col gap-5">
         {signup && (
           <Field id="role" label={t.role} {...register("role")}>

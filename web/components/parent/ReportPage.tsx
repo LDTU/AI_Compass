@@ -11,7 +11,7 @@ import { report as reportSchema } from "@/lib/schemas";
 import { useRole } from "@/lib/use-auth";
 import { Button } from "../ui/ui";
 import { ReportView } from "./ReportView";
-import { Field, Page, Problem, shortDay, toFamily } from "./ui";
+import { Empty, Field, Page, Problem, shortDay, toFamily } from "./ui";
 
 const t = adult.report;
 
@@ -35,13 +35,13 @@ export function ReportPage() {
   return (
     <Page title={t.title} back={toFamily}>
       <Problem error={error} />
-      {data && !shown && <p>{t.empty}</p>}
+      {data && !shown && <Empty mood="idle">{t.empty}</Empty>}
       {list.length > 1 && (
         <Field id="which" label={t.which} value={shown?.report_id} onChange={(e) => setChosen((e.target as unknown as HTMLSelectElement).value)}>
           {list.map((r) => <option key={r.report_id} value={r.report_id}>{r.content && `${r.content.concept.name}, `}{when(r.studied_at)}</option>)}
         </Field>
       )}
-      {shown && !shown.content && <p role="status">{t.writing}</p>}
+      {shown && !shown.content && <Empty mood="thinking" status>{t.writing}</Empty>}
       {shown?.voice_note_available && <VoiceNote key={shown.report_id} id={shown.report_id} />}
       {shown?.content && <ReportView content={shown.content} disclaimer={shown.disclaimer} when={when(shown.studied_at)} change={changeSince(list, shown)} />}
     </Page>

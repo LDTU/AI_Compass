@@ -9,7 +9,7 @@ import { speak, speakBlob, stopSpeaking, useTalk } from "@/lib/audio";
 import { readFinished, resetLearn, type Finished } from "@/lib/learn-store";
 import { Bo } from "../bo/Bo";
 import { Button, focusHere } from "../ui/ui";
-import { LevelBadge } from "./Extras";
+import { LevelBadge, Party } from "./Extras";
 import { Notebook } from "./Notebook";
 
 const Radar = dynamic(() => import("../parent/Radar").then((m) => m.Radar), { ssr: false });
@@ -42,6 +42,7 @@ export function DoneScreen() {
             <p>{summary.text}</p>
             {summary.quiz.total > 0 && <p>{vi.exam.score(summary.quiz.bo_correct, summary.quiz.total)}</p>}
           </div>
+          {summary.exam.passed && <Party />}
           {summary.exam.passed && <LevelBadge level={summary.exam.bo_level} />}
         </header>
         {summary.ai_lesson && (

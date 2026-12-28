@@ -11,7 +11,7 @@ export const EQUAL = "grid auto-cols-fr grid-flow-col overflow-hidden border-ink
 /** Thanh phân số chỉ để nhìn. */
 export function StaticBar({ n, d, tone = "bg-truth-600", label = shared.shaded(n, d) }: { n: number; d: number; tone?: string; label?: string }) {
   return (
-    <div role="img" aria-label={label} className={cx(EQUAL, "h-9 w-full gap-0.5 rounded-bar border-2")}>
+    <div role="img" aria-label={label} className={cx(EQUAL, "pour h-9 w-full gap-0.5 rounded-bar border-2")}>
       {Array.from({ length: d }, (_, i) => (
         <span key={i} className={i < n ? tone : "bg-white"} />
       ))}

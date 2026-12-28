@@ -17,6 +17,7 @@ const PATHS = {
   redo: "M5 5v5h5M5.500 10A7.500 7.500 0 1 1 5 14.500",
   key: "M8 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8ZM12 12h9.500M17.500 12v3.500M21 12v2.500",
   tiles: "M3.500 4.500h7v6h-7zM13.500 4.500h7v6h-7zM3.500 13.500h17v6h-17z",
+  report: "M6 3h9l4 4v14H6zM14.500 3v4.500H19M9.500 12h6M9.500 16h4",
   star: "M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900-5.200-2.800-5.200 2.800 1-5.900L3.500 9.700l5.900-.8z",
 } as const;
 export type IconName = keyof typeof PATHS;
@@ -24,7 +25,7 @@ export type IconName = keyof typeof PATHS;
 export function Icon({ name, className = "size-6" }: { name: IconName; className?: string }) {
   return (
     <svg viewBox="0 0 24 24" aria-hidden className={`shrink-0 ${className}`} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-      <path d={PATHS[name]} />
+      <path d={PATHS[name]} pathLength={1} />
     </svg>
   );
 }

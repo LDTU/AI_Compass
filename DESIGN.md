@@ -94,7 +94,7 @@ Hai phông không cài sẵn trên máy; ai vẽ trong Figma thì lấy từ Goo
 | `Button` | Mọi hành động | `tone`: bo, detective, truth, paper, quiet. `size`: md, sm, pair, icon, text, flush. `wide`, `icon` | thường, rê chuột, nhấn, focus, tắt (mờ 60%), đang gửi (`isBusy`, vòng xoay, vẫn giữ focus) |
 | `ButtonLink` | Đường dẫn trông như nút | `tone`, `wide` | như trên, trừ tắt |
 | `IconButton` | Nút hình 48 px | có hoặc không hiện nhãn; `news`: dấu ✓ ở góc | thường, rê chuột, nhấn, focus, tắt |
-| `Icon` | 15 hình, lưới 24, nét 2,4 đầu tròn | `className` để đổi cỡ | – |
+| `Icon` | Lưới 24, nét 2,4 đầu tròn | `className` để đổi cỡ; lớp `draw` để vẽ dần từng nét | – |
 | `Frac`, `MathText` | Phân số trong chữ | chồng, một dòng | – |
 | `NoteBadge` | Mức Bơ nhớ | chưa học, đang mờ, đã hiểu | – |
 | `StaticBar` | Thanh phân số để nhìn | `tone` | – |
@@ -102,7 +102,7 @@ Hai phông không cài sẵn trên máy; ai vẽ trong Figma thì lấy từ Goo
 ### Ghép
 | Component | Để làm gì | Gồm | Ghi chú |
 |---|---|---|---|
-| `Bo` | Nhân vật, SVG vẽ riêng | – | 9 biểu cảm: idle, listening, thinking, talking, confused, happy, proud, detective, sleepy. `still` để đứng yên |
+| `Bo` | Nhân vật, SVG vẽ riêng | – | 9 biểu cảm: idle, listening, thinking, talking, confused, happy, proud, detective, sleepy. `still` để đứng yên. Mỗi biểu cảm có cử động riêng, xem §10 |
 | `PttButton` | Giữ để nói, Ø 88 px | `Icon` | 7 trạng thái: ready, opening, recording, too_short, waiting, bo_speaking, disabled |
 | `FractionBar` | Bé chia, tô và cắt đôi từng miếng | `IconButton`, `Frac`, `Button` | 1 đến 12 phần, mỗi ô ≥ 28 px. Chia lại thì vẽ mới, không chuyển màu dần |
 | `Bars` | Các thanh dài bằng nhau để so | `Frac`, `StaticBar` | Một hai độ dài khác nhau thì có vạch đứt gióng mép phần tô |
@@ -112,13 +112,15 @@ Hai phông không cài sẵn trên máy; ai vẽ trong Figma thì lấy từ Goo
 | `RuleBuilder` | Lắp thẻ chữ vào khung câu | `Choose`, `Button` | Chạm là đủ, kéo chỉ là cách thêm. Không báo lắp sai |
 | `WorkPanel` | Vở bài tập của Bơ, khoanh bước hỏng | `MathText`, `Icon` | Vòng khoanh tím, không đỏ, không gạch |
 | `BrainFlash` | "Vừa vào não Bơ": điều vừa dạy biến thành phép tính nào | `NoteBadge`, `Bars` | Chỉ hiện khi một phần vừa đổi |
-| `ExamResult`, `LevelBadge` | Bơ thi đỗ hay cần thi lại; cấp của Bơ | `Button` | Cấp là thanh chia phần, không phải điểm |
+| `ExamResult`, `LevelBadge`, `Party` | Bơ thi đỗ hay cần thi lại; cấp của Bơ | `Button` | Cấp là thanh chia phần, không phải điểm. `Party` là mưa vụn giấy, chỉ khi thi đỗ |
 | `Radar`, `ClassRadar` | Chỗ hay nhầm, cho bố mẹ và cho giáo viên | `MathText`, `Card` | Bố mẹ thấy lời con; giáo viên chỉ thấy số đếm từ 3 em |
 | `QuizSheet` + `JudgeButtons` | Bài làm của Bơ để bé chấm | `Bo`, `MathText`, `Button` | Các dòng là chữ trên giấy, không bấm được |
 | `Notebook` | Não của Bơ | `NoteBadge`, `MathText` | Khóa khi thử thách và làm bài. Trên điện thoại, icon có dấu ✓ từ lúc Bơ hiểu thêm một phần tới khi bé mở ra xem |
 | `Notice` | Thông báo tại chỗ | – | info, done, warn |
-| `Sheet` | Hộp thoại | React Aria | Tải khi mở |
-| `Page`, `Card`, `Field` | Khung màn người lớn | – | `Card chosen`; `Field` có gợi ý và lỗi |
+| `Sheet` | Hộp thoại | React Aria | Tải khi mở. Trên điện thoại có tay cầm, vuốt xuống quá 90 px là đóng; nút đóng và phím Esc vẫn dùng được |
+| `Page`, `Card`, `Field` | Khung màn người lớn | `Bo` | `Page says`: dải vở ô ly có Bơ chào; `Card chosen`; `Field` có gợi ý và lỗi |
+| `TileLink`, `Dock`, `Empty` | Ô đường dẫn, nút chính dính đáy, chỗ chưa có gì | `Icon`, `Bo` | `Dock` chỉ dính trên điện thoại |
+| `Steps`, `StepArt` | Năm phần của buổi học ở trang giới thiệu | – | Hình nói về việc bé làm, không vẽ nội dung của môn học |
 
 ### Khuôn màn
 | Khuôn | Màn dùng | Cấu trúc |
@@ -175,7 +177,7 @@ Xem từng trạng thái trong Storybook: `npm run storybook` ở `web/`.
 | 3 px `ink` | Vật chính của màn: thẻ bài, khung thử, thanh để tô |
 | 3 px `truth-600` hoặc `detective-600` | Giọng khác Bơ |
 
-`z-40` là tầng duy nhất. Thứ khác nằm theo dòng chảy trang hoặc `sticky`.
+Chỉ có hai tầng: `z-40` cho hộp thoại, `z-10` cho thanh trên và nút dính đáy của trang người lớn trên điện thoại. Thứ khác nằm theo dòng chảy trang hoặc `sticky`.
 
 ## 7. Do's and Don'ts
 
@@ -212,7 +214,10 @@ Xem từng trạng thái trong Storybook: `npm run storybook` ở `web/`.
 | Phần | Điện thoại | Máy rộng |
 |---|---|---|
 | Não của Bơ, Bí kíp, Lắp thẻ | Tờ giấy kéo từ đáy | Não của Bơ là cột bên phải; hai phần kia là hộp thoại giữa màn |
-| Hộp thoại | Dính đáy, bo hai góc trên | Giữa màn, bo bốn góc |
+| Hộp thoại | Dính đáy, bo hai góc trên, có tay cầm để vuốt đóng | Giữa màn, bo bốn góc |
+| Thanh trên của trang người lớn | Dính mép trên | Theo dòng chảy trang |
+| Nút chính ở `/consent` | Dính đáy, luôn trong tầm nhìn | Cuối biểu mẫu |
+| Thẻ ở `/pick` | Hình bên trái, tên và nhãn bên phải | Ba cột, hình ở trên |
 | Bảng dữ liệu ở `/privacy` | Mỗi dòng thành một khối | Bảng ba cột |
 
 ## 9. Agent Prompt Guide
@@ -235,19 +240,44 @@ Xem từng trạng thái trong Storybook: `npm run storybook` ở `web/`.
 
 ## 10. Motion
 
-| Token | Thông số | Khi nào |
+Chỉ dùng CSS, nằm ở `web/design/motion.css`: `/learn` và `/pick` đã sát trần JS.
+
+### Bơ
+| Biểu cảm | Cử động |
+|---|---|
+| mọi biểu cảm | Nhún khi đổi biểu cảm và khi được chạm; thở 3,6 giây × 8 rồi đứng yên |
+| happy | Nhảy hai lần, vẫy hai tay, tia vui bật ra |
+| talking, listening | Vẫy một tay vài nhịp |
+| thinking | Bong bóng nghĩ phồng lần lượt, lặp tới khi có câu trả lời |
+| confused | Dấu hỏi lắc bốn nhịp |
+| proud | Ưỡn người một lần |
+| detective | Kính lúp quét ba lượt |
+| sleepy | Chữ Z bay lên ba lần |
+
+### Các mảnh
+| Token, lớp | Thông số | Khi nào |
 |---|---|---|
-| `animate-breathe` | 3,6 giây × 8 | Bơ thở, khoảng 30 giây rồi đứng yên |
+| `say`, `say-kid` | 0,26 đến 0,28 giây | Lời Bơ và lời bé hiện ra |
+| `invite`, `ptt-ready` | sáng viền × 3 | Vừa mở được bài thi; nút nói đang rảnh |
+| `spotlight` | 0,8 giây | Vào chế độ thám tử, vùng tím loang từ chỗ Bơ đứng |
+| `lay` | 0,42 giây | Thẻ Sự Thật được đặt xuống bàn, không nhún nhảy |
+| `draw`, `ink-in`, `pop` | 0,3 đến 0,45 giây | Nét khoanh và dấu tích; chữ từ mực tàng hình; mảnh vừa chọn |
+| `pour`, `seg` | 0,26 giây mỗi ô; 0,6 giây | Thanh chia phần đầy dần; tiến trình tô thêm một phần |
+| `party`, `stamp` | khoảng 2,5 giây, một lần | Bơ thi đỗ |
+| `sheet-in` | 0,3 giây | Hộp thoại trượt lên |
 | `animate-blink` | 9 giây × 3 | Bơ chớp mắt, nhịp không đều |
-| `animate-rise` | 0,28 giây, `cubic-bezier(0.2, 0.8, 0.3, 1)` | Thẻ Sự Thật và hộp thoại đi lên |
+| `animate-rise` | 0,28 giây, `cubic-bezier(0.2, 0.8, 0.3, 1)` | Kết quả thi và các khung mới đi lên |
 | `animate-nudge` | 0,3 giây × 1 | Giữ nút nói quá ngắn |
 | `animate-spin-slow` | 1,4 giây, lặp | Đang chờ; hạt của Bơ xoay chậm 5 giây khi nghĩ |
-| đổi màu | 0,5 giây | Vào chế độ thám tử, thanh tiến trình tô thêm |
+| đổi màu | 0,5 giây | Vào chế độ thám tử |
 | nhấn nút | 0,15 giây | Nút lún xuống |
 
-- Chuyển động báo trạng thái, không trang trí. Chỉ `spin-slow` được lặp mãi, và chỉ trong lúc chờ.
+- Chuyển động báo trạng thái, không trang trí. Chỉ `spin-slow` và bong bóng nghĩ của Bơ được lặp mãi, và chỉ trong lúc chờ.
+- Cả buổi học có một cao trào: lúc Bơ thi đỗ. Chưa đỗ thì không có vụn giấy, cũng không có gì buồn.
+- Hình lúc đứng yên luôn là hình cuối cùng, nên tắt chuyển động không làm mất nội dung.
+- Chuyển động không bao giờ chặn nút bấm.
 - Miệng Bơ mở theo âm lượng thật của tiếng đang phát.
-- `prefers-reduced-motion`: mọi chuyển động về gần 0 giây và chạy một lần.
+- `prefers-reduced-motion`: mọi chuyển động về gần 0 giây, không chờ, chạy một lần.
 
 ## 11. Voice & Tone
 

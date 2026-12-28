@@ -100,9 +100,9 @@ export function PickScreen() {
                     type="button"
                     disabled={busy}
                     onClick={() => void open({ concept_code: c.code, input_mode })}
-                    className="grid w-full grid-cols-[5rem_1fr] items-center gap-4 rounded-card border-[3px] border-ink bg-white p-4 text-left shadow-press active:translate-y-1 active:shadow-none disabled:opacity-60 hover:not-disabled:brightness-95 sm:grid-cols-[9rem_1fr_auto]"
+                    className="grid w-full grid-cols-[5.5rem_1fr] items-center gap-x-4 gap-y-2 rounded-card border-[3px] border-ink bg-white p-4 text-left shadow-press active:translate-y-1 active:shadow-none disabled:opacity-60 hover:not-disabled:brightness-95 sm:grid-cols-[9rem_1fr_auto]"
                   >
-                    <span className="flex flex-col gap-2">
+                    <span className="row-span-2 flex flex-col gap-2 sm:row-span-1">
                       {(PICTURE[c.code] ?? [[1, 2]]).map(([n, d]) => <StaticBar key={`${n}/${d}`} n={n} d={d} tone="bg-bo-600" />)}
                     </span>
                     <span className="font-display text-2xl font-bold leading-tight">

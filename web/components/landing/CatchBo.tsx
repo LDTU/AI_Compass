@@ -18,7 +18,7 @@ export function CatchBo() {
       <div className="flex items-end gap-3">
         <Bo mood={answer ? "happy" : "proud"} className="h-44 shrink-0 sm:h-56" />
         <p aria-live="polite" className="mb-8 rounded-bubble rounded-bl-tail bg-bo-100 px-5 py-3 text-bubble font-semibold leading-normal">
-          <MathText inline>{answer === "wrong" ? t.caught : answer === "right" ? t.missed : t.claim}</MathText>
+          <span key={answer} className="say block"><MathText inline>{answer === "wrong" ? t.caught : answer === "right" ? t.missed : t.claim}</MathText></span>
         </p>
       </div>
       {answer ? (

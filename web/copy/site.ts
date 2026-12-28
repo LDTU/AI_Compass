@@ -31,6 +31,7 @@ export const landing = {
     { title: "Giọng nói của con không bị lưu", body: "Tiếng nói được đổi thành chữ ngay trên máy chủ Học Trò AI rồi bỏ. Số điện thoại, địa chỉ và tên thật được tự động che trước khi gửi tới dịch vụ AI.", more: "Xem chi tiết" },
     { title: "Đang trong giai đoạn thử nghiệm", body: "Hiện có sáu bài phân số của Toán lớp 4. Nội dung bài đang chờ giáo viên duyệt trước khi mở cho học sinh." },
   ] as { title: string; body: string; more?: string; sample?: boolean }[],
+  last: { title: "Bơ chỉ biết điều con dạy.", body: "Thử một buổi xem con dạy Bơ được tới đâu." },
   /** Màn thử bắt lỗi Bơ */
   try: {
     claim: "Bơ biết nè! 1/3 lớn hơn 1/2, vì 3 lớn hơn 2.",

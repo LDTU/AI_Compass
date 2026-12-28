@@ -1,0 +1,136 @@
+/* Chuyển động của app (DESIGN.md §10). Chỉ CSS: /learn và /pick đã sát trần 200 KB JS.
+   Luật: chuyển động nói lên trạng thái; tự dừng; hình lúc đứng yên luôn là hình cuối cùng, nên tắt chuyển động
+   không làm mất gì. Chỉ được lặp mãi trong lúc bé đang chờ Bơ. */
+
+/* ---------- Bơ ---------- */
+.bo-live { overflow: visible; }
+.bo-live .bo-body { transform-origin: 120px 276px; animation: bo-squash 0.32s ease-out, breathe 3.6s ease-in-out 0.32s 8; }
+.bo-live .bo-shadow { transform-origin: 120px 280px; }
+.bo-live .bo-arm-l { transform-origin: 33px 168px; }
+.bo-live .bo-arm-r { transform-origin: 207px 168px; }
+.bo-live .bo-lens { transform-origin: 210px 152px; }
+
+.bo-live[data-mood="happy"] .bo-body { animation: bo-jump 0.62s cubic-bezier(0.3, 0.1, 0.4, 1) 2, breathe 3.6s ease-in-out 1.24s 8; }
+.bo-live[data-mood="happy"] .bo-shadow { animation: bo-shadow 0.62s cubic-bezier(0.3, 0.1, 0.4, 1) 2; }
+.bo-live[data-mood="happy"] .bo-arm-l { animation: bo-wave-l 0.31s ease-in-out 4 alternate; }
+.bo-live[data-mood="happy"] .bo-arm-r { animation: bo-wave-r 0.31s ease-in-out 4 alternate; }
+.bo-live[data-mood="happy"] .bo-fx { transform-origin: 120px 70px; animation: bo-burst 0.62s ease-out 2; }
+.bo-live[data-mood="talking"] .bo-arm-l { animation: bo-wave-l 0.55s ease-in-out 6 alternate; }
+.bo-live[data-mood="listening"] .bo-arm-r { animation: bo-wave-r 0.4s ease-in-out 2 alternate; }
+.bo-live[data-mood="confused"] .bo-fx { transform-origin: 206px 70px; animation: bo-sway 0.7s ease-in-out 4 alternate; }
+.bo-live[data-mood="proud"] .bo-body { animation: bo-puff 0.7s ease-out, breathe 3.6s ease-in-out 0.7s 8; }
+.bo-live[data-mood="detective"] .bo-lens { animation: bo-search 1.5s ease-in-out 3; }
+.bo-live[data-mood="sleepy"] .bo-fx { animation: bo-float 1.6s ease-in-out 3; }
+/* Đang chờ Bơ nghĩ: được lặp tới khi có câu trả lời */
+.bo-live[data-mood="thinking"] .bo-fx > * { transform-box: fill-box; transform-origin: center; animation: bo-bubble 1.5s ease-in-out infinite; }
+.bo-live[data-mood="thinking"] .bo-fx > :nth-child(2) { animation-delay: 0.18s; }
+.bo-live[data-mood="thinking"] .bo-fx > :nth-child(3) { animation-delay: 0.36s; }
+/* Chạm vào Bơ thì Bơ nhún */
+.bo-live:active .bo-body { animation: bo-poke 0.3s ease-out; }
+
+@keyframes bo-squash { from { transform: scale(1.05, 0.94); } 55% { transform: scale(0.985, 1.02); } }
+@keyframes bo-poke { 40% { transform: scale(1.1, 0.88); } }
+@keyframes bo-jump {
+  0%, 100% { transform: none; }
+  15% { transform: scale(1.07, 0.9); }
+  50% { transform: translateY(-30px) scale(0.96, 1.05); }
+  85% { transform: scale(1.06, 0.93); }
+}
+@keyframes bo-shadow { 50% { transform: scale(0.62); opacity: 0.05; } }
+@keyframes bo-wave-l { from { transform: rotate(-7deg); } to { transform: rotate(9deg); } }
+@keyframes bo-wave-r { from { transform: rotate(7deg); } to { transform: rotate(-9deg); } }
+@keyframes bo-burst { from { transform: scale(0.75); opacity: 0; } 50% { opacity: 1; } }
+@keyframes bo-sway { from { transform: rotate(-12deg); } to { transform: rotate(12deg); } }
+@keyframes bo-puff { 35% { transform: scale(0.96, 1.03) translateY(-3px); } 65% { transform: scale(1.05, 0.98); } }
+@keyframes bo-search { 25% { transform: rotate(-9deg); } 70% { transform: rotate(7deg); } }
+@keyframes bo-float { from { transform: translate(-6px, 10px); opacity: 0; } 50% { opacity: 1; } }
+@keyframes bo-bubble { 0%, 60%, 100% { transform: scale(0.8); } 30% { transform: scale(1.25); } }
+
+/* ---------- Thanh chia phần (cấp của Bơ, hình minh họa): đầy dần từng ô ---------- */
+.pour > * { position: relative; }
+.pour > *::after {
+  content: ""; position: absolute; inset: 0; background: var(--color-white);
+  transform: scaleX(0); transform-origin: right; animation: uncover 0.26s ease-out var(--wait, 0.15s) backwards;
+}
+.pour > :nth-child(2) { --wait: 0.33s; }
+.pour > :nth-child(3) { --wait: 0.51s; }
+.pour > :nth-child(4) { --wait: 0.69s; }
+.pour > :nth-child(5) { --wait: 0.87s; }
+.pour > :nth-child(6) { --wait: 1.05s; }
+.pour > :nth-child(7) { --wait: 1.2s; }
+.pour > :nth-child(n + 8) { --wait: 1.35s; }
+@keyframes uncover { from { transform: scaleX(1); } }
+
+/* Phần vừa đi tới của buổi học được tô từ trái sang */
+.seg { background: linear-gradient(var(--color-seed-600), var(--color-seed-600)) left / 0 100% no-repeat var(--color-white); transition: background-size 0.6s ease-out; }
+.seg[data-on="true"] { background-size: 100% 100%; }
+
+/* ---------- Lời nói và các mảnh của buổi học ---------- */
+.say { animation: say 0.26s cubic-bezier(0.2, 0.8, 0.3, 1); }
+@keyframes say { from { transform: translateY(6px); opacity: 0; } }
+.say-kid { transform-origin: right bottom; animation: pop 0.28s cubic-bezier(0.3, 1.4, 0.5, 1); }
+.pop { animation: pop 0.32s cubic-bezier(0.3, 1.5, 0.5, 1); }
+@keyframes pop { from { transform: scale(0.8); opacity: 0; } }
+/* Có việc mới làm được: sáng viền ba nhịp rồi thôi */
+.invite { animation: pop 0.32s cubic-bezier(0.3, 1.5, 0.5, 1), invite 1.1s ease-out 0.4s 3; }
+@keyframes invite { from { outline: 0 solid color-mix(in srgb, var(--color-bo-600) 45%, transparent); outline-offset: 0; } to { outline: 14px solid transparent; outline-offset: 0; } }
+/* Nút nói đang rảnh: cùng nhịp mời, vài lần đầu */
+.ptt-ready { animation: invite 1.8s ease-out 0.6s 3; }
+/* Thẻ Sự Thật là giọng của sách: đặt xuống bàn một lần, không nhún nhảy */
+.lay { animation: lay 0.42s cubic-bezier(0.2, 0.8, 0.3, 1); }
+@keyframes lay { from { transform: translateY(48px) rotate(-1.6deg); opacity: 0; } }
+/* Nét vẽ tay: vòng khoanh, dấu tích */
+.draw path { stroke-dasharray: 1; animation: draw 0.4s ease-out 0.12s backwards; }
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+/* Chữ hiện dần từ mực tàng hình */
+.ink-in { animation: ink-in 0.45s ease-out; }
+@keyframes ink-in { from { filter: blur(6px); opacity: 0; } }
+
+/* Đèn của thám tử: vùng tím loang ra từ chỗ Bơ đứng */
+@property --beam { syntax: "<percentage>"; inherits: false; initial-value: 160%; }
+.spotlight {
+  background-color: var(--color-detective-50);
+  background-image: radial-gradient(circle at 50% 30%, transparent var(--beam), var(--color-paper) calc(var(--beam) + 0.5%));
+  animation: beam 0.8s ease-out;
+}
+@keyframes beam { from { --beam: 0%; } }
+
+/* ---------- Cao trào: Bơ thi đỗ ---------- */
+/* Mưa vụn giấy và hạt bơ, một lần, khoảng hai giây. Lúc đứng yên thì không thấy gì */
+.party { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+.party > * {
+  position: absolute; top: -1.5rem; width: 1.5rem; height: 0.75rem; opacity: 0;
+  border-radius: 0.2rem; background: var(--color-bo-600);
+  animation: party 1.9s cubic-bezier(0.3, 0.2, 0.7, 1) backwards;
+}
+.party > :nth-child(3n + 1) { background: var(--color-detective-600); }
+.party > :nth-child(4n) { width: 0.9rem; height: 0.9rem; border-radius: 50%; background: var(--color-seed-600); }
+.party > :nth-child(5n) { background: var(--color-seed-300); }
+.party > :nth-child(even) { --turn: -500deg; --drift: -3rem; }
+@keyframes party {
+  0% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { transform: translate(var(--drift, 3rem), 105dvh) rotate(var(--turn, 420deg)); opacity: 0; }
+}
+.stamp { animation: stamp 0.55s cubic-bezier(0.3, 1.5, 0.5, 1) 0.25s backwards; }
+@keyframes stamp { from { transform: scale(2.4) rotate(-50deg); opacity: 0; } }
+
+/* ---------- Tờ giấy kéo từ đáy (điện thoại) ---------- */
+.sheet-in { animation: sheet-in 0.3s cubic-bezier(0.2, 0.8, 0.3, 1); }
+@keyframes sheet-in { from { transform: translateY(60%); opacity: 0; } }
+
+/* ---------- Trang đầu: hình của từng bước, chạy một lần khi cuộn tới ---------- */
+[data-art] g, [data-art] path { transform-box: view-box; }
+[data-seen] .art-slide { animation: art-slide 0.7s cubic-bezier(0.3, 1.4, 0.5, 1) 0.3s backwards; }
+[data-seen] .art-drop { animation: art-drop 0.8s cubic-bezier(0.4, 0, 0.3, 1) 0.2s backwards; }
+[data-seen] .art-draw { stroke-dasharray: 1; animation: draw 0.7s ease-out 0.35s backwards; }
+[data-seen] .art-draw-2 { stroke-dasharray: 1; animation: draw 0.5s ease-out 0.9s backwards; }
+[data-seen] .art-look { animation: art-look 1.4s ease-in-out; }
+[data-seen] .art-star { transform-origin: 48px 26px; animation: stamp 0.55s cubic-bezier(0.3, 1.5, 0.5, 1) 1s backwards; }
+[data-seen] .art-fill > * { transform-origin: left; transform-box: fill-box; animation: art-fill 0.26s ease-out var(--wait, 0.2s) backwards; }
+[data-seen] .art-fill > :nth-child(2) { --wait: 0.4s; }
+[data-seen] .art-fill > :nth-child(3) { --wait: 0.6s; }
+@keyframes art-slide { from { transform: translate(-10px, 7px); } }
+@keyframes art-drop { from { transform: translate(26px, -30px) rotate(16deg); opacity: 0; } 30% { opacity: 1; } }
+@keyframes art-look { from { transform: translate(-30px, -22px); } 45% { transform: translate(8px, -18px); } }
+@keyframes art-fill { from { transform: scaleX(0); } }

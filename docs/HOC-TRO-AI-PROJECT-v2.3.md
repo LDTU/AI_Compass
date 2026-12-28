@@ -3867,7 +3867,7 @@ Có nút tắt hiệu ứng âm thanh riêng (giữ giọng Bơ). Tổng dung l�
 | Bơ nói `FAKE_FACT` | `proud` (tự tin thái quá — hài hước) | Giúp bé nhận ra "tự tin ≠ đúng" |
 | `truth_card` | Bơ thu nhỏ sang góc, ngước nhìn thẻ | Thẻ là "giọng hệ thống", Bơ không đọc thẻ |
 | Quiz: Bơ sai vì được dạy sai | `confused` → khi bé sửa xong: `happy` | Khoảnh khắc trung tâm §3.1 |
-| `SUMMARY` | `proud` + vẫy tay | Thi đỗ: "Bơ thi đỗ rồi!", lần đầu đỗ bài này thêm "Bơ lên cấp!". Chưa đỗ: "Bơ cần thi lại", Bơ vẫn vui, không ủ rũ |
+| `SUMMARY` | Thi đỗ: `happy` + mưa vụn giấy một lần (≤ 3 s); còn lại: `proud` | Đây là cao trào duy nhất của buổi học. Thi đỗ: "Bơ thi đỗ rồi!", lần đầu đỗ bài này thêm "Bơ lên cấp!". Chưa đỗ: "Bơ cần thi lại", Bơ vẫn vui, không ủ rũ |
 | Lỗi mạng / `event: error` | `sleepy` + nút thử lại | — |
 | `SAFETY_PAUSED` | `idle` tĩnh, nền dịu, **không** hoạt ảnh vui | Tránh không khí lạc lõng khi có tín hiệu L3 |
 
@@ -3887,8 +3887,8 @@ Có nút tắt hiệu ứng âm thanh riêng (giữ giọng Bơ). Tổng dung l�
 
 | Tầng | Nội dung |
 |---|---|
-| **P0** | 9 biểu cảm **SVG tĩnh** + chuyển cảnh CSS (nhún, lắc nhẹ) + miệng 2 khung (mở/đóng) theo `talkLevel` |
-| **P1** | Rive đầy đủ: thở, chớp mắt, khẩu hình mượt, `celebrate`, kính lúp xuất hiện có chuyển động |
+| **P0** | 9 biểu cảm **SVG**, mỗi biểu cảm một cử động CSS tự dừng (thở, chớp mắt, nhảy, vẫy, quét kính lúp; `web/design/motion.css`) + miệng mở theo `talkLevel` |
+| **P1** | Rive đầy đủ: khẩu hình mượt, chuyển biểu cảm liền mạch, `celebrate` |
 
 Lý do: H1 (trẻ thích dạy Bơ) cần được kiểm ở Wizard-of-Oz **trước** khi đầu tư hoạt ảnh. Nếu bộ SVG đã đủ để trẻ gắn bó, Rive là tối ưu thêm chứ không phải điều kiện.
 

@@ -46,11 +46,11 @@ export function WorkPanel({ fact, busy, onMark }: { fact: FakeFact; busy: boolea
                 disabled={busy || marked !== null}
                 aria-label={found ? `${t.circled}: ${step}` : t.step(i + 1, step)}
                 onClick={() => onMark(i + 1)}
-                className={cx("flex min-h-touch w-full items-center gap-3 rounded-full border-[3px] px-4 py-1.5 text-left font-semibold", found ? "pen-circle border-detective-600 bg-detective-50" : "border-line bg-white hover:not-disabled:border-detective-600")}
+                className={cx("flex min-h-touch w-full items-center gap-3 rounded-full border-[3px] px-4 py-1.5 text-left font-semibold", found ? "pop pen-circle border-detective-600 bg-detective-50" : "border-line bg-white hover:not-disabled:border-detective-600")}
               >
                 <span aria-hidden className="font-display text-xl font-bold text-ink-soft">{i + 1}</span>
                 <span className="flex-1"><MathText>{step}</MathText></span>
-                {found && <Icon name="search" className="size-6 text-detective-600" />}
+                {found && <Icon name="search" className="draw size-6 text-detective-600" />}
               </button>
             </li>
           );
@@ -74,6 +74,13 @@ export function ChoicePanel({ choices, busy, onChoose }: { choices: NonNullable<
   );
 }
 
+/** Mưa vụn giấy lúc Bơ thi đỗ: một lần rồi hết, trình đọc màn hình bỏ qua. */
+export const Party = () => (
+  <div aria-hidden className="party">
+    {Array.from({ length: 22 }, (_, i) => <i key={i} style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i * 53) % 600}ms` }} />)}
+  </div>
+);
+
 export function LevelBadge({ level }: { level: number }) {
   const { level: label, levels } = vi.exam;
   const name = label(level, levels[level - 1] ?? levels.at(-1)!);
@@ -89,12 +96,15 @@ export function LevelBadge({ level }: { level: number }) {
 export function ExamResult({ exam, quiz }: { exam: Exam; quiz: Summary["quiz"] }) {
   const t = vi.exam;
   return (
-    <section className={cx("flex animate-rise flex-col items-center gap-3 rounded-card border-[3px] bg-white p-5 text-center text-kid", exam.passed ? "border-bo-600" : "border-detective-600")}>
-      <h2 className="flex items-center gap-2 text-3xl">{exam.passed && <Icon name="star" className="size-8 text-seed-600" />}{exam.passed ? t.passed : t.again}</h2>
-      {quiz.total > 0 && <p className="text-xl font-semibold">{t.score(quiz.bo_correct, quiz.total)}</p>}
-      {!exam.passed && <p className="text-balance">{exam.can_retake ? t.retakeLead : t.later}</p>}
-      {exam.level_up && <p className="font-display text-2xl font-bold text-bo-600">{t.levelUp}</p>}
-      {exam.passed && <LevelBadge level={exam.bo_level} />}
-    </section>
+    <>
+      {exam.passed && <Party />}
+      <section className={cx("flex animate-rise flex-col items-center gap-3 rounded-card border-[3px] bg-white p-5 text-center text-kid", exam.passed ? "border-bo-600" : "border-detective-600")}>
+        <h2 className="flex items-center gap-2 text-3xl">{exam.passed && <Icon name="star" className="stamp size-8 text-seed-600" />}{exam.passed ? t.passed : t.again}</h2>
+        {quiz.total > 0 && <p className="text-xl font-semibold">{t.score(quiz.bo_correct, quiz.total)}</p>}
+        {!exam.passed && <p className="text-balance">{exam.can_retake ? t.retakeLead : t.later}</p>}
+        {exam.level_up && <p className="stamp font-display text-2xl font-bold text-bo-600">{t.levelUp}</p>}
+        {exam.passed && <LevelBadge level={exam.bo_level} />}
+      </section>
+    </>
   );
 }

@@ -44,7 +44,7 @@ function Page({ guide: g }: { guide: Guide }) {
       <p className="text-2xl font-bold leading-[2.3]">
         {parts.map((text, i) =>
           i % 2 === 0 ? <MathText key={i}>{text}</MathText> : shown.has(i) ? (
-            <mark key={i} className="animate-rise rounded-tail bg-truth-50 px-1 text-truth-700"><MathText>{text}</MathText></mark>
+            <mark key={i} className="ink-in rounded-tail bg-truth-50 px-1 text-truth-700"><MathText>{text}</MathText></mark>
           ) : (
             <button key={i} type="button" aria-label={t.ink((i + 1) / 2)} onClick={() => setShown(new Set([...shown, i]))} className="invisible-ink mx-1 inline-block min-h-touch rounded-field px-3 align-middle select-none">
               <span aria-hidden className="invisible">{text}</span>

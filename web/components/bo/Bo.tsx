@@ -30,15 +30,15 @@ export function Bo({ mood = "idle", talk = 0, still = false, className }: { mood
   const look = LOOKS[mood];
   const inFront = mood === "thinking" || mood === "proud"; // tay chống cằm, chống hông
   return (
-    <svg viewBox="0 0 240 292" role="img" aria-label={shared.mood[mood]} className={className} data-mood={mood}>
-      <ellipse cx="120" cy="280" rx="66" ry="8" fill="var(--color-ink)" opacity=".1" />
-      {/* `key`: đổi biểu cảm thì nhịp thở và chớp mắt bắt đầu lại */}
-      <g key={mood} className={still ? undefined : "animate-breathe"} style={{ transformOrigin: "120px 276px" }}>
+    <svg viewBox="0 0 240 292" role="img" aria-label={shared.mood[mood]} className={still ? className : `bo-live ${className ?? ""}`} data-mood={mood}>
+      <ellipse className="bo-shadow" cx="120" cy="280" rx="66" ry="8" fill="var(--color-ink)" opacity=".1" />
+      {/* Chuyển động theo biểu cảm nằm ở design/motion.css. `key`: đổi biểu cảm thì nhịp thở và chớp mắt bắt đầu lại */}
+      <g key={mood} className="bo-body">
         <path d="M96 262v14M144 262v14" {...stroke} strokeWidth={13} />
         <path d="M96 262v13M144 262v13" stroke="var(--color-bo-500)" strokeWidth={6} strokeLinecap="round" />
         <g transform={`rotate(${look.tilt ?? 0} 120 250)`}>
-          {!inFront && <Arm d={look.left} />}
-          {!inFront && <Arm d={look.right} />}
+          {!inFront && <Arm d={look.left} side="l" />}
+          {!inFront && <Arm d={look.right} side="r" />}
           {/* vỏ và thịt quả */}
           <path d="M120 12c28 0 44 27 54 64 11 41 42 62 42 110 0 50-42 80-96 80s-96-30-96-80c0-48 31-69 42-110 10-37 26-64 54-64Z" fill="var(--color-bo-500)" {...stroke} />
           <path d="M120 27c20 0 32 22 41 55 12 44 40 62 40 104 0 41-35 66-81 66s-81-25-81-66c0-42 28-60 40-104 9-33 21-55 41-55Z" fill="var(--color-bo-flesh)" />
@@ -49,31 +49,31 @@ export function Bo({ mood = "idle", talk = 0, still = false, className }: { mood
           <Brows at={look.brows} />
           <EyePair kind={look.eyes} blink={!still && look.eyes === "open" && mood !== "detective"} />
           <MouthShape kind={look.mouth} talk={talk} />
-          {inFront && <Arm d={look.left} />}
-          {inFront && <Arm d={look.right} />}
+          {inFront && <Arm d={look.left} side="l" />}
+          {inFront && <Arm d={look.right} side="r" />}
           {mood === "detective" && <Magnifier />}
         </g>
       </g>
       {mood === "sleepy" && (
-        <g fill="none" stroke="var(--color-ink-soft)" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
+        <g className="bo-fx" fill="none" stroke="var(--color-ink-soft)" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
           <path d="M184 52h16l-16 18h16M208 22h12l-12 14h12" />
         </g>
       )}
       {mood === "confused" && (
-        <g fill="none" stroke="var(--color-seed-600)" strokeWidth="6" strokeLinecap="round">
+        <g className="bo-fx" fill="none" stroke="var(--color-seed-600)" strokeWidth="6" strokeLinecap="round">
           <path d="M194 38c0-18 26-16 24 0-1 10-12 10-12 22" />
           <path d="M206 74v.5" strokeWidth="8" />
         </g>
       )}
       {mood === "thinking" && (
-        <g fill="var(--color-ink-soft)">
+        <g className="bo-fx" fill="var(--color-ink-soft)">
           <circle cx="182" cy="62" r="4" />
           <circle cx="198" cy="44" r="6" />
           <circle cx="220" cy="22" r="9" />
         </g>
       )}
       {mood === "happy" && (
-        <g stroke="var(--color-seed-600)" strokeWidth="5" strokeLinecap="round">
+        <g className="bo-fx" stroke="var(--color-seed-600)" strokeWidth="5" strokeLinecap="round">
           <path d="M42 58l-10-10M58 38l-4-14M198 58l10-10M182 38l4-14" />
         </g>
       )}
@@ -81,10 +81,10 @@ export function Bo({ mood = "idle", talk = 0, still = false, className }: { mood
   );
 }
 
-function Arm({ d }: { d: string }) {
+function Arm({ d, side }: { d: string; side: "l" | "r" }) {
   const [x, y] = d.split(" ").slice(-2);
   return (
-    <g>
+    <g className={`bo-arm-${side}`}>
       <path d={d} fill="none" {...stroke} strokeWidth={14} />
       <path d={d} fill="none" stroke="var(--color-bo-500)" strokeWidth={6} strokeLinecap="round" />
       <circle cx={x} cy={y} r="8" fill="var(--color-bo-500)" {...stroke} strokeWidth={4} />
@@ -152,7 +152,7 @@ function MouthShape({ kind, talk }: { kind: Mouth; talk: number }) {
 
 function Magnifier() {
   return (
-    <g>
+    <g className="bo-lens">
       <path d="M210 152 186 134" stroke="var(--color-seed-800)" strokeWidth="11" strokeLinecap="round" />
       <circle cx="166" cy="116" r="27" fill="var(--color-detective-50)" fillOpacity=".72" stroke="var(--color-detective-600)" strokeWidth="7" />
       <ellipse cx="160" cy="116" rx="16" ry="18" fill="var(--color-white)" stroke="var(--color-ink)" strokeWidth="3.5" />

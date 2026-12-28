@@ -12,7 +12,7 @@ const t = vi.card;
 export function TruthCard({ card }: { card: TruthCardData }) {
   const shown = fractionsIn(card.example_text);
   return (
-    <section aria-labelledby="truth-title" className="animate-rise overflow-hidden rounded-card border-[3px] border-truth-600 bg-white text-kid">
+    <section aria-labelledby="truth-title" className="lay overflow-hidden rounded-card border-[3px] border-truth-600 bg-white text-kid">
       <header className="flex flex-wrap items-baseline justify-between gap-x-3 bg-truth-600 px-5 py-2.5 text-white">
         <h2 id="truth-title" ref={focusHere} tabIndex={-1} className="text-2xl outline-none">{t.title}</h2>
         <p className="text-balance font-semibold">{t.from}</p>
