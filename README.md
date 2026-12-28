@@ -84,7 +84,7 @@ python3 scripts/fetch_voice_models.py   # model nghe và nói tiếng Việt, 12
 ```
 
 ```bash
-cd api && uv sync && uv run uvicorn app.main:create_app --factory --reload
+cd api && uv sync && PYTHONPATH=.. uv run uvicorn app.main:create_app --factory --reload
 ```
 
 ```bash
