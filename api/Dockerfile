@@ -1,7 +1,7 @@
 # Build context là gốc repo: API cần cả thư mục content/ và scripts/
 FROM python:3.12-slim
 COPY --from=ghcr.io/astral-sh/uv:0.9 /uv /bin/uv
-ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy PYTHONUNBUFFERED=1 PATH=/srv/api/.venv/bin:$PATH
+ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy PYTHONUNBUFFERED=1 PYTHONPATH=/srv PATH=/srv/api/.venv/bin:$PATH
 WORKDIR /srv/api
 COPY api/pyproject.toml api/uv.lock ./
 RUN uv sync --frozen --no-dev
