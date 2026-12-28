@@ -13,6 +13,7 @@ import yaml
 from app.core.llm_client import LLMResult, LLMUsage
 
 RULES = yaml.safe_load(Path(__file__).with_name("mock_rules.yaml").read_text(encoding="utf-8"))
+SAMPLE_LESSON = Path(__file__).with_name("mock_lesson.json").read_text(encoding="utf-8")
 
 
 class MockLLMClient:
@@ -38,6 +39,12 @@ class MockLLMClient:
         for word in re.findall(r"\S+\s*", text):
             yield word
         on_usage(_usage(self.model_for(component), system + user, text))
+
+    async def compose_json(self, *, component, system, user, images, schema, max_tokens, timeout_s) -> LLMResult:
+        """Luôn trả một bài mẫu đã qua kiểm toán, để thử cả luồng tải tài liệu khi chưa có khóa LLM."""
+        self.calls.append((component, user))
+        await asyncio.sleep(self.latency_s)
+        return LLMResult(SAMPLE_LESSON, _usage(self.model_for(component), system + user, SAMPLE_LESSON))
 
     async def aclose(self) -> None:
         return None

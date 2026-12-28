@@ -3,6 +3,7 @@
  * giữ nhịp theo thời gian đọc ước lượng để biểu cảm của Bơ vẫn khớp.
  */
 import { create } from "zustand";
+import { voiceOf } from "./api";
 
 type Item = { text: string; src: Promise<string | undefined> };
 
@@ -37,9 +38,19 @@ export function unlockAudio(): void {
   }
 }
 
+let session = "";
+/** Phiên đang học: tiếng của bài giáo viên soạn được máy chủ đọc theo phiên. */
+export const voiceSession = (id: string) => { session = id; };
+
+/** Câu của bài giáo viên soạn: mã trong `ref` có `gv` + 8 ký tự hex, không có file dựng sẵn. */
+const UPLOADED = /([\w-]*[_-]gv[0-9a-f]{8}\w*)(?:\.mp3)?$/;
+const urlOf = (blob: Promise<Blob>) => blob.then((b) => (b.size ? URL.createObjectURL(b) : undefined), () => undefined);
+
 /** Chỉ tải file đã dựng (scripts/build_stock_tts.py ghi manifest), tránh 404 cho câu chưa có tiếng. */
 async function resolve(ref: string | null | undefined): Promise<string | undefined> {
   if (!ref) return undefined;
+  const line = UPLOADED.exec(ref)?.[1];
+  if (line) return session ? urlOf(voiceOf(session, line)) : undefined;
   manifest ??= fetch("/audio/manifest.json")
     .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
     .catch(() => { manifest = null; return {}; }); // mạng rớt một lần không được làm Bơ im cả buổi
@@ -66,7 +77,7 @@ export function hum(): void {
 }
 
 export function speakBlob(text: string, blob: Promise<Blob>): void {
-  queue.push({ text, src: blob.then((b) => (b.size ? URL.createObjectURL(b) : undefined), () => undefined) });
+  queue.push({ text, src: urlOf(blob) });
   void run();
 }
 

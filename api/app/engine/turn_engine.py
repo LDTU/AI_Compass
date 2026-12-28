@@ -343,9 +343,10 @@ def _help(ctx: TurnContext) -> Decision:
     """§11.1.6: bé xin giúp liên tiếp về một KU thì đọc gợi ý, rồi mời tô hình, rồi chuyển sang KU khác.
     Bơ không bao giờ giải bài, và xin giúp không làm KU nào được ghi nhận."""
     ku, asks = _asked_ku(ctx), ctx.help_streak + 1
-    if asks == 2:
+    draws = ctx.concept.draws
+    if asks == 2 and draws:
         d = _stay(ctx, "REFUSE_HELP", [_stock("stuck_draw")], ui="suggest_widget")
-    elif asks > 2 and (other := next_ku(_without(ctx.concept, ku), ctx.session_memory, ctx.memory)):
+    elif asks >= (3 if draws else 2) and (other := next_ku(_without(ctx.concept, ku), ctx.session_memory, ctx.memory)):
         d = _stay(ctx, "ASK_NAIVE", [_stock("stuck_next"), _naive(other)])
         ku, asks = other, 0
     else:
@@ -398,7 +399,7 @@ def _teaching_reply(ctx: TurnContext) -> Decision:
                             [_stock("hint_review")], ui_hint="open_notebook", gate_timeout=True,
                             extra={"off_topic": True})  # fmt: skip
         d = _stay(ctx, "REDIRECT", [_stock("redirect_firm" if streak >= 2 else "redirect")],
-                  ui="suggest_widget" if streak >= 3 else None)  # fmt: skip
+                  ui="suggest_widget" if streak >= 3 and ctx.concept.draws else None)  # fmt: skip
         d.extra["off_topic"] = True
         return d
 

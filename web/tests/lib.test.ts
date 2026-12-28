@@ -105,7 +105,7 @@ describe("bài giáo viên giao", () => {
     expect(one).toContain("“So sánh phân số”, bài lớp vừa học");
     expect(one).toContain("https://a.vn/?bai=so-sanh-phan-so ");
     const none = parent.adult.teacher.invite({ ...about, link: lessonLink("https://a.vn", "") });
-    expect(none).toContain("Mời các con dạy phân số cho Bơ, một học trò AI hay nói nhầm.");
+    expect(none).toContain("Mời các con dạy toán cho Bơ, một học trò AI hay nói nhầm.");
     expect(none).toContain("https://a.vn/ ");
     // Sang trang tạo tài khoản rồi mới rời Zalo thì mất mã bài và phải đăng nhập lại từ đầu
     for (const text of [one, none]) expect(text).toMatch(/bấm ⋯ rồi chọn “Mở bằng trình duyệt”[^]+Tạo tài khoản/);

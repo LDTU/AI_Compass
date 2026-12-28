@@ -6,7 +6,7 @@ export const SCOPES: Record<Scope, { title: string; body: string; required?: boo
     title: "Dùng Học Trò AI",
     required: true,
     body: "Lưu biệt danh, năm sinh, lời con gõ (đã che tên, số điện thoại, địa chỉ, trường) và tiến độ từng bài. Lời con đã che được gửi tới dịch vụ AI để soạn câu trả lời. Không dùng để quảng cáo.",
-    kid: "Con dạy Bơ học phân số. Bơ nhớ những gì con dạy để lần sau học tiếp.",
+    kid: "Con dạy Bơ học toán. Bơ nhớ những gì con dạy để lần sau học tiếp.",
     kidYes: "Con muốn dạy Bơ",
   },
   voice_stt: {
@@ -209,7 +209,7 @@ export const adult = {
     /** Không có tên hay dữ liệu của học sinh nào: tin này được dán vào nhóm chung. */
     invite: (o: { className: string; teacher: string; code: string; link: string; lesson?: string }) => `Kính gửi bố mẹ lớp ${o.className},
 
-${o.lesson ? `Mời các con học bài “${o.lesson}”, bài lớp vừa học, bằng cách dạy lại cho Bơ,` : "Mời các con dạy phân số cho Bơ,"} một học trò AI hay nói nhầm. Con giảng bài cho Bơ, tìm chỗ Bơ nói sai rồi chấm bài cho Bơ. Mỗi buổi 5 đến 8 phút.
+${o.lesson ? `Mời các con học bài “${o.lesson}”, bài lớp vừa học, bằng cách dạy lại cho Bơ,` : "Mời các con dạy toán cho Bơ,"} một học trò AI hay nói nhầm. Con giảng bài cho Bơ, tìm chỗ Bơ nói sai rồi chấm bài cho Bơ. Mỗi buổi 5 đến 8 phút.
 
 1. Bố mẹ mở ${o.link} trên máy con sẽ học. Nếu trang hiện ra trong Zalo: bấm ⋯ rồi chọn “Mở bằng trình duyệt” để con nói được với Bơ.
 2. Tạo tài khoản và thêm hồ sơ cho con bằng một biệt danh, không cần tên thật. Đã có rồi thì chỉ cần đăng nhập.

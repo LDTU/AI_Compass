@@ -1,6 +1,6 @@
 # Kho câu soạn sẵn của Bơ. Không chứa biến và không đoán giới tính của bé, để dùng chung một bộ audio.
 # Chờ giáo viên cố vấn duyệt.
-content_version: "0.5.0"
+content_version: "0.6.0"
 teacher_approved: false
 lines:
   - { id: FILLER_01, category: filler, text: "Ừmmm, để Bơ nghĩ xíu..." }
@@ -55,6 +55,8 @@ lines:
   - { id: REDIRECT_04, category: redirect, text: "Bơ chỉ biết học phân số thôi, bạn nhỏ dạy tiếp nha!" }
   - { id: REDIRECT_05, category: redirect, text: "Ơ, cái này không có trong vở của Bơ. Mình về lại cái bánh nha!" }
   - { id: REDIRECT_06, category: redirect, text: "Bơ đang tò mò bài phân số lắm, mình học tiếp đi!" }
+  - { id: REDIRECT_07, category: redirect, text: "Chuyện đó để lát nha, giờ mình quay lại bài đang học đã!" }
+  - { id: REDIRECT_08, category: redirect, text: "Bơ đang tò mò bài này lắm, bạn nhỏ dạy tiếp nha!" }
   - { id: REDIRECT_FIRM_01, category: redirect_firm, text: "Mình tập trung vào bài thêm một chút thôi nha, sắp xong rồi!" }
   - { id: REDIRECT_FIRM_02, category: redirect_firm, text: "Bơ cần bạn nhỏ dạy bài này lắm, mình quay lại nha!" }
   - { id: REDIRECT_FIRM_03, category: redirect_firm, text: "Thử dùng thanh phân số để chỉ cho Bơ xem nào!" }
@@ -96,6 +98,8 @@ lines:
   - { id: REINFORCE_PROMPT_01, category: reinforce_prompt, text: "Bạn nhỏ tô hình, hoặc nói lại cho Bơ nhớ nha!" }
   - { id: REINFORCE_PROMPT_02, category: reinforce_prompt, text: "Giờ bạn nhỏ dạy lại Bơ điều đúng nha. Tô hình hay nói đều được!" }
   - { id: REINFORCE_PROMPT_03, category: reinforce_prompt, text: "Bơ sửa vở đây. Bạn nhỏ tô cho Bơ xem, hoặc nói lại điều đúng nha!" }
+  - { id: REINFORCE_PROMPT_04, category: reinforce_prompt, text: "Bơ sửa vở đây. Bạn nhỏ nói lại điều đúng cho Bơ ghi nha!" }
+  - { id: REINFORCE_PROMPT_05, category: reinforce_prompt, text: "Giờ bạn nhỏ dạy lại Bơ điều đúng nha, Bơ nghe đây!" }
   - { id: REINFORCE_RETRY_01, category: reinforce_retry, text: "Bơ chưa ghi kịp. Bạn nhỏ xem lại thẻ rồi nói lại, hoặc tô hình cho Bơ nha!" }
   - { id: REINFORCE_RETRY_02, category: reinforce_retry, text: "Bạn nhỏ thử tô lại một hình có trên thẻ nha!" }
   - { id: REINFORCE_RETRY_03, category: reinforce_retry, text: "Mình nhìn thẻ thêm một lần rồi nói lại nha!" }

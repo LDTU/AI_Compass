@@ -23,9 +23,11 @@ from app.engine.math_check import (
     Claim,
     child_is_right,
     claim_kinds,
+    extract_claims,
     match_detector,
     spelling,
     strip_accents,
+    verify,
 )
 from app.engine.types import CORRECT, UNCLEAR, WRONG, Concept, KnowledgeUnit, Misconception
 
@@ -291,6 +293,8 @@ _SPOKEN = {
 def added_words(gist: str, turn: TurnToAnalyze) -> set[str]:
     """V8. So không dấu, vì bé có thể gõ không dấu."""
     said = set(re.findall(r"\w+", strip_accents(turn.say.lower())))
+    signs = {op for c in turn.claims if c.number for op in c.number.text}
+    said |= {word for sign, word in (("*", "nhan"), (":", "chia"), ("+", "cong"), ("-", "tru")) if sign in signs}
     if turn.claims:
         said |= {"tu", "mau"}  # bé nêu phân số bằng số thì đã nói tới tử và mẫu
     return {
@@ -347,6 +351,9 @@ def detect_misconception(concept: Concept, claim: Claim, ku_id: UUID | None = No
     """Lỗi đã duyệt khớp với mệnh đề sai mà bé khẳng định."""
     if child_is_right(claim) is not False:
         return None
+    if claim.number:  # ngoài phân số chưa có mẫu lỗi chung: chỉ chắc khi bé nói y phép tính sai đã duyệt
+        same = (m for m in concept.misconceptions if (ku_id is None or m.ku_id == ku_id) and str(claim) in _wrong_sums(m))
+        return min(same, key=lambda m: (m.type == "fake_fact", m.difficulty, m.code), default=None)
     candidates = [m for m in concept.misconceptions if m.detector_kind and (ku_id is None or m.ku_id == ku_id)]
     kinds = {k.id: k.claim_kinds for k in concept.kus}
     # Ưu tiên lỗi thuộc đúng KU của mệnh đề (cộng cùng mẫu hay khác mẫu đều có thể sai kiểu cộng cả mẫu số), rồi
@@ -357,11 +364,16 @@ def detect_misconception(concept: Concept, claim: Claim, ku_id: UUID | None = No
     return next((m for m in candidates if match_detector(claim, m.detector_kind or "")), None)
 
 
+def _wrong_sums(m: Misconception) -> set[str]:
+    texts = [m.statement, *((m.ladder["wrong"], m.ladder["counterexample"]) if m.ladder else ())]
+    return {str(c) for text in texts for c in extract_claims(text) if c.number and verify(c) is False}
+
+
 def _reconcile(
     ku: KnowledgeUnit, status: str, mc: Misconception | None, concept: Concept, claims: Sequence[Claim]
 ) -> KuVerdict:
     """V4. Chỉ xét điều bé KHẲNG ĐỊNH hoặc BÁC BỎ; lời trích, câu hỏi, giả định không tính."""
-    related = claims_for_ku(ku, claims)
+    related = [*claims_for_ku(ku, claims), *(c for c in claims if c.number)]
     judged = [(c, r) for c in related if (r := child_is_right(c)) is not None]
     wrong = [c for c, r in judged if not r]
     if wrong and status == CORRECT:

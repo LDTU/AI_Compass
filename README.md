@@ -1,6 +1,6 @@
 # Học Trò AI
 
-Bé 9–11 tuổi hiểu Toán sâu hơn bằng cách **dạy lại cho Bơ**, một học trò AI hình quả bơ. Bơ chỉ làm bài theo đúng những gì bé dạy: dạy sai thì Bơ thi sai, rồi bé tự sửa. MVP là Toán lớp 4, chủ đề Phân số, 3 khái niệm; trong repo có thêm 3 bài để chạy thử (quy đồng mẫu số, phép cộng, phép trừ).
+Bé 9–11 tuổi hiểu Toán sâu hơn bằng cách **dạy lại cho Bơ**, một học trò AI hình quả bơ. Bơ chỉ làm bài theo đúng những gì bé dạy: dạy sai thì Bơ thi sai, rồi bé tự sửa. MVP là Toán lớp 4, chủ đề Phân số, 3 khái niệm; trong repo có thêm 3 bài để chạy thử (quy đồng mẫu số, phép cộng, phép trừ). Giáo viên tải PDF lên để có [bài khác](#thêm-bài-từ-giáo-trình-pdf), mọi chủ đề Toán lớp 1–5.
 
 Nguồn sự thật của dự án: [docs/HOC-TRO-AI-PROJECT-v2.3.md](docs/HOC-TRO-AI-PROJECT-v2.3.md).
 
@@ -52,6 +52,24 @@ LLM_SPEAKER_MODEL=agnes-3.0-flash
 Đổi model thì phải đo lại bằng `evals.run --live` (lệnh ở bảng dưới), và đặt `LLM_PRICE_IN_USD_PER_MTOK`, `LLM_PRICE_OUT_USD_PER_MTOK` đúng giá của model đó, nếu không cầu dao chi phí tính sai.
 
 Mỗi buổi học bị chặn ở 3.000đ (`SESSION_COST_CAP_VND`); chạm trần thì Bơ chuyển sang câu soạn sẵn, buổi học vẫn đi hết.
+
+## Thêm bài từ giáo trình PDF
+
+**Giáo viên, trên trang web.** Đăng nhập tài khoản giáo viên → **Soạn bài từ tài liệu của bạn** → tải PDF → chọn trang (tối đa 12) → AI soạn nháp, vài phút → đọc và sửa từng phần → **Duyệt, đưa vào lớp của tôi**. Bài hiện ở máy học sinh trong các lớp của giáo viên đó sau vài giây; file YAML nằm trong `content/tai-len/`, và tải về được từ màn duyệt.
+
+**Đội nội dung, thêm vào thư viện chung.** Chạy trong `api`; bỏ `--pages` để xem danh sách bài tìm thấy trong file:
+
+```bash
+uv run --env-file ../.env python ../scripts/import_pdf.py giao-trinh.pdf --grade 3 --series khac --pages 60-63 --name thu-chu-vi
+```
+
+Lệnh ghi `content/thu-chu-vi/` với `teacher_approved: false`. In phiếu duyệt bằng `export_review_sheet.py --topic thu-chu-vi`.
+
+- Cần LLM thật. Với LLM giả lập, mọi file đều ra cùng một bài mẫu về chu vi, chỉ để xem các bước.
+- Máy kiểm được phép tính (số tự nhiên, thập phân, số đo, phân số) và chặn khi sai. Hình học, lời văn và quy tắc bằng chữ thì **máy không kiểm được**, giáo viên phải đọc.
+- Trang chụp, không có chữ thì cần model đọc được ảnh.
+- Chỉ tải tài liệu mình được phép dùng: nội dung trang được gửi tới nhà cung cấp AI. File gốc tự xóa sau 30 ngày.
+- Không chạy bằng Docker thì mở thêm một cửa sổ cho tiến trình đưa bài vào lớp: `uv run --env-file ../.env python ../scripts/publish_lessons.py --watch` (trong `api`).
 
 ## Phát triển
 
@@ -112,8 +130,9 @@ uv run --env-file ../.env python ../scripts/purge_old_text.py --apply
 
 ## Trước khi có trẻ thật
 
-- [ ] Giáo viên duyệt nội dung 6 bài và 158 câu soạn sẵn, đối chiếu số trang với sách giấy (số trang đang lấy từ trang giải bài tập; Bài 55 chưa có). Từ `api`, chạy `uv run python ../scripts/export_review_sheet.py` để có phiếu duyệt (một file HTML, tick trên máy hoặc in A4). Nhận lại phiếu thì sửa theo ghi chú, đổi `teacher_approved: true`, tăng `content_version`, rồi đặt `SEED_ARGS=--approver <login giáo viên>` trong `.env`.
-- [ ] `evals.run --live --runs 3` đạt precision ≥ 90%, độ phủ ≥ 70% với model sẽ dùng. Hiện `agnes-3.0-flash` đạt 100% và 96% trên golden_50, nhưng chỉ 78–83% trên bộ câu lạ `analyzer_holdout.yaml` ([số đo](docs/reviews/v2.3-changes.md#10-analyzer-qua-cổng-23122026)). Cần đo lại bằng lời trẻ thật.
+- [ ] Giáo viên duyệt nội dung 6 bài và 162 câu soạn sẵn, đối chiếu số trang với sách giấy (số trang đang lấy từ trang giải bài tập; Bài 55 chưa có). Từ `api`, chạy `uv run python ../scripts/export_review_sheet.py` để có phiếu duyệt (một file HTML, tick trên máy hoặc in A4). Nhận lại phiếu thì sửa theo ghi chú, đổi `teacher_approved: true`, tăng `content_version`, rồi đặt `SEED_ARGS=--approver <login giáo viên>` trong `.env`.
+- [ ] `evals.run --live --runs 3` đạt precision ≥ 90%, độ phủ ≥ 70% với model sẽ dùng. Hiện `agnes-3.0-flash` đạt 98% và 98% trên golden_50, nhưng chỉ 78–83% trên bộ câu lạ `analyzer_holdout.yaml` ([số đo](docs/reviews/v2.3-changes.md#10-analyzer-qua-cổng-23122026)). Cần đo lại bằng lời trẻ thật.
+- [ ] Trước khi cho giáo viên ngoài đội tải tài liệu: chốt điều khoản với nhà cung cấp AI về tài liệu có bản quyền, và cho vài giáo viên soạn thử bằng giáo trình thật.
 - [ ] Chỉ định người phụ trách an toàn trẻ em và điền vào [safeguarding-runbook](docs/safeguarding-runbook.md).
 - [ ] Hoàn tất [DPIA](docs/privacy-dpia.md), rà bản gốc các văn bản pháp luật ở plan §15.1 cùng cố vấn.
 - [ ] Đo phần nghe trên 30–50 câu của trẻ thật: `uv run python ../scripts/voice_spike_eval.py --provider local --samples <thư mục>` (ngưỡng 85% cụm phân số).

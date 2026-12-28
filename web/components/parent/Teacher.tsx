@@ -3,12 +3,13 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import * as z from "zod/mini";
+import { lessons as uploads } from "@/copy/lessons";
 import { adult } from "@/copy/parent";
 import { get, post } from "@/lib/api";
 import { lessonLink } from "@/lib/assigned";
 import { schoolClass, topics as topicsSchema } from "@/lib/schemas";
 import { useRole } from "@/lib/use-auth";
-import { Button, Notice } from "../ui/ui";
+import { Button, ButtonLink, Notice } from "../ui/ui";
 import { ClassRadar } from "./ClassRadar";
 import { Card, Field, goTo, Page, Problem } from "./ui";
 
@@ -23,7 +24,7 @@ export function Teacher() {
   const [busy, setBusy] = useState(false);
   const { data, error } = useQuery({ queryKey: ["classes"], queryFn: () => get(z.object({ classes: z.array(schoolClass) }), "/classes"), enabled: !!me });
   // Tải lỗi thì chỉ thiếu ô chọn bài, tin nhắn vẫn chép được
-  const { data: content } = useQuery({ queryKey: ["topics", me?.profile.user_id], queryFn: () => get(topicsSchema, "/topics?grade=4"), enabled: !!me });
+  const { data: content } = useQuery({ queryKey: ["topics", me?.profile.user_id], queryFn: () => get(topicsSchema, "/topics"), enabled: !!me });
   const lessons = content?.topics.flatMap((topic) => topic.concepts) ?? [];
   if (!me) return null;
   return (
@@ -43,6 +44,11 @@ export function Teacher() {
           <ClassRadar classId={c.class_id} />
         </Card>
       ))}
+      <Card className="flex flex-col gap-3">
+        <h2 className="text-2xl">{uploads.title}</h2>
+        <p>{uploads.linkLead}</p>
+        <ButtonLink tone="paper" href="/teacher/lessons/">{uploads.link}</ButtonLink>
+      </Card>
       <Card>
         <form noValidate className="flex flex-col gap-4" onSubmit={(e) => {
           e.preventDefault();

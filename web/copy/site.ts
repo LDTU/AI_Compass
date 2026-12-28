@@ -6,7 +6,7 @@ export const site = {
     learn: "Dạy Bơ",
     done: "Tổng kết",
     register: "Tạo tài khoản", login: "Đăng nhập", family: "Gia đình", consent: "Đồng ý sử dụng", data: "Dữ liệu và đồng ý",
-    report: "Báo cáo", teacher: "Lớp học", privacy: "Dữ liệu của con",
+    report: "Báo cáo", teacher: "Lớp học", lessons: "Bài từ tài liệu", privacy: "Dữ liệu của con",
   },
 };
 

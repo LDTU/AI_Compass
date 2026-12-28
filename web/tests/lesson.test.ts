@@ -13,7 +13,7 @@ const item = (item_id: string, change: Partial<QuizItemData> = {}): QuizItemData
 });
 const session = (change: Partial<Session>): Session => ({
   session_id: "s", resumed: false, is_demo: false, nickname: "Mun", state: "TEACHING", phase_step: "NONE", input_mode: "text",
-  concept: { code: "c", name: "C" }, is_first_challenge: true, notebook: [], opening: { text: "", widget_suggest: null }, bo_lines: [],
+  concept: { code: "c", name: "C", draws: true }, is_first_challenge: true, notebook: [], opening: { text: "", widget_suggest: null }, bo_lines: [],
   fake_fact: null, truth_card: null, can_skip_reinforce: false, can_start_exam: false, choices: null, builders: [], quiz: null, summary: null, warnings: [], ...change,
 });
 const done = (change: object) => ["done", { state: "TEACHING", phase_step: "NONE", action: "NUDGE", notebook: [], ui_hint: null, fake_fact: null, can_skip_reinforce: false, can_start_exam: false, choices: null, more_cards: [], quiz: null, ...change }] as const;

@@ -20,6 +20,7 @@
 | Giọng nói | Chuyển thành chữ | **Không lưu**, chỉ ở RAM vài giây | — | Không. Nghe ngay trên máy chủ (`VOICE_PROVIDER=local`), chỉ khi có `voice_stt` |
 | Lời bé (đã che thông tin riêng) | Bơ trả lời, trích trong Não của Bơ và báo cáo của phụ huynh (kể cả câu dạy sai mà code tự kiểm được; giáo viên không bao giờ thấy) | Bản rõ trong DB | 12 tháng, hoặc kết thúc pilot + 3 tháng nếu sớm hơn; buổi có tín hiệu nguy cấp thì giữ tới khi người phụ trách đóng mục | LLM |
 | Tín hiệu luyện tập, báo cáo | Cho phụ huynh, giáo viên | Bản rõ | Tới khi xóa | CSV và radar của lớp cho đúng giáo viên được đồng ý; radar chỉ có số đếm, nhóm dưới 3 em thì giấu |
+| Tài liệu PDF giáo viên tải lên, bản nháp bài học | Soạn bài cho lớp | Bản rõ trong DB; chỉ người tải mở được | File gốc 30 ngày; bản nháp tới khi giáo viên xóa | Các trang được chọn gửi cho LLM. SĐT, email trong phần chữ được che; **ảnh trang thì không che được** |
 | Sự kiện an toàn | Bảo vệ trẻ | Chỉ mã luật | Tới khi xóa | Không |
 
 Không thu ảnh, vị trí, danh bạ, định danh quảng cáo. Không có SDK phân tích bên thứ ba.
@@ -29,6 +30,7 @@ Không thu ảnh, vị trí, danh bạ, định danh quảng cáo. Không có SD
 | Bên | Nhận gì | Cần xác nhận trước khi dùng |
 |---|---|---|
 | Nhà cung cấp LLM (cấu hình sẵn: Anthropic; đã thử bằng câu mẫu: Agnes AI) | Biệt danh, lời bé đã che, tên bài | Điều khoản về **sản phẩm cho trẻ em**, thời gian lưu, có dùng để huấn luyện không, nơi xử lý. Đây là chuyển dữ liệu ra nước ngoài |
+| Nhà cung cấp LLM soạn bài | Chữ và ảnh của các trang giáo viên chọn. Không có dữ liệu của bé | Quyền gửi tài liệu có bản quyền; thời gian lưu; có dùng để huấn luyện không |
 | Nhà cung cấp giọng nói (hiện không có; nghe và nói đều chạy trên máy chủ của mình) | Nếu sau này chọn bên ngoài: đoạn ghi âm, lời Bơ | Như trên; thêm: có lưu giọng trẻ không. Phải sửa chữ xin đồng ý và tăng `POLICY_VERSION` trước khi bật |
 | Máy chủ/DB (chưa chọn) | Toàn bộ dữ liệu ở bảng trên | Nơi đặt, mã hóa đĩa, ai có quyền vào |
 | Giáo viên champion | CSV theo biệt danh, ZIP có mật khẩu | Cam kết không chuyển tiếp |
@@ -41,6 +43,7 @@ Không thu ảnh, vị trí, danh bạ, định danh quảng cáo. Không có SD
 | Lộ cơ sở dữ liệu | Cao | Tên và liên hệ mã hóa; tiến trình API không có quyền xóa người dùng hay sửa nội dung | Biệt danh và lời bé là bản rõ; dựa vào mã hóa đĩa của nơi đặt máy chủ |
 | Phụ huynh gây hại đọc được lời bé kể | Cao | `abuse_signal` không vào báo cáo, CSV | Cần người thật xem hàng đợi ([safeguarding-runbook](./safeguarding-runbook.md)) |
 | CSV gửi nhầm | Trung bình | Chỉ gồm bé có đồng ý cho đúng giáo viên; nhóm dưới 3 em bị ẩn số | Người gửi vẫn có thể nhầm |
+| Giáo viên tải nhầm tài liệu có thông tin học sinh (bảng điểm, danh sách lớp) | Trung bình | Màn tải lên nhắc không dùng file có thông tin học sinh; che SĐT, email; file tự xóa sau 30 ngày | Tên học sinh trong tài liệu không tự nhận ra được |
 | Bé tin điều Bơ nói sai | Trung bình | Báo trước, chỉ câu đã duyệt, luôn kết thúc bằng Thẻ Sự Thật | Cần quan sát ở pilot |
 | Dữ liệu dùng để xếp loại bé | Trung bình | Không có điểm số; báo cáo ghi rõ là tín hiệu của một buổi | Phụ thuộc cách giáo viên dùng |
 | Máy dùng chung trong nhà | Thấp | Đăng nhập theo tab, hồ sơ bé 3 giờ, PIN tùy chọn, không lưu dữ liệu API trên máy | — |

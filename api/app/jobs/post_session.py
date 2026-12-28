@@ -15,6 +15,7 @@ from app.models import LearningSession, Report, SafetyEvent, Turn
 from app.reporting.radar import session_radar
 from app.reporting.reporter import TEMPLATE_VERSION, build_report
 from app.services import analyzer_worker as worker
+from app.services import documents
 from app.services.container import Container
 from app.services.state import load_snapshot, now
 
@@ -71,6 +72,7 @@ async def _log_stock_ratio(db, session_id: UUID) -> None:
 
 async def sweep(app: Container) -> None:
     """Đóng phiên bị bỏ dở, chấm nốt và tạo báo cáo còn thiếu."""
+    await documents.sweep(app)
     async with app.sessionmaker.begin() as db:
         stale = await db.scalars(
             select(LearningSession)

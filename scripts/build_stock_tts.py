@@ -19,7 +19,7 @@ import json
 import os
 from pathlib import Path
 
-from content.schema import load_bundle, load_stock
+from content.schema import load_all, load_stock
 
 from app.engine.stock_lines import card_audio_ref, ku_audio_ref, ladder_audio_ref, misconception_audio_ref
 from app.voice import VoiceError, make_voice
@@ -31,18 +31,20 @@ BO, NARRATOR = "bo_v1", "narrator_v1"
 
 def lines() -> list[tuple[str, str, str]]:
     """(đường dẫn công khai, giọng, lời thoại)"""
-    bundle = load_bundle()
+    bundles = load_all()
     out = [(f"/audio/stock/{BO}/{s.id}.mp3", BO, s.text) for s in load_stock().lines]
-    for c in bundle.topic.concepts:
+    for c in (c for b in bundles for c in b.topic.concepts):
         out.append((f"/audio/anchor/{BO}/{c.concept_id}.mp3", BO, c.warmup.prompt))
         out += [(ku_audio_ref(k.ku_id), BO, k.naive_prompt) for k in c.knowledge_units]
     out += [
         (misconception_audio_ref(m.misconception_id), BO, m.statement)
-        for m in bundle.misconceptions
+        for b in bundles
+        for m in b.misconceptions
         if m.type == "fake_fact"
     ]
-    out += [(ladder_audio_ref(m.misconception_id), BO, m.ladder.counterexample) for m in bundle.misconceptions if m.ladder]
-    for c in bundle.cards:
+    wrongs = [m for b in bundles for m in b.misconceptions if m.ladder]
+    out += [(ladder_audio_ref(m.misconception_id), BO, m.ladder.counterexample) for m in wrongs]
+    for c in (c for b in bundles for c in b.cards):
         trap = f" Nhớ nha: {c.common_trap}" if c.common_trap else ""  # như vi.card.trap trên màn
         out.append((card_audio_ref(c.knowledge_card_id), NARRATOR, f"{c.rule_text} {c.example_text}{trap}"))
     return out

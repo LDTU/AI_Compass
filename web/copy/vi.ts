@@ -25,6 +25,7 @@ export const vi = {
     send: "Gửi cho Bơ",
     symbols: "Ký hiệu và từ hay dùng",
     terms: ["tử số", "mẫu số", "vì"],
+    wholeTerms: ["×", ":", "vì"], // bài ngoài phân số
     openWidget: "Tô hình",
     openKeyboard: "Gõ chữ",
     openVoice: "Nói",
@@ -149,6 +150,7 @@ export const vi = {
     replace: "Bắt đầu bài mới",
     draft: "Nội dung thử nghiệm, giáo viên chưa duyệt.",
     assigned: "Bài thầy cô giao",
+    fromTeacher: "Bài giáo viên soạn cho lớp bạn",
     others: "Bài khác",
     demo: "Phiên trình diễn 3 phút",
     leave: "Thoát hồ sơ",

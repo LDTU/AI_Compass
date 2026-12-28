@@ -39,6 +39,7 @@ from app.engine.evidence import (
 )
 from app.engine.math_check import Claim, extract_claims, normalize, reading_of
 from app.engine.safety_guard import GuardResult, SessionSecrets, redact
+from app.engine.stock_lines import on_demand
 from app.engine.types import (
     ASSEMBLED,
     CORRECT,
@@ -405,14 +406,15 @@ class _Processor:
             if line.source == "speaker":
                 await self._speak_llm(snap, d, line, ctx, history)
             else:
-                await self._say_static(d, line, history)
+                await self._say_static(snap, d, line, history)
 
-    async def _say_static(self, d: Decision, line: Line, history: _History) -> None:
+    async def _say_static(self, snap: Snapshot, d: Decision, line: Line, history: _History) -> None:
         if line.source == "template" and line.text:
             await self._say(line.text, "template", audio_ref=line.audio_ref, action=d.action)
             return
         seed = history.next_seq + history.past_sessions  # mỗi buổi mở đầu bằng một câu khác
-        stock = self.app.stock.pick(line.category or "", seed, history.recent_stock)
+        any_topic = not snap.concept.draws
+        stock = self.app.stock.pick(line.category or "", seed, history.recent_stock, any_topic=any_topic)
         await self._say(
             stock.text, "stock", audio_ref=self.app.stock.audio_ref(stock), action=d.action, stock_line_id=stock.id
         )
@@ -463,9 +465,9 @@ class _Processor:
         if len(self.spoken) == count:  # LLM không nói được câu nào dùng được
             if line.text:
                 fallback = Line("template", text=line.text)
-                await self._say_static(d, fallback, history)
+                await self._say_static(snap, d, fallback, history)
             else:
-                await self._say_static(d, Line("stock", category=line.category), history)
+                await self._say_static(snap, d, Line("stock", category=line.category), history)
 
     async def _say(
         self, text: str, source: str, *, action: str, audio_ref: str | None = None, stock_line_id: str | None = None
@@ -476,7 +478,7 @@ class _Processor:
         if stock_line_id:
             data["stock_line_id"] = stock_line_id
         await self.emit("sentence", data)
-        if audio_ref:
+        if audio_ref and not on_demand(audio_ref):
             await self.emit("audio", {"idx": idx, "audio_ref": audio_ref})
         elif self.budget.allows("tts", chars=len(text)):
             await self._synthesize(idx, text)

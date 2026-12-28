@@ -109,7 +109,7 @@ export const session = z.object({
   state: phase,
   phase_step: z.string(),
   input_mode: z.enum(["voice_ptt", "text", "widget"]),
-  concept: z.object({ code: z.string(), name: z.string() }),
+  concept: z.object({ code: z.string(), name: z.string(), draws: z.boolean() }),
   is_first_challenge: z.boolean(),
   notebook: z.array(note),
   opening: z.extend(spoken, { widget_suggest: z.nullable(fractionWidget) }),
@@ -224,6 +224,7 @@ export const topics = z.object({
       code: z.string(),
       name: z.string(),
       is_draft: z.boolean(),
+      from_teacher: z.boolean(),
       concepts: z.array(
         z.object({ code: z.string(), name: z.string(), order: z.number(), available: z.boolean(), practice_level: z.optional(noteDisplay), passed: z.optional(z.boolean()) }),
       ),

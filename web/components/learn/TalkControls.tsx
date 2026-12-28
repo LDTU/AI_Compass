@@ -24,6 +24,7 @@ const FillKey = dynamic(() => import("./DemoKeys").then((m) => m.FillKey), { ssr
  */
 export function TalkControls({ onAttend, claimed, held, tools, exam }: { onAttend: (on: boolean) => void; claimed: boolean; held: boolean; tools: ReactNode; exam: ReactNode }) {
   const { session, busy, hint, lastCard, problem } = useLearn();
+  const draws = session?.concept.draws ?? true; // bài ngoài phân số thì không có gì để tô
   const cardWidget = lastCard?.reinforce_widget;
   const talking = useTalk((s) => s.talking);
   const step = session?.phase_step ?? "";
@@ -68,7 +69,7 @@ export function TalkControls({ onAttend, claimed, held, tools, exam }: { onAtten
 
   const t = vi.learn;
   const placeholder = step === "QUIZ_REPAIR" ? t.typeRepair : step === "REINFORCE" ? t.typeReinforce : step === "CHALLENGE_ACTIVE" ? t.typeChallenge : t.typeHere;
-  const others = (["voice", "text", "widget"] as const).filter((m) => m !== mode && (m !== "voice" || voiceOk) && !(marking && m === "widget"));
+  const others = (["voice", "text", "widget"] as const).filter((m) => m !== mode && (m !== "voice" || voiceOk) && !((marking || !draws) && m === "widget"));
   const switcher = {
     voice: { icon: "mic", label: t.openVoice },
     text: { icon: "keyboard", label: t.openKeyboard },
@@ -90,7 +91,7 @@ export function TalkControls({ onAttend, claimed, held, tools, exam }: { onAtten
       )}
       {mode === "text" && (
         <form className="group flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); submit(); }}>
-          {(step !== "CHALLENGE_ACTIVE" || text !== "") && <Symbols input={input} onType={setText} />}
+          {(step !== "CHALLENGE_ACTIVE" || text !== "") && <Symbols fractions={draws} input={input} onType={setText} />}
           <textarea
             ref={input}
             value={text}
@@ -140,10 +141,10 @@ export function TalkControls({ onAttend, claimed, held, tools, exam }: { onAtten
   );
 }
 
-const SIGNS = ["/", ">", "<", "=", "+", "−"];
+const SIGNS = [">", "<", "=", "+", "−"];
 
 /** Bàn phím điện thoại giấu ký hiệu toán ở trang khác. Chỉ hiện lúc bé đang gõ; là chữ để ghép câu, không gợi ý bé nên nói gì. */
-function Symbols({ input, onType }: { input: RefObject<HTMLTextAreaElement | null>; onType: (text: string) => void }) {
+function Symbols({ fractions, input, onType }: { fractions: boolean; input: RefObject<HTMLTextAreaElement | null>; onType: (text: string) => void }) {
   function put(piece: string) {
     const box = input.current!;
     let [from, to] = [box.selectionStart, box.selectionEnd];
@@ -158,7 +159,7 @@ function Symbols({ input, onType }: { input: RefObject<HTMLTextAreaElement | nul
   }
   return (
     <div role="group" aria-label={vi.learn.symbols} className="hidden w-full gap-1.5 overflow-x-auto p-0.5 group-focus-within:flex">
-      {[...SIGNS, ...vi.learn.terms].map((piece) => (
+      {(fractions ? ["/", ...SIGNS, ...vi.learn.terms] : [...SIGNS, ...vi.learn.wholeTerms]).map((piece) => (
         // Giữ con trỏ ở ô gõ, không thì bàn phím ảo cụp xuống rồi bật lên sau mỗi lần chạm
         <button key={piece} type="button" onPointerDown={(e) => e.preventDefault()} onClick={() => put(piece)} className="min-h-touch min-w-touch shrink-0 rounded-field border-2 border-line-strong bg-paper px-2 text-kid font-bold active:bg-line">
           {piece}

@@ -1,7 +1,7 @@
 /** Trạng thái màn học. Server là nguồn sự thật: mỗi phản hồi ghi đè `state`, `phase_step`, Sổ tay và câu quiz. */
 import { create } from "zustand";
 import { vi } from "@/copy/vi";
-import { hum, speak, speakBase64, speakBlob, stopSpeaking } from "./audio";
+import { hum, speak, speakBase64, speakBlob, stopSpeaking, voiceSession } from "./audio";
 import { ApiError, get, patch, post, request, voiceOf, watchdog } from "./api";
 import {
   doneEvent, ended, eventResult, forgotten, quizOpened, session as sessionSchema, spoken, taught, truthCard, verified,
@@ -77,6 +77,7 @@ export function whyNot(error: unknown): string {
 
 function adopt(s: Session): void {
   const items = s.quiz?.items ?? [];
+  voiceSession(s.session_id);
   const judging = s.phase_step === "QUIZ_VERIFY" && currentItem({ items });
   set({
     ...EMPTY,

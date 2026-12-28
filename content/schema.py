@@ -81,9 +81,9 @@ class ConceptSpec(_Strict):
 
 class TopicSpec(_Strict):
     content_version: str = Field(pattern=r"^\d+\.\d+\.\d+$")
-    textbook_series: Literal["ket-noi-tri-thuc", "chan-troi-sang-tao", "canh-dieu"]
+    textbook_series: Literal["ket-noi-tri-thuc", "chan-troi-sang-tao", "canh-dieu", "khac"]
     subject: str = "toan"
-    grade: int
+    grade: int = Field(ge=1, le=12)
     topic: ConceptCode
     topic_name: Text
     concepts: list[ConceptSpec] = Field(min_length=1)
@@ -190,6 +190,11 @@ class Bundle(_Strict):
 
 
 CONTENT_DIR = Path(__file__).resolve().parent
+UPLOADED_DIR = "tai-len"  # bài giáo viên soạn từ tài liệu tải lên, do scripts/publish_lessons.py ghi
+FILES = {
+    "topic": "concepts.yaml", "misconceptions": "misconceptions.yaml", "cards": "knowledge_cards.yaml",
+    "quiz_items": "quiz_items.yaml",
+}  # fmt: skip
 STOCK_FILE = CONTENT_DIR / "stock_lines.yaml"
 
 
@@ -199,14 +204,30 @@ def _read(path: Path):
 
 def load_bundle(folder: Path | str = "toan4-phan-so") -> Bundle:
     folder = CONTENT_DIR / folder
-    return Bundle.model_validate(
-        {
-            "topic": _read(folder / "concepts.yaml"),
-            "misconceptions": _read(folder / "misconceptions.yaml"),
-            "cards": _read(folder / "knowledge_cards.yaml"),
-            "quiz_items": _read(folder / "quiz_items.yaml"),
-        }
-    )
+    return Bundle.model_validate({key: _read(folder / name) for key, name in FILES.items()})
+
+
+def load_all() -> list[Bundle]:
+    """Mọi chủ đề của thư viện chung: mỗi thư mục con của content/ có concepts.yaml là một chủ đề. Bài trong
+    `tai-len/` là của riêng từng giáo viên nên không nằm ở đây."""
+    return [load_bundle(path.parent) for path in sorted(CONTENT_DIR.glob("*/concepts.yaml"))]
+
+
+def dump_bundle(bundle: Bundle, note: str = "") -> dict[str, str]:
+    """Bốn file YAML của một chủ đề: {tên file: nội dung}."""
+    data = bundle.model_dump(mode="json")
+    head = "".join(f"# {line}\n" for line in note.splitlines())
+    return {
+        name: head + yaml.safe_dump(data[key], allow_unicode=True, sort_keys=False, width=110) for key, name in FILES.items()
+    }
+
+
+def write_bundle(bundle: Bundle, folder: Path, note: str = "") -> None:
+    folder.mkdir(parents=True, exist_ok=True)
+    for name, text in dump_bundle(bundle, note).items():
+        temporary = folder / f".{name}.tmp"
+        temporary.write_text(text, encoding="utf-8")
+        temporary.replace(folder / name)
 
 
 def load_stock() -> StockFile:
