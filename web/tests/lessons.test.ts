@@ -1,8 +1,10 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import mock from "../../api/app/core/mock_lesson.json";
 import { PART_FIELDS, pageProblem, partProblems, placed, readField, writeField, type Part } from "@/lib/lessons";
 
-const part = (mock as unknown as { parts: Part[] }).parts[0]!;
+// Đọc lúc chạy, không `import`: Docker dựng web mà không có thư mục api/
+const mock = JSON.parse(readFileSync(new URL("../../api/app/core/mock_lesson.json", import.meta.url), "utf8")) as { parts: Part[] };
+const part = mock.parts[0]!;
 const paths = [...PART_FIELDS.knowledge, ...PART_FIELDS.wrongs].map(([p]) => p);
 
 describe("sửa một phần của bài soạn", () => {

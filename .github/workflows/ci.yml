@@ -86,14 +86,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - run: python3 scripts/gen_env.py
+      - run: python3 scripts/gen_env.py && sed -i '/^TEACHER_INVITE_CODE=/d' .env && echo TEACHER_INVITE_CODE=THU >> .env
       - run: docker compose build
       - name: Khởi động cả hệ thống
         run: |
-          docker compose up -d --wait --wait-timeout 120 api web
+          docker compose up -d --wait --wait-timeout 120 api web publisher
           curl -fsS http://localhost:8000/healthz
           curl -fsS http://localhost:3000/learn/ | grep -q "Học Trò AI"
           curl -sS http://localhost:3000/v1/students | grep -q UNAUTHENTICATED  # web chuyển /v1 sang api
+      - name: PDF thành bài học, từ lúc tải lên tới file YAML
+        run: bash scripts/smoke_lessons.sh http://localhost:3000/v1
       - if: failure()
         run: docker compose logs
 
