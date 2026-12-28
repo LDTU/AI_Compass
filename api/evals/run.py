@@ -18,7 +18,6 @@ import argparse
 import asyncio
 import hashlib
 import json
-import os
 import sys
 from collections import Counter
 from pathlib import Path
@@ -31,7 +30,7 @@ from content.build import build_concepts
 from content.schema import load_bundle
 
 from app.core.config import Settings
-from app.core.llm_client import LLMClient, LLMResult, LLMUsage, make_llm
+from app.core.llm_client import LLMClient, LLMResult, LLMUsage
 from app.engine import quiz_engine as qe
 from app.engine import turn_engine as te
 from app.engine.analyzer import OUTPUT_SCHEMA, Aliases, TurnAnalysis, TurnToAnalyze, analyze, build_context
@@ -40,6 +39,7 @@ from app.engine.evidence import analyzer_updates, apply_updates, math_updates
 from app.engine.math_check import extract_claims
 from app.engine.safety_guard import redact
 from app.engine.types import CORRECT, UNCLEAR, WRONG, ChallengeView, Concept, MemoryItem, SessionView, State, Step
+from evals import default_model, live_client
 
 HERE = Path(__file__).parent
 PROMPT = (HERE.parent / "app/prompts/analyzer_v2.txt").read_text(encoding="utf-8")
@@ -153,14 +153,7 @@ async def judge(call: Call, library: dict[str, Concept], tape: Tape) -> tuple[di
 
 
 async def run_live(calls: list[Call], library: dict[str, Concept], model: str, rpm: float) -> dict[str, dict]:
-    env = os.environ
-    llm = make_llm(
-        env.get("LLM_PROVIDER", "anthropic"),
-        {"analyzer": model},
-        disable_thinking=env.get("LLM_DISABLE_THINKING", "true") != "false",
-        base_url=env.get("LLM_BASE_URL", ""),
-        api_key=env.get("LLM_API_KEY", ""),
-    )
+    llm = live_client({"analyzer": model})
     gate = asyncio.Semaphore(4)
 
     async def one(index: int, call: Call) -> dict[str, dict]:
@@ -317,7 +310,7 @@ def main() -> int:
     parser.add_argument("--runs", type=int, default=1, help="số lượt đo cần có")
     parser.add_argument("--cases", default="golden_50.yaml", help="file mẫu cần LLM trong evals/")
     parser.add_argument("--pair", action="store_true", help="gộp 2 câu một lời gọi, như hàng đợi chấm nền")
-    parser.add_argument("--model", default=os.environ.get("LLM_ANALYZER_MODEL", "claude-haiku-5-5"))
+    parser.add_argument("--model", default=default_model("LLM_ANALYZER_MODEL", "claude-haiku-5-5"))
     args = parser.parse_args()
 
     failures = run_offline()

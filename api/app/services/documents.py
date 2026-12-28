@@ -3,9 +3,10 @@
 
 from __future__ import annotations
 
+import hashlib
 import io
 import zipfile
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 from uuid import UUID
 
@@ -15,13 +16,14 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.authoring import pdf
-from app.authoring.author import Source, Written, write
+from app.authoring.author import Source, Written, mask, write
 from app.authoring.draft import LessonDraft, Origin, audit, report, slug, to_bundle
+from app.authoring.review import Note, keep_unchanged, review
 from app.core import logging as log
 from app.core.cost_logger import llm_row
 from app.core.errors import ApiError
 from app.core.llm_client import LLMError, LLMUsage
-from app.models import ContentDraft, SourceDocument, Topic
+from app.models import ContentDraft, DraftReport, SourceDocument, Topic
 from app.services.container import Container
 from app.services.state import now
 
@@ -30,6 +32,7 @@ MAX_DOCUMENTS = 20  # mỗi giáo viên
 MAX_PAGES = 12  # mỗi bài
 GENERATING_LIMIT = timedelta(minutes=20)
 SERIES_NAMES = {"ket-noi-tri-thuc": "KNTT", "chan-troi-sang-tao": "CTST", "canh-dieu": "Cánh Diều"}
+REVIEW_TIMEOUT_S = 120
 EDITABLE = ("audit_failed", "pending_review", "withdrawn")
 _PDF_ERRORS = {"password": "PDF_LOCKED", "too_long": "PDF_TOO_LONG"}
 
@@ -57,7 +60,7 @@ async def upload(app: Container, teacher_id: UUID, name: str, data: bytes, grade
         db.add(doc)
         await db.flush()
         await db.refresh(doc, ["id", "created_at", "expires_at"])
-    return _document(doc) | {"lessons": doc.lessons_json, "scanned_pages": _scanned(text.pages)}
+    return _document(doc) | {"lessons": doc.lessons_json, "scanned_pages": _scanned(text.pages), "ai_mock": mocked(app)}
 
 
 async def list_documents(app: Container, teacher_id: UUID) -> dict[str, Any]:
@@ -71,14 +74,18 @@ async def list_documents(app: Container, teacher_id: UUID) -> dict[str, Any]:
             .order_by(ContentDraft.created_at.desc())
             .limit(200)
         )
-        return {"documents": [_document(d) for d in docs], "drafts": [_row(d) for d in drafts]}
+        return {
+            "documents": [_document(d) for d in docs],
+            "drafts": [_row(d) for d in drafts],
+            "ai_mock": mocked(app),
+        }
 
 
 async def get_document(app: Container, teacher_id: UUID, document_id: UUID) -> dict[str, Any]:
     async with app.sessionmaker() as db:
         doc = await _own(db, SourceDocument, document_id, teacher_id)
         pages = await db.scalar(select(SourceDocument.pages_json).where(SourceDocument.id == doc.id))
-    return _document(doc) | {"lessons": doc.lessons_json, "scanned_pages": _scanned(pages)}
+    return _document(doc) | {"lessons": doc.lessons_json, "scanned_pages": _scanned(pages), "ai_mock": mocked(app)}
 
 
 async def delete_document(app: Container, teacher_id: UUID, document_id: UUID) -> None:
@@ -145,6 +152,8 @@ async def edit_draft(app: Container, teacher_id: UUID, draft_id: UUID, body: dic
     async with app.sessionmaker.begin() as db:
         draft = await _locked(db, draft_id, teacher_id, EDITABLE, seen)
         source = await _source_text(db, draft)
+        before = LessonDraft.model_validate(draft.draft_json) if draft.draft_json else None
+        draft.review_json = keep_unchanged(before, lesson, draft.review_json)
         _apply(draft, Written(lesson, audit(lesson, origin(draft), source)))
         await db.flush()
         await db.refresh(draft)
@@ -154,7 +163,7 @@ async def edit_draft(app: Container, teacher_id: UUID, draft_id: UUID, body: dic
 async def redraft(app: Container, teacher_id: UUID, draft_id: UUID, note: str | None) -> dict[str, Any]:
     """Trả lại cho AI soạn lại, kèm lý do. Bản lỗi mạng thì chạy lại từ đầu, không cần lý do."""
     async with app.sessionmaker.begin() as db:
-        draft = await _locked(db, draft_id, teacher_id, (*EDITABLE, "failed"))
+        draft = await _locked(db, draft_id, teacher_id, (*EDITABLE, "failed", "refused"))
         if draft.status == "failed":
             note = note or draft.request_note
         elif not note:
@@ -194,10 +203,33 @@ async def withdraw(app: Container, teacher_id: UUID, draft_id: UUID) -> dict[str
 
 async def delete_draft(app: Container, teacher_id: UUID, draft_id: UUID) -> None:
     async with app.sessionmaker.begin() as db:
-        draft = await _locked(db, draft_id, teacher_id, ("failed", "generating", *EDITABLE))
+        draft = await _locked(db, draft_id, teacher_id, ("failed", "refused", "generating", *EDITABLE))
         if draft.published_topic_id and await db.scalar(select(Topic.is_active).where(Topic.id == draft.published_topic_id)):
             raise ApiError("DRAFT_LOCKED")  # tiến trình phát hành chưa kịp gỡ bài: xóa bản nháp thì bài kẹt lại trong kho
         await db.delete(draft)
+
+
+async def report_problem(app: Container, teacher_id: UUID, draft_id: UUID, part: int, kind: str, note: str | None) -> None:
+    """Giáo viên báo chỗ hỏng. Chép lại đúng nội dung lúc đó, vì bản nháp có thể được sửa hoặc xóa trước khi đội xem."""
+    async with app.sessionmaker.begin() as db:
+        draft = await _own(db, ContentDraft, draft_id, teacher_id)
+        parts = (draft.draft_json or {}).get("parts", [])
+        if part > len(parts):
+            raise ApiError("VALIDATION_ERROR", {"field": "part"})
+        snapshot = {
+            "grade": draft.grade,
+            "status": draft.status,
+            "ai_version": draft.ai_version,
+            "text": parts[part - 1] if part else draft.draft_json,
+            "findings": [f for f in draft.audit_report_json or [] if not part or f["part"] == part],
+            "review": [n for n in draft.review_json or [] if not part or n["part"] == part],
+            "refusal": [draft.refusal_code, draft.refusal_note] if draft.refusal_code else None,
+        }
+        note = mask(note)[:500] if note else None
+        db.add(
+            DraftReport(draft_id=draft.id, teacher_id=teacher_id, part=part, kind=kind, note=note, snapshot_json=snapshot)
+        )
+    log.info("lesson_problem_reported", draft_id=draft_id, kind=kind)
 
 
 async def as_yaml(app: Container, teacher_id: UUID, draft_id: UUID) -> tuple[str, bytes]:
@@ -217,7 +249,7 @@ async def as_yaml(app: Container, teacher_id: UUID, draft_id: UUID) -> tuple[str
 
 
 async def _generate(app: Container, draft_id: UUID, title: str | None = None) -> None:
-    s, usages = app.settings, []
+    s, usages, checks, notes = app.settings, [], [], None
     async with app.sessionmaker() as db:
         draft = await db.get_one(ContentDraft, draft_id)
         doc = await db.get(SourceDocument, draft.document_id) if draft.document_id else None
@@ -238,6 +270,13 @@ async def _generate(app: Container, draft_id: UUID, title: str | None = None) ->
             app.llm, app.author_prompt, source, origin(draft), timeout_s=s.llm_authoring_timeout_s,
             on_usage=usages.append, previous=previous, note=draft.request_note,
         )  # fmt: skip
+        if written.draft:
+            notes = await review(
+                app.llm, app.reviewer_prompt, source, origin(draft), written.draft,
+                timeout_s=min(REVIEW_TIMEOUT_S, s.llm_authoring_timeout_s), on_usage=checks.append,
+            )  # fmt: skip
+            if notes is None:
+                log.warning("lesson_review_failed", draft_id=draft_id)
     except (LLMError, TimeoutError, pdf.PdfError) as exc:
         log.warning("lesson_draft_failed", draft_id=draft_id, reason=type(exc).__name__)
         if isinstance(exc, LLMError) and exc.usage:
@@ -247,14 +286,37 @@ async def _generate(app: Container, draft_id: UUID, title: str | None = None) ->
         written = Written(None, [])
     async with app.sessionmaker.begin() as db:
         db.add_all(llm_row(s, "content_authoring", "async", u) for u in usages)
+        db.add_all(llm_row(s, "content_review", "async", u) for u in checks)
         draft = await db.get(ContentDraft, draft_id, with_for_update=True)
         if draft is None or draft.status != "generating" or draft.updated_at != started:
             return  # đã xóa, hoặc đã quá hạn và giáo viên bấm soạn lại
+        if written.draft:
+            draft.review_json, draft.ai_version = notes, ai_version(app)
+        elif written.refusal:
+            draft.ai_version = ai_version(app)
         _apply(draft, written)
+
+
+def ai_version(app: Container) -> str:
+    """Model và mã lời dặn đã soạn bài, để gom lỗi theo từng bản lời dặn."""
+    return f"{app.llm.model_for('content_authoring')} {hashlib.sha256(app.author_prompt.encode()).hexdigest()[:8]}"[:200]
+
+
+def is_mock(model: str | None) -> bool:
+    return bool(model and model.startswith("mock-"))
+
+
+def mocked(app: Container) -> bool:
+    """AI giả lập thì mọi bài soạn ra đều là bài mẫu: phải nói rõ trên màn hình."""
+    return is_mock(app.llm.model_for("content_authoring"))
 
 
 def _apply(draft: ContentDraft, written: Written) -> None:
     draft.updated_at = now()
+    draft.refusal_code, draft.refusal_note = written.refusal, written.about if written.refusal else None
+    if written.refusal:
+        draft.status = "refused"
+        return
     if written.draft is None:
         draft.status = "failed"  # giữ nguyên bản cũ (nếu có) để giáo viên không mất chữ
         return
@@ -263,6 +325,11 @@ def _apply(draft: ContentDraft, written: Written) -> None:
     draft.audit_status = "passed" if written.passed else "failed"
     draft.status = "pending_review" if written.passed else "audit_failed"
     draft.request_note = None
+
+
+async def count_drafts(db: AsyncSession, since: datetime) -> int:
+    """Số bài đã nhờ AI soạn, cho trang chi phí. Chỉ đếm, không đọc nội dung."""
+    return await db.scalar(select(func.count()).select_from(ContentDraft).where(ContentDraft.created_at >= since)) or 0
 
 
 async def sweep(app: Container) -> None:
@@ -347,4 +414,9 @@ def _row(d: ContentDraft) -> dict[str, Any]:
 
 
 def _full(d: ContentDraft) -> dict[str, Any]:
-    return _row(d) | {"draft": d.draft_json, "findings": d.audit_report_json or [], "request_note": d.request_note}
+    review: list[Note] | None = d.review_json
+    return _row(d) | {
+        "draft": d.draft_json, "findings": d.audit_report_json or [], "review": review, "request_note": d.request_note,
+        "refusal": {"code": d.refusal_code, "note": d.refusal_note} if d.refusal_code else None,
+        "mock": is_mock(d.ai_version),
+    }  # fmt: skip

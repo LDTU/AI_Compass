@@ -33,6 +33,11 @@ _UNITS |= {
 }
 _UNITS |= {u: ("năm", 1, Fraction(k)) for u, k in {"tháng": 1, "năm": 12, "thế kỉ": 1200, "thế kỷ": 1200}.items()}
 _UNITS["đồng"] = ("tiền", 1, Fraction(1))
+_UNITS |= {
+    f"{far}/{per}": ("tốc độ", 1, _UNITS[far][2] / _UNITS[time][2])
+    for far in ("m", "km")
+    for per, time in {"giờ": "giờ", "h": "giờ", "phút": "phút", "giây": "giây", "s": "giây"}.items()
+}
 _SPELLED = {
     "xăng-ti-mét": "cm", "xăng ti mét": "cm", "đề-xi-mét": "dm", "đề xi mét": "dm", "mi-li-mét": "mm", "mi li mét": "mm",
     "ki-lô-mét": "km", "ki lô mét": "km", "mét": "m", "ki-lô-gam": "kg", "ki lô gam": "kg", "gam": "g", "héc-ta": "ha",
@@ -106,6 +111,9 @@ _TOKEN = re.compile(
 )  # fmt: skip
 
 
+_NOT_CLAIMED = re.compile(r"\bhơn\b(?=[^.?!;]*\b(?:bao nhiêu|mấy)\b)|\bbằng\b(?=\s+\w+\s+cách\b)")
+
+
 def statements(text: str) -> list[Statement]:
     """Mọi đẳng thức, bất đẳng thức đọc được trong `text`. Vị trí tính trên `text` đã chuẩn NFC."""
     text = unicodedata.normalize("NFC", text)
@@ -113,6 +121,8 @@ def statements(text: str) -> list[Statement]:
     for a, b in (("×", "*"), ("÷", ":"), ("−", "-"), ("–", "-"), ("·", "*")):
         flat = flat.replace(a, b)
     flat = re.sub(r"(?<=[\d)] )x(?= [\d(])|(?<=\d)x(?=\d)", "*", flat)
+    # "nặng hơn 1 kg bao nhiêu lần", "bằng hai cách": không khẳng định gì về số đứng sau
+    flat = _NOT_CLAIMED.sub(lambda m: ";" * len(m.group()), flat)
     out: list[Statement] = []
     chunk: list[_Token] = []
     for token in [*_tokens(flat), _Token("stop", "", len(flat), len(flat))]:
@@ -244,10 +254,16 @@ def _read(tokens: list[_Token], before: str) -> list[Statement]:
     for i, ((left, right), (rel, denied)) in enumerate(zip(pairwise(parts), rels, strict=True)):
         if not left or not right or (i == 0 and not _stands_alone(left, before)):
             continue
-        try:
-            truth, sides = _judge(left, rel.lstrip("~"), right)
-        except (_Unreadable, ZeroDivisionError):
+        verdict = _verdict(left, rel, right)
+        if not (verdict and verdict[0]) and (after := _after_label(left)):
+            # "Tách số 3507: 3507 = 3000 + 500 + 7": dấu hai chấm của câu văn, không phải phép chia
+            if (other := _verdict(after, rel, right)) and _shape(after) != _shape(right):
+                left, verdict = after, other
+        if verdict is None:
             continue
+        truth, sides = verdict
+        if rel == "~=" and i + 1 < len(rels) and rels[i + 1][0] == "~=" and not parts[i + 2]:
+            continue  # "5 × 3 là 5 được lấy 3 lần": sau chữ "là" là một câu chữ, không phải kết quả
         if rel.startswith("~") and not (_computes(left) or left[-1].kind == "unit"):
             continue  # "chữ số hàng chục là 4": chữ "là" chỉ thay dấu bằng sau một phép tính hay số đo
         if rel.startswith("~") and not _computes(left) and left[-1].value == right[-1].value:
@@ -255,6 +271,21 @@ def _read(tokens: list[_Token], before: str) -> list[Statement]:
         shown = f"{_shape(left)} {rel.lstrip('~')} {_shape(right)}"
         out.append(Statement(shown, truth, sides, (left[0].start, right[-1].end), denied))
     return out
+
+
+def _verdict(left: list[_Token], rel: str, right: list[_Token]) -> tuple[bool, tuple[Fraction, ...]] | None:
+    try:
+        return _judge(left, rel.lstrip("~"), right)
+    except (_Unreadable, ZeroDivisionError):
+        return None
+
+
+def _after_label(part: list[_Token]) -> list[_Token]:
+    """Phần sau dấu hai chấm viết liền chữ trước, cách chữ sau ("Số 3507: …"). "72 : 8" và "72:8" vẫn là phép chia."""
+    for i in range(len(part) - 2, 0, -1):
+        if part[i].value == ":" and part[i - 1].end == part[i].start and part[i].end < part[i + 1].start:
+            return part[i + 1 :]
+    return []
 
 
 def _balanced(part: list[_Token]) -> list[_Token]:
@@ -273,6 +304,7 @@ def _computes(part: list[_Token]) -> bool:
 
 # Con số đứng một mình sau chữ khác thường là phần cuối của một cụm: "trung bình cộng của 4 và 6 bằng 5"
 _OPENERS = set("vì nên thì rằng là bơ nghĩ bảo nói thấy vậy ơ nha nè ta mình tớ mà nhưng do rồi à ừ dụ nhớ biết tức".split())
+_OPENERS |= {"đổi", "điền", "viết", "ghi"}
 _RESULT_OF = ("kết quả của", "giá trị của", "tổng của", "hiệu của", "tích của", "thương của", "giá trị biểu thức của")
 
 

@@ -23,7 +23,8 @@ class Settings(BaseSettings):
     cors_origins: str = ""  # các origin của PWA, cách nhau bởi dấu phẩy
     policy_version: str = "privacy-2027-02"
 
-    llm_provider: Literal["mock", "anthropic", "openai_compatible"] = "mock"
+    # openrouter: dùng chung OPENROUTER_KEY, CHAT_MODEL và giá trần với phần trò chuyện
+    llm_provider: Literal["mock", "anthropic", "openai_compatible", "openrouter"] = "mock"
     llm_base_url: str = ""  # chỉ cho openai_compatible, vd https://host/v1
     llm_api_key: SecretStr | None = None  # chỉ cho openai_compatible; Claude dùng ANTHROPIC_API_KEY
     llm_analyzer_model: str = "claude-haiku-5-5"
@@ -31,6 +32,7 @@ class Settings(BaseSettings):
     # Soạn nháp bài học từ tài liệu giáo viên tải lên (§11.9). Trống = claude-opus-5-6, hoặc LLM_ANALYZER_MODEL khi dùng
     # openai_compatible
     llm_authoring_model: str = ""
+    llm_review_model: str = ""  # AI đọc soát bài vừa soạn; trống thì dùng cùng model với phần soạn
     # Trang nào gửi kèm ảnh (model phải xem được ảnh). auto: mọi trang với Claude, chỉ trang chụp với nhà cung cấp khác
     llm_authoring_images: Literal["auto", "all", "scanned", "none"] = "auto"
     llm_authoring_price_in_usd_per_mtok: float = 4
@@ -85,6 +87,8 @@ class Settings(BaseSettings):
         }
         if self.app_env == "prod" and any(unfit.values()):
             raise ValueError("APP_ENV=prod không chạy với " + ", ".join(name for name, on in unfit.items() if on))
+        if self.llm_provider == "openrouter" and self.openrouter_key is None:
+            raise ValueError("LLM_PROVIDER=openrouter cần OPENROUTER_KEY")
         return self
 
     @property
@@ -92,9 +96,31 @@ class Settings(BaseSettings):
         return self.openrouter_key is not None or self.app_env != "prod"
 
     @property
+    def models(self) -> dict[str, str]:
+        """Model của từng việc trong buổi học và khi soạn bài (phần trò chuyện dùng `chat_model`)."""
+        chosen = {
+            "analyzer": self.llm_analyzer_model,
+            "bo_speaker": self.llm_speaker_model,
+            "content_authoring": self.authoring_model,
+            "content_review": self.review_model,
+        }
+        if self.llm_provider != "openrouter":
+            return chosen
+        # Tên model ở OpenRouter luôn là "hãng/model"; tên khác là của nhà cung cấp trước, còn sót trong .env
+        return {work: name if "/" in name else self.chat_model for work, name in chosen.items()}
+
+    @property
+    def openrouter_max_price(self) -> dict[str, float]:
+        return {"prompt": self.chat_price_in_usd_per_mtok, "completion": self.chat_price_out_usd_per_mtok}
+
+    @property
     def authoring_model(self) -> str:
-        default = self.llm_analyzer_model if self.llm_provider == "openai_compatible" else "claude-opus-5-6"
+        default = self.llm_analyzer_model if self.llm_provider.startswith("open") else "claude-opus-5-6"
         return self.llm_authoring_model or default
+
+    @property
+    def review_model(self) -> str:
+        return self.llm_review_model or self.authoring_model
 
     @property
     def author_images(self) -> str:

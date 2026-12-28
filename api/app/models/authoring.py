@@ -44,9 +44,27 @@ class ContentDraft(Base):
     audit_status: Mapped[str | None] = mapped_column(Text)
     draft_json: Mapped[Any | None] = mapped_column(JSONB(none_as_null=True))
     audit_report_json: Mapped[Any] = mapped_column(JSONB(none_as_null=True), server_default=FetchedValue())
+    review_json: Mapped[Any | None] = mapped_column(JSONB(none_as_null=True))
+    refusal_code: Mapped[str | None] = mapped_column(Text)
+    refusal_note: Mapped[str | None] = mapped_column(Text)
+    ai_version: Mapped[str | None] = mapped_column(Text)
     request_note: Mapped[str | None] = mapped_column(Text)
     reviewed_by: Mapped[UUID | None] = mapped_column(PgUUID(as_uuid=True), ForeignKey("users.id"))
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     published_topic_id: Mapped[UUID | None] = mapped_column(PgUUID(as_uuid=True), ForeignKey("topics.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=FetchedValue())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=FetchedValue())
+
+
+class DraftReport(Base):
+    __tablename__ = "draft_reports"
+
+    id: Mapped[UUID] = mapped_column(PgUUID(as_uuid=True), primary_key=True, server_default=FetchedValue())
+    draft_id: Mapped[UUID | None] = mapped_column(PgUUID(as_uuid=True), ForeignKey("content_drafts.id"))
+    teacher_id: Mapped[UUID] = mapped_column(PgUUID(as_uuid=True), ForeignKey("users.id"))
+    part: Mapped[int] = mapped_column(SmallInteger)
+    kind: Mapped[str] = mapped_column(Text)
+    note: Mapped[str | None] = mapped_column(Text)
+    snapshot_json: Mapped[Any] = mapped_column(JSONB(none_as_null=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=FetchedValue())
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

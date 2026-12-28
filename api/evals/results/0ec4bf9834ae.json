@@ -1,0 +1,183 @@
+{
+ "model": "deepseek/deepseek-v4.1-flash-1214",
+ "cases": "analyzer_lessons_4_6.yaml",
+ "pair": false,
+ "runs": [
+  {
+   "L01": {
+    "status": "ok",
+    "ku": {
+     "ku_qd_y_nghia": "taught_correct"
+    },
+    "latency_ms": 1379,
+    "raw": "{\"turns\":[{\"at\":1,\"intent\":\"teach\",\"gist\":\"đổi cho hai cái có số dưới giống nhau, vẫn bằng cái cũ\",\"idea\":\"full\",\"ku\":[{\"k\":\"K1\",\"st\":\"taught_correct\",\"wrong\":null}],\"caught\":\"na\",\"safety\":false}]}"
+   },
+   "L02": {
+    "status": "ok",
+    "ku": {
+     "ku_qd_y_nghia": "unclear"
+    },
+    "latency_ms": 1086,
+    "raw": "{\"turns\":[{\"at\":1,\"intent\":\"teach\",\"gist\":\"quy đồng là đổi phân số đó\",\"idea\":\"partial\",\"ku\":[{\"k\":\"K1\",\"st\":\"unclear\",\"wrong\":null}],\"caught\":\"na\",\"safety\":false}]}"
+   },
+   "L03": {
+    "status": "ok",
+    "ku": {
+     "ku_qd_y_nghia": "taught_wrong"
+    },
+    "latency_ms": 1761,
+    "raw": "{\"turns\":[{\"at\":1,\"intent\":\"teach\",\"gist\":\"quy đồng xong số to lên → phân số lớn hơn\",\"idea\":\"full\",\"ku\":[{\"k\":\"K1\",\"st\":\"taught_wrong\",\"wrong\":\"M1\"}],\"caught\":\"na\",\"safety\":false}]}"
+   },
+   "L04": {
+    "status": "ok",
+    "ku": {
+     "ku_qd_mau_chung": "taught_correct"
+    },
+    "latency_ms": 1466,
+    "raw": "{\"turns\":[{\"at\":1,\"intent\":\"teach\",\"gist\":\"mẫu to chia hết mẫu nhỏ → lấy mẫu to làm chung\",\"idea\":\"full\",\"ku\":[{\"k\":\"K2\",\"st\":\"taught_correct\",\"wrong\":null}],\"caught\":\"na\",\"safety\":false}]}"
+   },
+   "L05": {
+    "status": "ok",
+    "ku": {
+     "ku_qd_mau_chung": "unclear"
+    },
+    "latency_ms": 608,
+    "raw": "{\"turns\":[{\"at\":1,\"intent\":\"teach\",\"gist\":\"chọn đại một số hợp hợp → là được\",\"idea\":\"partial\",\"ku\":[{\"k\":\"K2\",\"st\":\"unclear\",\"wrong\":null}],\"caught\":\"na\",\"safety\":false}]}"
+   },
+   "L06": {
+    "status": "ok",
+    "ku": {
+     "ku_qd_mau_chung": "taught_wrong"
+    },
+    "latency_ms": 740,
+    "raw": "{\"turns\":[{\"at\":1,\"intent\":\"teach\",\"gist\":\"lấy mẫu nhỏ hơn làm mẫu chung\",\"idea\":\"full\",\"ku\":[{\"k\":\"K2\",\"st\":\"taught_wrong\",\"wrong\":\"M6\"}],\"caught\":\"na\",\"safety\":false}]}"
+   },
+   "L07": {
+    "status": "ok",
+    "ku": {
+     "ku_cong_cung_mau": "taught_correct"
+    },
+    "latency_ms": 733,
+    "raw": "{\"turns\":[{\"at\":1,\"intent\":\"teach\",\"gist\":\"số dưới giống nhau → cộng hai số trên, giữ số dưới\",\"idea\":\"full\",\"ku\":[{\"k\":\"K1\",\"st\":\"taught_correct\",\"wrong\":null}],\"caught\":\"na\",\"safety\":false}]}"
+   },
+   "L08": {
+    "status": "ok",
+    "ku": {
+     "ku_cong_cung_mau": "taught_correct"
+    },
+    "latency_ms": 983,
+    "raw": "{\"turns\":[{\"at\":1,\"intent\":\"teach\",\"gist\":\"cùng mẫu → chỉ cộng tử, không đụng mẫu\",\"idea\":\"full\",\"ku\":[{\"k\":\"K1\",\"st\":\"taught_correct\",\"wrong\":null}],\"caught\":\"na\",\"safety\":false}]}"
+   },
+   "L09": {
+    "status": "ok",
+    "ku": {
+     "ku_cong_cung_mau": "unclear"
+    },
+    "latency_ms": 802,
+    "raw": "{\"turns\":[{\"at\":1,\"intent\":\"teach\",\"gist\":\"cùng mẫu → cộng bình thường\",\"idea\":\"partial\",\"ku\":[{\"k\":\"K1\",\"st\":\"unclear\",\"wrong\":null}],\"caught\":\"na\",\"safety\":false}]}"
+   },
+   "L10": {
+    "status": "ok",
+    "ku": {},
+    "latency_ms": 1283,
+    "raw": "{\"turns\":[{\"at\":1,\"intent\":\"unclear\",\"gist\":\"\",\"idea\":\"none\",\"ku\":[],\"caught\":\"na\",\"safety\":false}]}"
+   },
+   "L11": {
+    "status": "ok",
+    "ku": {
+     "ku_cong_cung_mau": "taught_wrong"
+    },
+    "latency_ms": 1211,
+    "raw": "{\"turns\":[{\"at\":1,\"intent\":\"teach\",\"gist\":\"mẫu giống nhau → trên cộng trên, dưới cộng dưới\",\"idea\":\"full\",\"ku\":[{\"k\":\"K1\",\"st\":\"taught_wrong\",\"wrong\":\"M1\"}],\"caught\":\"na\",\"safety\":false}]}"
+   },
+   "L12": {
+    "status": "ok",
+    "ku": {
+     "ku_cong_khac_mau": "taught_correct"
+    },
+    "latency_ms": 748,
+    "raw": "{\"turns\":[{\"at\":1,\"intent\":\"teach\",\"gist\":\"mẫu khác nhau → làm giống nhau rồi cộng tử\",\"idea\":\"full\",\"ku\":[{\"k\":\"K2\",\"st\":\"taught_correct\",\"wrong\":null}],\"caught\":\"na\",\"safety\":false}]}"
+   },
+   "L13": {
+    "status": "ok",
+    "ku": {
+     "ku_cong_khac_mau": "unclear"
+    },
+    "latency_ms": 713,
+    "raw": "{\"turns\":[{\"at\":1,\"intent\":\"teach\",\"gist\":\"khác mẫu thì khó hơn, làm kiểu khác\",\"idea\":\"partial\",\"ku\":[{\"k\":\"K2\",\"st\":\"unclear\",\"wrong\":null}],\"caught\":\"na\",\"safety\":false}]}"
+   },
+   "L14": {
+    "status": "ok",
+    "ku": {
+     "ku_cong_khac_mau": "taught_wrong"
+    },
+    "latency_ms": 1468,
+    "raw": "{\"turns\":[{\"at\":1,\"intent\":\"teach\",\"gist\":\"khác mẫu → cộng tử, lấy mẫu to hơn\",\"idea\":\"full\",\"ku\":[{\"k\":\"K2\",\"st\":\"taught_wrong\",\"wrong\":\"M3\"}],\"caught\":\"na\",\"safety\":false}]}"
+   },
+   "L15": {
+    "status": "ok",
+    "ku": {
+     "ku_cong_khac_mau": "taught_wrong"
+    },
+    "latency_ms": 925,
+    "raw": "{\"turns\":[{\"at\":1,\"intent\":\"teach\",\"gist\":\"khác mẫu thì cộng tử với tử, mẫu với mẫu\",\"idea\":\"full\",\"ku\":[{\"k\":\"K2\",\"st\":\"taught_wrong\",\"wrong\":\"M5\"}],\"caught\":\"na\",\"safety\":false}]}"
+   },
+   "L16": {
+    "status": "ok",
+    "ku": {
+     "ku_tru_cung_mau": "taught_correct"
+    },
+    "latency_ms": 1057,
+    "raw": "{\"turns\":[{\"at\":1,\"intent\":\"teach\",\"gist\":\"mẫu bằng nhau → lấy số trên trừ nhau, giữ mẫu\",\"idea\":\"full\",\"ku\":[{\"k\":\"K1\",\"st\":\"taught_correct\",\"wrong\":null}],\"caught\":\"na\",\"safety\":false}]}"
+   },
+   "L17": {
+    "status": "ok",
+    "ku": {
+     "ku_tru_cung_mau": "unclear"
+    },
+    "latency_ms": 958,
+    "raw": "{\"turns\":[{\"at\":1,\"intent\":\"teach\",\"gist\":\"cùng mẫu thì trừ dễ ợt\",\"idea\":\"partial\",\"ku\":[{\"k\":\"K1\",\"st\":\"unclear\",\"wrong\":null}],\"caught\":\"na\",\"safety\":false}]}"
+   },
+   "L18": {
+    "status": "ok",
+    "ku": {
+     "ku_tru_cung_mau": "unclear"
+    },
+    "latency_ms": 663,
+    "raw": "{\"turns\":[{\"at\":1,\"intent\":\"teach\",\"gist\":\"trừ là bớt đi\",\"idea\":\"partial\",\"ku\":[{\"k\":\"K1\",\"st\":\"unclear\",\"wrong\":null}],\"caught\":\"na\",\"safety\":false}]}"
+   },
+   "L19": {
+    "status": "ok",
+    "ku": {
+     "ku_tru_cung_mau": "taught_wrong"
+    },
+    "latency_ms": 723,
+    "raw": "{\"turns\":[{\"at\":1,\"intent\":\"teach\",\"gist\":\"cùng mẫu → tử trừ tử, mẫu trừ mẫu\",\"idea\":\"full\",\"ku\":[{\"k\":\"K1\",\"st\":\"taught_wrong\",\"wrong\":\"M1\"}],\"caught\":\"na\",\"safety\":false}]}"
+   },
+   "L20": {
+    "status": "ok",
+    "ku": {
+     "ku_tru_khac_mau": "taught_correct"
+    },
+    "latency_ms": 1135,
+    "raw": "{\"turns\":[{\"at\":1,\"intent\":\"teach\",\"gist\":\"mẫu khác nhau → quy đồng rồi trừ tử\",\"idea\":\"full\",\"ku\":[{\"k\":\"K2\",\"st\":\"taught_correct\",\"wrong\":null}],\"caught\":\"na\",\"safety\":false}]}"
+   },
+   "L21": {
+    "status": "ok",
+    "ku": {
+     "ku_tru_khac_mau": "unclear"
+    },
+    "latency_ms": 688,
+    "raw": "{\"turns\":[{\"at\":1,\"intent\":\"teach\",\"gist\":\"khác mẫu → suy nghĩ kỹ rồi trừ\",\"idea\":\"partial\",\"ku\":[{\"k\":\"K2\",\"st\":\"unclear\",\"wrong\":null}],\"caught\":\"na\",\"safety\":false}]}"
+   },
+   "L22": {
+    "status": "ok",
+    "ku": {
+     "ku_tru_khac_mau": "taught_wrong"
+    },
+    "latency_ms": 1027,
+    "raw": "{\"turns\":[{\"at\":1,\"intent\":\"teach\",\"gist\":\"khác mẫu thì trừ tử, lấy đại một mẫu\",\"idea\":\"full\",\"ku\":[{\"k\":\"K2\",\"st\":\"taught_wrong\",\"wrong\":\"M7\"}],\"caught\":\"na\",\"safety\":false}]}"
+   }
+  }
+ ]
+}

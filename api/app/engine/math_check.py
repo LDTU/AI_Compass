@@ -668,7 +668,7 @@ def _number_claims(parsed: _Parsed) -> list[Claim]:
     1/3 lớn hơn 1/2" là lời về phân số."""
     text, out = parsed.normalized.lower(), []
     for said in statements(text):
-        if "/" in said.text and not re.search("[,%]", said.text):
+        if re.search(r"/(?!giờ|phút|giây|h\b|s\b)", said.text) and not re.search("[,%]", said.text):
             continue  # phép tính toàn phân số mà phần trên không đọc được: để nguyên. "3/4 = 0,75" thì xét
         start, end = said.span
         first = max((m.end() for m in _FULL_STOP.finditer(text, 0, start)), default=0)

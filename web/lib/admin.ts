@@ -9,6 +9,10 @@ export const savedLimits = z.object({ limits });
 export const costs = z.object({
   today_vnd: z.number(),
   month_vnd: z.number(),
+  last_month_vnd: z.number(),
+  forecast_vnd: z.nullable(z.number()),
+  total_vnd: z.number(),
+  units: z.object({ chat: z.number(), lesson: z.number(), authoring: z.number() }),
   range: z.object(sums),
   by_day: z.array(z.object({ date: z.string(), costs: z.record(z.string(), z.number()), tokens: z.number() })),
   by_model: z.array(z.object({ component: z.string(), model_or_provider: z.string(), ...sums })),
@@ -16,7 +20,8 @@ export const costs = z.object({
   activity: z.object({ children_today: z.number(), messages_today: z.number(), voice_today: z.number(), notes: z.number() }),
   limits,
   has_key: z.boolean(),
-  openrouter: z.nullable(z.object({ usage: z.number(), limit: z.nullable(z.number()), limit_remaining: z.nullable(z.number()) })),
+  lesson_mock: z.boolean(),
+  usd_vnd: z.number(),
 });
 export type Costs = z.infer<typeof costs>;
 
@@ -24,11 +29,22 @@ export type Costs = z.infer<typeof costs>;
 export const GROUPS = [
   { id: "chat", parts: ["bo_chat"], color: "bg-bo-600" },
   { id: "lesson", parts: ["analyzer", "bo_speaker", "quiz_phrasing"], color: "bg-detective-600" },
-  { id: "authoring", parts: ["content_authoring"], color: "bg-chart-3" },
+  { id: "authoring", parts: ["content_authoring", "content_review"], color: "bg-chart-3" },
   { id: "voice", parts: ["stt", "tts"], color: "bg-truth-600" },
 ] as const;
 
 export const split = (costs: Record<string, number>) => GROUPS.map((g) => ({ ...g, vnd: g.parts.reduce((sum, p) => sum + (costs[p] ?? 0), 0) }));
+
+/** Tiền của từng việc trong khoảng đang xem; `units` là số buổi học, lượt trò chuyện, bài đã soạn. */
+export function byWork({ by_model, units }: Pick<Costs, "by_model" | "units">) {
+  const total = by_model.reduce((sum, m) => sum + m.cost_vnd, 0);
+  return GROUPS.map((g) => {
+    const rows = by_model.filter((m) => (g.parts as readonly string[]).includes(m.component));
+    const vnd = rows.reduce((sum, m) => sum + m.cost_vnd, 0);
+    const times = g.id === "voice" ? 0 : units[g.id];
+    return { id: g.id, color: g.color, calls: rows.reduce((sum, m) => sum + m.calls, 0), vnd, share: total ? vnd / total : 0, times, each: times ? vnd / times : null };
+  }).filter((g) => g.calls > 0);
+}
 
 /** Vạch trên cùng của trục: số tròn gần nhất không nhỏ hơn cột cao nhất. */
 export function niceTop(max: number): number {

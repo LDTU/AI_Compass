@@ -44,6 +44,12 @@ class ApproveBody(_Body):
     parts_checked: list[int] = Field(max_length=4)
 
 
+class ReportBody(_Body):
+    part: int = Field(ge=0, le=4)  # 0: cả bài
+    kind: Literal["wrong_math", "unclear", "off_page", "false_alarm", "too_hard", "other"]
+    note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] | None = None
+
+
 @router.post("/documents", status_code=201)
 async def upload(request: Request, app: App, who: Teacher):
     app.limiter.hit(f"upload:{who.user_id}", 10, 3600)
@@ -113,6 +119,13 @@ async def approve(draft_id: UUID, body: ApproveBody, app: App, who: Teacher):
 @router.post("/drafts/{draft_id}/withdraw")
 async def withdraw(draft_id: UUID, app: App, who: Teacher):
     return await documents.withdraw(app, who.user_id, draft_id)
+
+
+@router.post("/drafts/{draft_id}/reports", status_code=201)
+async def report_problem(draft_id: UUID, body: ReportBody, app: App, who: Teacher):
+    app.limiter.hit(f"draft_report:{who.user_id}", 40, 3600)
+    await documents.report_problem(app, who.user_id, draft_id, body.part, body.kind, body.note or None)
+    return {"received": True}
 
 
 @router.delete("/drafts/{draft_id}", status_code=204)

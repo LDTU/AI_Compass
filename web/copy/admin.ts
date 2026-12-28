@@ -2,7 +2,8 @@
 const number = new Intl.NumberFormat("vi-VN");
 export const count = (n: number) => number.format(Math.round(n));
 export const money = (vnd: number) => `${number.format(vnd < 100 ? Math.round(vnd * 10) / 10 : Math.round(vnd))} đ`;
-export const usd = (n: number) => `${new Intl.NumberFormat("vi-VN", { minimumFractionDigits: 2, maximumFractionDigits: n < 1 ? 4 : 2 }).format(n)} USD`;
+export const usd = (n: number) => `${new Intl.NumberFormat("vi-VN", { minimumFractionDigits: 2, maximumFractionDigits: n < 1 ? 3 : 2 }).format(n)} USD`;
+export const percent = (n: number) => new Intl.NumberFormat("vi-VN", { style: "percent", maximumFractionDigits: n > 0 && n < 0.1 ? 1 : 0 }).format(n);
 
 export const admin = {
   title: "Chi phí AI",
@@ -17,12 +18,13 @@ export const admin = {
   calls: "Lần gọi AI",
   tokens: "Token vào và ra",
   tokensOf: (tokensIn: string, tokensOut: string) => `${tokensIn} vào, ${tokensOut} ra`,
-  perTurn: "Mỗi lượt trò chuyện",
-  key: "Khóa OpenRouter",
-  keyLeft: (n: string) => `Còn ${n}`,
-  keyUsed: (n: string) => `Đã dùng ${n}`,
-  keyNone: "Chưa có khóa: Bơ trả lời bằng câu giả lập",
-  keyUnknown: "Không hỏi được OpenRouter lúc này",
+  lastMonth: "Tháng trước",
+  forecast: "Dự kiến cả tháng",
+  forecastNone: "Chưa đủ ngày để đoán",
+  allTime: "Từ trước tới nay",
+  rate: (vnd: string) => `Tính 1 USD = ${vnd}.`,
+  mockLesson: "Buổi học và phần soạn bài đang chạy AI giả lập: Bơ nhận ra ít cách nói, tài liệu nào tải lên cũng ra cùng một bài mẫu. Đặt LLM_PROVIDER trong .env để dùng AI thật.",
+  mockChat: "Chưa có khóa AI cho phần trò chuyện: Bơ trả lời bằng câu giả lập.",
   activity: (kids: number, turns: number, voice: number) => (turns ? `Hôm nay ${kids} bé trò chuyện ${turns} lượt, ${voice} lượt bằng giọng nói` : "Hôm nay chưa bé nào trò chuyện với Bơ"),
   notes: (n: string) => `Kho tri thức của mọi Bơ: ${n} điều`,
 
@@ -32,12 +34,19 @@ export const admin = {
   asTable: "Xem dạng bảng",
   date: "Ngày",
   total: "Tổng",
-  groups: { chat: "Trò chuyện với Bơ", lesson: "Buổi học", authoring: "Soạn bài từ PDF", voice: "Giọng nói" },
+  groups: { chat: "Trò chuyện với Bơ", lesson: "Buổi học", authoring: "Soạn và soát bài", voice: "Giọng nói" },
+
+  byWork: "Tiền dùng vào việc gì",
+  share: "Phần",
+  average: "Trung bình",
+  each: { chat: (n: string) => `${n}/lượt`, lesson: (n: string) => `${n}/buổi`, authoring: (n: string) => `${n}/bài`, voice: (n: string) => n },
+  times: { chat: (n: string) => `${n} lượt`, lesson: (n: string) => `${n} buổi`, authoring: (n: string) => `${n} bài`, voice: (n: string) => n },
+  timesHead: "Số lần",
 
   byModel: "Theo model",
   model: "Model",
   work: "Việc",
-  works: { analyzer: "Chấm lời bé", bo_speaker: "Lời của Bơ", quiz_phrasing: "Lời giải thích", stt: "Nghe thành chữ", tts: "Đọc thành tiếng", content_authoring: "Soạn bài từ PDF", bo_chat: "Trò chuyện" } as Record<string, string>,
+  works: { analyzer: "Chấm lời bé", bo_speaker: "Lời của Bơ", quiz_phrasing: "Lời giải thích", stt: "Nghe thành chữ", tts: "Đọc thành tiếng", content_authoring: "Soạn bài từ PDF", content_review: "Đọc soát bài", bo_chat: "Trò chuyện" } as Record<string, string>,
   callsShort: "Lần gọi",
   tokensIn: "Token vào",
   tokensOut: "Token ra",

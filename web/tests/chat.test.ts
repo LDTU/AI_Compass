@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { niceTop, split } from "@/lib/admin";
+import { byWork, niceTop, split } from "@/lib/admin";
 import { dayOf } from "@/lib/chat";
 import { freshEar, listen } from "@/lib/hands-free";
 
@@ -40,6 +40,12 @@ describe("chi phí", () => {
   it("mỗi khoản vào đúng một nhóm, không mất đồng nào", () => {
     const parts = split({ bo_chat: 5, analyzer: 2, bo_speaker: 3, stt: 0, tts: 1, content_authoring: 7 });
     expect(parts.map((p) => p.vnd)).toEqual([5, 5, 7, 1]);
+  });
+  it("chia tiền theo việc, và ra trung bình mỗi buổi, mỗi lượt, mỗi bài", () => {
+    const row = (component: string, cost_vnd: number, calls = 1) => ({ component, model_or_provider: "m", calls, tokens_in: 0, tokens_out: 0, errors: 0, latency_ms: null, cost_vnd });
+    const works = byWork({ by_model: [row("bo_chat", 10, 5), row("analyzer", 20), row("bo_speaker", 10), row("content_authoring", 50), row("content_review", 10)], units: { chat: 5, lesson: 3, authoring: 0 } });
+    expect(works.map((w) => [w.id, w.vnd, w.share, w.each])).toEqual([["chat", 10, 0.1, 2], ["lesson", 30, 0.3, 10], ["authoring", 60, 0.6, null]]);
+    expect(byWork({ by_model: [], units: { chat: 0, lesson: 0, authoring: 0 } })).toEqual([]);
   });
   it("trục luôn cao hơn cột cao nhất và là số tròn", () => {
     for (const [max, top] of [[0, 1], [0.7, 1], [3, 4], [41, 50], [2600, 4000], [9100, 10_000]] as const) expect(niceTop(max)).toBeCloseTo(top);

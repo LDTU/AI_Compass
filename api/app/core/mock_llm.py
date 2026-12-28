@@ -14,6 +14,7 @@ from app.core.llm_client import LLMResult, LLMUsage
 
 RULES = yaml.safe_load(Path(__file__).with_name("mock_rules.yaml").read_text(encoding="utf-8"))
 SAMPLE_LESSON = Path(__file__).with_name("mock_lesson.json").read_text(encoding="utf-8")
+SAMPLE_ABOUT = "Bài mẫu có sẵn, không lấy từ tài liệu"
 
 
 class MockLLMClient:
@@ -45,9 +46,19 @@ class MockLLMClient:
 
     async def compose_json(self, *, component, system, user, images, schema, max_tokens, timeout_s) -> LLMResult:
         """Luôn trả một bài mẫu đã qua kiểm toán, để thử cả luồng tải tài liệu khi chưa có khóa LLM."""
+        from app.authoring.author import as_reply
+        from app.authoring.draft import LessonDraft
+
         self.calls.append((component, user))
         await asyncio.sleep(self.latency_s)
-        return LLMResult(SAMPLE_LESSON, _usage(self.model_for(component), system + user, SAMPLE_LESSON))
+        if component == "content_review":
+            text = '{"parts": []}'
+        else:
+            lesson = as_reply(LessonDraft.model_validate_json(SAMPLE_LESSON))
+            page = int(m.group(1)) if (m := re.search(r'"page": (\d+)', user)) else 1
+            lesson["parts"] = [part | {"page": page} for part in lesson["parts"]]
+            text = json.dumps({"about": SAMPLE_ABOUT, "kind": "lesson", "lesson": lesson}, ensure_ascii=False)
+        return LLMResult(text, _usage(self.model_for(component), system + user, text))
 
     async def aclose(self) -> None:
         return None

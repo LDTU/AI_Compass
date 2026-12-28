@@ -22,7 +22,8 @@
 | Tin nhắn với Bơ (đã che thông tin riêng) | Bơ trả lời đúng mạch chuyện | Bản rõ trong DB | 12 tháng; tin có tín hiệu nguy cấp thì giữ tới khi người phụ trách đóng mục | LLM: lời của lượt đó và tối đa 6 câu trong 1 giờ trước. Phụ huynh, giáo viên, quản trị viên không đọc được trong ứng dụng |
 | Trí nhớ của Bơ: câu ngắn về phần bài bé đã dạy và **điều bé tự kể** (đã che), kèm vector, ngày học, ngày ôn | Để bé kiểm tra bài cũ của Bơ | Bản rõ trong DB; vector tính ngay trên máy chủ | Tới khi bé gạch hoặc xóa hồ sơ; mỗi bé tối đa 300 điều tự kể | LLM: 5 ghi chú gần nhất với câu bé nói |
 | Tín hiệu luyện tập, báo cáo | Cho phụ huynh, giáo viên | Bản rõ | Tới khi xóa | CSV, trang lớp (tiến độ từng bài của em có đồng ý) và radar cho đúng giáo viên được đồng ý; rời lớp là hết; radar chỉ có số đếm, nhóm dưới 3 em thì giấu |
-| Tài liệu PDF giáo viên tải lên, bản nháp bài học | Soạn bài cho lớp | Bản rõ trong DB; chỉ người tải mở được | File gốc 30 ngày; bản nháp tới khi giáo viên xóa | Các trang được chọn gửi cho LLM. SĐT, email trong phần chữ được che; **ảnh trang thì không che được** |
+| Tài liệu PDF giáo viên tải lên, bản nháp bài học | Soạn bài cho lớp | Bản rõ trong DB; chỉ người tải mở được | File gốc 30 ngày; bản nháp tới khi giáo viên xóa | Các trang được chọn gửi cho LLM soạn bài và LLM đọc soát. SĐT, email trong phần chữ được che; **ảnh trang thì không che được** |
+| Báo lỗi của giáo viên ở bài AI soạn (loại lỗi, lời ghi, bản chụp phần bị báo) | Sửa phần soạn bài | Bản rõ trong DB; chỉ đội đọc được bằng role quản trị | Tới khi giáo viên xóa tài khoản | Không gửi ra ngoài. Màn hình nhắc không ghi tên học sinh |
 | Sự kiện an toàn | Bảo vệ trẻ | Chỉ mã luật | Tới khi xóa | Không |
 
 Không thu ảnh, vị trí, danh bạ, định danh quảng cáo. Không có SDK phân tích bên thứ ba.
@@ -31,9 +32,9 @@ Không thu ảnh, vị trí, danh bạ, định danh quảng cáo. Không có SD
 
 | Bên | Nhận gì | Cần xác nhận trước khi dùng |
 |---|---|---|
-| Nhà cung cấp LLM (cấu hình sẵn: Anthropic; đã thử bằng câu mẫu: Agnes AI) | Biệt danh, lời bé đã che, tên bài | Điều khoản về **sản phẩm cho trẻ em**, thời gian lưu, có dùng để huấn luyện không, nơi xử lý. Đây là chuyển dữ liệu ra nước ngoài |
-| OpenRouter, rồi nơi chạy model DeepSeek do OpenRouter chọn (chỉ phần trò chuyện) | Biệt danh, lời bé đã che, 5 ghi chú của Bơ | Như trên. **Ở nước ngoài, và nơi chạy có thể đổi theo từng lượt.** Code đã đặt `data_collection: deny` để loại nơi giữ lại dữ liệu; đây là cam kết của họ, chưa phải hợp đồng với mình. Phải đọc điều khoản về trẻ em của cả hai |
-| Nhà cung cấp LLM soạn bài | Chữ và ảnh của các trang giáo viên chọn. Không có dữ liệu của bé | Quyền gửi tài liệu có bản quyền; thời gian lưu; có dùng để huấn luyện không |
+| Nhà cung cấp LLM khác, nếu đổi `LLM_PROVIDER` (Anthropic; đã thử bằng câu mẫu: Agnes AI) | Biệt danh, lời bé đã che, tên bài | Điều khoản về **sản phẩm cho trẻ em**, thời gian lưu, có dùng để huấn luyện không, nơi xử lý. Đây là chuyển dữ liệu ra nước ngoài |
+| OpenRouter, rồi nơi chạy model DeepSeek do OpenRouter chọn (`LLM_PROVIDER=openrouter`: buổi học, trò chuyện, soạn và soát bài) | Biệt danh, lời bé đã che, tên bài, 5 ghi chú của Bơ; các trang tài liệu giáo viên chọn | Như trên. **Ở nước ngoài, và nơi chạy có thể đổi theo từng lượt.** Code đã đặt `data_collection: deny` để loại nơi giữ lại dữ liệu; đây là cam kết của họ, chưa phải hợp đồng với mình. Phải đọc điều khoản về trẻ em của cả hai |
+| Nhà cung cấp LLM soạn bài và đọc soát | Chữ và ảnh của các trang giáo viên chọn. Không có dữ liệu của bé | Quyền gửi tài liệu có bản quyền; thời gian lưu; có dùng để huấn luyện không |
 | Nhà cung cấp giọng nói (hiện không có; nghe và nói đều chạy trên máy chủ của mình) | Nếu sau này chọn bên ngoài: đoạn ghi âm, lời Bơ | Như trên; thêm: có lưu giọng trẻ không. Phải sửa chữ xin đồng ý và tăng `POLICY_VERSION` trước khi bật |
 | Máy chủ/DB (chưa chọn) | Toàn bộ dữ liệu ở bảng trên | Nơi đặt, mã hóa đĩa, ai có quyền vào |
 | Giáo viên champion | CSV theo biệt danh, ZIP có mật khẩu | Cam kết không chuyển tiếp |

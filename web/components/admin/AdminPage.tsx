@@ -2,8 +2,8 @@
 
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent, type ReactNode } from "react";
-import { admin as t, count, money, usd } from "@/copy/admin";
-import { costs, savedLimits, type Costs, type Limits } from "@/lib/admin";
+import { admin as t, count, money, percent, usd } from "@/copy/admin";
+import { byWork, costs, savedLimits, type Costs, type Limits } from "@/lib/admin";
 import { get, patch } from "@/lib/api";
 import { useRole } from "@/lib/use-auth";
 import { Card, Field, Page, Problem } from "../parent/ui";
@@ -35,6 +35,7 @@ export function AdminPage() {
           </fieldset>
           <div className={cx("flex flex-col gap-5 transition-opacity md:gap-6", isPlaceholderData && "opacity-50")}>
             <Totals data={data} />
+            <Work data={data} />
             <Section title={t.byDay}><DayChart days={data.by_day} /></Section>
             <Section title={t.byModel}>
               <Table
@@ -63,7 +64,7 @@ const Section = ({ title, children }: { title: string; children: ReactNode }) =>
 );
 
 /** Điều cần biết trước tiên: tháng này còn cách trần bao xa. */
-function Now({ data: { month_vnd, today_vnd, limits, activity, openrouter, has_key } }: { data: Costs }) {
+function Now({ data: { month_vnd, today_vnd, last_month_vnd, forecast_vnd, total_vnd, usd_vnd, limits, activity, has_key, lesson_mock } }: { data: Costs }) {
   const cap = limits.system_monthly_cap_vnd;
   const share = cap ? Math.min(100, (month_vnd / cap) * 100) : 100;
   return (
@@ -76,24 +77,38 @@ function Now({ data: { month_vnd, today_vnd, limits, activity, openrouter, has_k
         <div className={cx("h-full rounded-full", share < 80 ? "bg-bo-600" : share < 100 ? "bg-fuzzy" : "bg-fix-700")} style={{ width: `${share}%` }} />
       </div>
       {share >= 80 && <Notice tone="warn">{share >= 100 ? t.capReached : t.capNear}</Notice>}
-      <dl className="grid grid-cols-2 gap-4">
+      {lesson_mock && <Notice tone="warn">{t.mockLesson}</Notice>}
+      {!has_key && <Notice tone="warn">{t.mockChat}</Notice>}
+      <dl className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Fact name={t.today}>{money(today_vnd)}</Fact>
-        <Fact name={t.key}>{openrouter ? (openrouter.limit_remaining === null ? t.keyUsed(usd(openrouter.usage)) : t.keyLeft(usd(openrouter.limit_remaining))) : has_key ? t.keyUnknown : t.keyNone}</Fact>
+        <Fact name={t.forecast}>{forecast_vnd === null ? t.forecastNone : money(forecast_vnd)}</Fact>
+        <Fact name={t.lastMonth}>{money(last_month_vnd)}</Fact>
+        <Fact name={t.allTime}>{money(total_vnd)} <span className="block text-base font-normal text-ink-soft">{usd(total_vnd / usd_vnd)}</span></Fact>
       </dl>
-      <p className="text-ink-soft">{t.activity(activity.children_today, activity.messages_today, activity.voice_today)}. {t.notes(count(activity.notes))}.</p>
+      <p className="text-ink-soft">{t.activity(activity.children_today, activity.messages_today, activity.voice_today)}. {t.notes(count(activity.notes))}. {t.rate(money(usd_vnd))}</p>
     </Card>
   );
 }
 
-function Totals({ data: { range, by_model } }: { data: Costs }) {
-  const chats = by_model.filter((m) => m.component === "bo_chat");
-  const turns = chats.reduce((s, m) => s + m.calls, 0);
+function Work({ data }: { data: Costs }) {
+  const works = byWork(data);
+  if (!works.length) return null;
   return (
-    <dl className="grid grid-cols-2 gap-4 rounded-panel border-2 border-line bg-white p-5 lg:grid-cols-4">
+    <Section title={t.byWork}>
+      <Table
+        head={[t.work, t.cost, t.average, t.timesHead, t.share]}
+        rows={works.map((w) => [t.groups[w.id], money(w.vnd), w.each === null ? "" : t.each[w.id](money(w.each)), w.times ? t.times[w.id](count(w.times)) : "", percent(w.share)])}
+      />
+    </Section>
+  );
+}
+
+function Totals({ data: { range } }: { data: Costs }) {
+  return (
+    <dl className="grid grid-cols-2 gap-4 rounded-panel border-2 border-line bg-white p-5 lg:grid-cols-3">
       <Fact name={t.total}>{money(range.cost_vnd)}</Fact>
       <Fact name={t.calls}>{count(range.calls)}</Fact>
       <Fact name={t.tokens}>{t.tokensOf(count(range.tokens_in), count(range.tokens_out))}</Fact>
-      {turns > 0 && <Fact name={t.perTurn}>{money(chats.reduce((s, m) => s + m.cost_vnd, 0) / turns)}</Fact>}
     </dl>
   );
 }

@@ -2,20 +2,18 @@
 
 from __future__ import annotations
 
-import time
+from calendar import monthrange
 from datetime import datetime, timedelta
 from typing import Any
 from uuid import UUID
 
-import httpx
 from sqlalchemy import case, distinct, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import logging as log
 from app.core.cost_logger import VN_TIME, this_month
-from app.core.llm_client import OPENROUTER_URL
 from app.models import BoChat, ChatMessage, KnowledgeRow, LlmUsage
-from app.services import limits
+from app.services import documents, limits
 from app.services.container import Container
 
 _U = LlmUsage
@@ -30,19 +28,24 @@ _SUMS = {
     "latency_ms": func.percentile_cont(0.5).within_group(_U.latency_ms),
     "cost_vnd": _COST,
 }
-_KEY_TTL_S = 60
-_key_cache: dict[str, tuple[float, dict[str, Any] | None]] = {}
+_LESSON = ("analyzer", "bo_speaker", "quiz_phrasing")
 
 
 async def costs(app: Container, days: int) -> dict[str, Any]:
     midnight = datetime.now(VN_TIME).replace(hour=0, minute=0, second=0, microsecond=0)
     since = midnight - timedelta(days=days - 1)
+    month = this_month()
     async with app.sessionmaker() as db:
+        spent = await _spent(db, month)
         out = {
             "days": days,
             "since": since.date().isoformat(),
             "today_vnd": await _spent(db, midnight),
-            "month_vnd": await _spent(db, this_month()),
+            "month_vnd": spent,
+            "last_month_vnd": await _spent(db, (month - timedelta(days=1)).replace(day=1), month),
+            "forecast_vnd": forecast(spent, datetime.now(VN_TIME)),
+            "total_vnd": await _spent(db),
+            "units": await _units(db, since),
             "range": (await _grouped(db, since))[0],
             "by_day": await _by_day(db, since, days),
             "by_model": await _grouped(db, since, _U.component, _U.model_or_provider),
@@ -51,14 +54,39 @@ async def costs(app: Container, days: int) -> dict[str, Any]:
             "limits": limits.view(await limits.load(db, app.settings)),
         }
     out["has_key"] = app.settings.openrouter_key is not None
+    out["lesson_mock"] = app.settings.llm_provider == "mock"
+    out["usd_vnd"] = app.settings.usd_vnd
     out["chat_model"] = app.chat_llm.model_for("bo_chat")
     out["embed_model"] = app.embedder.name
-    out["openrouter"] = await _openrouter_key(app)
     return out
 
 
-async def _spent(db: AsyncSession, since: datetime) -> float:
-    return float(await db.scalar(select(_COST).where(_U.created_at >= since)) or 0)
+async def _spent(db: AsyncSession, since: datetime | None = None, until: datetime | None = None) -> float:
+    query = select(_COST)
+    if since:
+        query = query.where(_U.created_at >= since)
+    if until:
+        query = query.where(_U.created_at < until)
+    return float(await db.scalar(query) or 0)
+
+
+def forecast(spent: float, at: datetime) -> float | None:
+    """Tiền cả tháng nếu cứ dùng như từ đầu tháng tới giờ. Hai ngày đầu tháng thì chưa đủ để đoán."""
+    passed = at.day - 1 + (at.hour * 60 + at.minute) / 1440
+    return None if passed < 2 else round(spent / passed * monthrange(at.year, at.month)[1], 2)
+
+
+async def _units(db: AsyncSession, since: datetime) -> dict[str, int]:
+    """Số lần làm từng việc, để chia ra tiền trung bình. Chỉ đếm buổi học và lượt trò chuyện có gọi AI."""
+    turns, sessions = (
+        await db.execute(
+            select(
+                func.count(case((_U.component == "bo_chat", 1))),
+                func.count(distinct(case((_U.component.in_(_LESSON), _U.session_id)))),
+            ).where(_U.created_at >= since)
+        )
+    ).one()
+    return {"chat": turns, "lesson": sessions, "authoring": await documents.count_drafts(db, since)}
 
 
 async def _grouped(db: AsyncSession, since: datetime, *keys: Any) -> list[dict[str, Any]]:
@@ -116,27 +144,6 @@ async def _activity(db: AsyncSession, midnight: datetime) -> dict[str, int]:
     ).one()
     notes = await db.scalar(select(func.count()).select_from(KnowledgeRow))
     return {"children_today": children, "messages_today": messages, "voice_today": voice, "notes": notes or 0}
-
-
-async def _openrouter_key(app: Container) -> dict[str, Any] | None:
-    """Số tiền đã dùng và hạn mức của khóa, do chính OpenRouter báo. Không lấy được thì trang vẫn chạy."""
-    if app.settings.openrouter_key is None:
-        return None
-    secret = app.settings.openrouter_key.get_secret_value()
-    at, saved = _key_cache.get(secret, (0.0, None))
-    if at and time.monotonic() - at < _KEY_TTL_S:
-        return saved
-    try:
-        async with httpx.AsyncClient(timeout=5) as http:
-            reply = await http.get(f"{OPENROUTER_URL.rstrip('/')}/key", headers={"Authorization": f"Bearer {secret}"})
-            reply.raise_for_status()
-            data = reply.json()["data"]
-        saved = {k: data.get(k) for k in ("usage", "usage_daily", "usage_monthly", "limit", "limit_remaining")}
-    except (httpx.HTTPError, ValueError, LookupError, TypeError):
-        log.warning("openrouter_key_unavailable")
-        saved = None
-    _key_cache[secret] = (time.monotonic(), saved)
-    return saved
 
 
 async def change_limits(app: Container, admin_id: UUID, changes: dict[str, Any]) -> dict[str, Any]:

@@ -8,7 +8,7 @@ import { lessons as t } from "@/copy/lessons";
 import { get, request, watchdog } from "@/lib/api";
 import { documentInfo, MAX_MB, shelf, type DraftStatus } from "@/lib/lessons";
 import { useRole } from "@/lib/use-auth";
-import { Button, ButtonLink, cx, HOVER } from "../ui/ui";
+import { Button, ButtonLink, cx, HOVER, Notice } from "../ui/ui";
 import { Card, day, Field, goTo, Page, Problem, Sure } from "../parent/ui";
 import { DraftPage } from "./DraftPage";
 import { PagePicker } from "./PagePicker";
@@ -41,6 +41,7 @@ function Shelf() {
     <Page title={t.title} back={{ href: "/teacher/", label: t.toHome }}>
       <Problem error={error ?? failure} />
       {!data && !error && <p role="status">{t.loading}</p>}
+      {data?.ai_mock && <Notice tone="warn">{t.mock.ahead}</Notice>}
       {!!data?.drafts.length && (
         <section className="flex flex-col gap-3">
           <h2 className="text-2xl">{t.drafts}</h2>
@@ -80,7 +81,7 @@ function Shelf() {
 }
 
 const LOOK: Partial<Record<DraftStatus, string>> = {
-  published: "bg-done-bg text-done", pending_review: "bg-truth-50 text-truth-700", audit_failed: "bg-fuzzy-bg text-fuzzy", failed: "bg-fuzzy-bg text-fuzzy",
+  published: "bg-done-bg text-done", pending_review: "bg-truth-50 text-truth-700", audit_failed: "bg-fuzzy-bg text-fuzzy", failed: "bg-fuzzy-bg text-fuzzy", refused: "bg-fuzzy-bg text-fuzzy",
 };
 export const Status = ({ status }: { status: DraftStatus }) => (
   <span className={cx("rounded-full border-2 border-current px-3 py-1 font-semibold", LOOK[status] ?? "bg-paper text-ink-soft")}>{t.status[status]}</span>

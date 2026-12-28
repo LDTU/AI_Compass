@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.engine.math_check import Stance, child_is_right, extract_claims
+from app.engine.math_check import Stance, child_is_right, extract_claims, verify
 from app.engine.number_check import statements
 
 
@@ -70,3 +70,79 @@ def test_fractions_keep_their_own_reader():
 def test_a_length_in_the_question_is_not_the_left_side():
     assert not statements("Chu vi tam giác có các cạnh 4 cm, 5 cm, 8 cm là 17 cm")
     assert [s.truth for s in statements("1 m là 100 cm")] == [True]
+
+
+@pytest.mark.parametrize(
+    ("text", "truth"),
+    [
+        ("Tách số 3507: 3507 = 3000 + 500 + 7", True),
+        ("Tách số 3507: 3507 = 3000 + 50 + 7", False),
+        ("Đổi 3 m: 3 m = 300 cm", True),
+        ("Bài 2: 14 : 4 = 3 (dư 2)", True),
+        ("72: 8 = 9", True),  # dấu chia viết dính số vẫn là dấu chia
+        ("72: 8 = 8", False),
+        ("Đổi 7 m = 700 cm", True),
+        ("Đổi 7 m = 70 cm", False),
+    ],
+)
+def test_a_colon_after_a_label_is_not_a_division(text, truth):
+    assert [verify(c) for c in extract_claims(text)] == [truth]
+
+
+@pytest.mark.parametrize(
+    ("text", "truth"), [("60 km/giờ = 1 km/phút", True), ("5 m/giây = 300 m/phút", True), ("60 km/giờ = 6 km/phút", False)]
+)
+def test_speed_units(text, truth):
+    assert [verify(c) for c in extract_claims(text)] == [truth]
+
+
+@pytest.mark.parametrize("text", ["Một yến nặng hơn một ki-lô-gam bao nhiêu lần?", "Hãy tính 4 x (2 + 3) bằng hai cách."])
+def test_questions_and_ways_are_not_claims(text):
+    assert extract_claims(text) == []
+
+
+# Lời giảng kiểu sách giáo khoa: câu nào cũng đúng, nên không câu nào được báo sai
+TAUGHT_RIGHT = """
+24 × 3: 3 nhân 4 bằng 12, viết 2 nhớ 1; 3 nhân 2 bằng 6, thêm 1 bằng 7. Vậy 24 × 3 = 72.
+Tính 36 + 27: 6 cộng 7 bằng 13, viết 3 nhớ 1; 3 cộng 2 bằng 5, thêm 1 bằng 6, viết 6. Vậy 36 + 27 = 63.
+Tính 36 + 27: 3 + 2 = 5, thêm 1 bằng 6, viết 6. Vậy 36 + 27 = 63.
+52 - 28: 2 không trừ được 8, lấy 12 trừ 8 bằng 4, viết 4 nhớ 1; 2 thêm 1 bằng 3, 5 trừ 3 bằng 2, viết 2.
+84 : 4: 8 chia 4 được 2, viết 2; 2 nhân 4 bằng 8, 8 trừ 8 bằng 0. Hạ 4, 4 chia 4 được 1, viết 1.
+17 : 5 = 3 (dư 2). Thử lại: 3 × 5 + 2 = 17.
+5 × 3 là 5 được lấy 3 lần, bằng 5 + 5 + 5 = 15.
+Nhớ 5 × 3 là 5 được lấy 3 lần, không phải 3 được lấy 5 lần.
+Trong các số 3, 9, 5: 9 > 3 và 9 > 5 nên 9 là số lớn nhất.
+Số 3507: 3507 = 3000 + 500 + 7, đọc là ba nghìn năm trăm linh bảy.
+Đổi 1 m = 100 cm, 2 m = 200 cm. Chu vi là 100 + 200 + 50 = 350 (cm).
+Hình chữ nhật dài 7 cm, rộng 4 cm. Chu vi là (7 + 4) × 2 = 22 (cm).
+Mỗi hộp có 16 cái bút. 4 hộp có 16 × 4 = 64 cái bút.
+24 × 3 = 20 × 3 + 4 × 3 = 60 + 12 = 72.
+Trung bình cộng của 4, 6 và 8 là (4 + 6 + 8) : 3 = 6.
+Muốn tìm số bị chia, lấy thương nhân số chia: 6 × 7 = 42 nên 42 : 7 = 6.
+4 yến = 40 kg, 2 tạ = 200 kg, vậy 2 tạ 4 yến = 240 kg.
+1 giờ 15 phút = 75 phút.
+0,70 = 0,7 vì thêm chữ số 0 vào cuối phần thập phân thì số không đổi.
+20 : 80 = 0,25 = 25%.
+Gấp 6 lên 4 lần được 6 × 4 = 24. Giảm 24 đi 4 lần được 24 : 4 = 6.
+Quãng đường là 40 × 3 = 120 (km), vận tốc là 120 : 3 = 40 (km/giờ).
+""".strip().splitlines()
+
+
+@pytest.mark.parametrize("text", TAUGHT_RIGHT)
+def test_textbook_wording_is_never_called_wrong(text):
+    assert [s.text for s in statements(text) if s.truth is s.denied] == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "24 × 3 là 62",
+        "24 × 3: 3 nhân 4 bằng 14, viết 4 nhớ 1.",
+        "36 + 27: 6 cộng 7 bằng 12, viết 2 nhớ 1.",
+        "5 × 3 là 5 + 5 = 10",
+        "5 × 3 được 16 quả",
+        "Vậy 24 × 3 = 62.",
+    ],
+)
+def test_wrong_sums_in_the_same_wording_are_still_caught(text):
+    assert any(s.truth is False for s in statements(text))

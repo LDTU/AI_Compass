@@ -20,7 +20,7 @@
       },
       "lie": {
         "says": "Tam giác có ba cạnh đều dài 6 cm thì chu vi là 6 + 6 + 6 = 12!",
-        "problem": "Tính chu vi tam giác có ba cạnh đều dài 6 cm",
+        "problem": "Tính chu vi tam giác có ba cạnh đều dài 6 cm", "right": "6 + 6 + 6 = 18 (cm)",
         "steps": ["Tam giác có 3 cạnh", "6 + 6 = 12", "6 + 6 + 6 = 12"],
         "wrong_step": 3
       },
@@ -55,7 +55,7 @@
       },
       "lie": {
         "says": "Mảnh vườn dài 9 m, rộng 6 m thì chu vi là (9 + 6) × 2 = 15!",
-        "problem": "Tính chu vi mảnh vườn dài 9 m, rộng 6 m",
+        "problem": "Tính chu vi mảnh vườn dài 9 m, rộng 6 m", "right": "(9 + 6) × 2 = 30 (m)",
         "steps": ["9 + 6 = 15", "(9 + 6) × 2 = 15"],
         "wrong_step": 2
       },
@@ -90,7 +90,7 @@
       },
       "lie": {
         "says": "Viên gạch vuông cạnh 5 dm thì chu vi là 5 × 4 = 10!",
-        "problem": "Tính chu vi viên gạch vuông cạnh 5 dm",
+        "problem": "Tính chu vi viên gạch vuông cạnh 5 dm", "right": "5 × 4 = 20 (dm)",
         "steps": ["Hình vuông có 4 cạnh bằng nhau", "5 × 4 = 10"],
         "wrong_step": 2
       },

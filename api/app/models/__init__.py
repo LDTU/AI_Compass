@@ -1,4 +1,4 @@
-from app.models.authoring import ContentDraft, SourceDocument
+from app.models.authoring import ContentDraft, DraftReport, SourceDocument
 from app.models.base import Base
 from app.models.chat import BoChat, ChatMessage, KnowledgeRow
 from app.models.content import ConceptRow, KnowledgeCardRow, KnowledgeUnitRow, MisconceptionRow, QuizItemRow, Topic
@@ -18,6 +18,7 @@ __all__ = [
     "Consent",
     "ContentDraft",
     "DeletionRequest",
+    "DraftReport",
     "Family",
     "KnowledgeCardRow",
     "KnowledgeRow",

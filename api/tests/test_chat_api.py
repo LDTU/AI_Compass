@@ -1,11 +1,14 @@
 """Trò chuyện với Bơ và trang quản trị trên DB thật, LLM giả lập."""
 
 import json
+from datetime import datetime
 from uuid import uuid4
 
 import pytest
 
+from app.core.cost_logger import VN_TIME
 from app.core.llm_client import LLMError
+from app.services.admin import forecast
 from tests.test_access_privacy import rows
 from tests.test_operations import finished_kid
 
@@ -229,11 +232,33 @@ async def test_admin_sees_costs_without_names(api, database):
     assert len(out["by_day"]) == 7 and out["by_day"][-1]["costs"]["bo_chat"] >= 12.5
     row = next(r for r in out["by_model"] if r["model_or_provider"] == "deepseek/x")
     assert row["component"] == "bo_chat" and row["tokens_in"] > 0
-    assert out["today_vnd"] >= 12.5 and out["activity"]["messages_today"] >= 1 and out["openrouter"] is None
+    assert out["today_vnd"] >= 12.5 and out["activity"]["messages_today"] >= 1 and "openrouter" not in out
+    assert out["total_vnd"] >= out["month_vnd"] >= out["today_vnd"] and out["units"]["chat"] >= 1
+    assert out["lesson_mock"] is True and out["last_month_vnd"] == 0
     assert kid.student_id not in json.dumps(out) and "Mun" not in json.dumps(out, ensure_ascii=False)
     for other in (kid.headers, kid.parent, await api.register("teacher", "Cô Hoa")):
         await api.call("GET", "/admin/costs", None, other, 403)
         await api.call("PATCH", "/admin/limits", {"chat_enabled": False}, other, 403)
+
+
+async def test_last_month_is_counted_apart(api, database):
+    boss = await admin(api, database)
+    before = await api.call("GET", "/admin/costs", None, boss)
+    await run(
+        api, database, "INSERT INTO llm_usage (component, call_mode, model_or_provider, cost_vnd, created_at) VALUES "
+        "('content_review', 'async', 'x', 40, date_trunc('month', now() AT TIME ZONE 'Asia/Ho_Chi_Minh') "
+        "AT TIME ZONE 'Asia/Ho_Chi_Minh' - interval '1 hour')",
+    )  # fmt: skip
+    after = await api.call("GET", "/admin/costs", None, boss)
+    assert after["last_month_vnd"] - before["last_month_vnd"] == 40 and after["total_vnd"] - before["total_vnd"] == 40
+    assert after["month_vnd"] == before["month_vnd"]
+    await run(api, database, "DELETE FROM llm_usage WHERE model_or_provider = 'x'")
+
+
+def test_the_forecast_follows_the_days_already_passed():
+    at = datetime(2026, 12, 11, 12, 0, tzinfo=VN_TIME)
+    assert forecast(1050, at) == 3100  # 10,5 ngày hết 1.050đ, tháng có 31 ngày
+    assert forecast(0, at) == 0 and forecast(500, at.replace(day=2)) is None
 
 
 async def test_admin_signs_in_with_a_plain_name(api, database):

@@ -19,7 +19,8 @@ from pathlib import Path
 
 from app.authoring import pdf
 from app.authoring.author import SERIES, Source, write
-from app.authoring.draft import Origin, slug, to_bundle
+from app.authoring.draft import Origin, part_of, slug, to_bundle
+from app.authoring.review import review
 from app.core.config import get_settings
 from app.core.mock_llm import MockLLMClient
 from app.services.container import PROMPTS, make_client
@@ -27,6 +28,8 @@ from app.services.container import PROMPTS, make_client
 # isort: split
 from content.audit import audit_bundle
 from content.schema import write_bundle
+
+REFUSALS = {"not_math": "không phải Toán", "above_primary": "Toán trên tiểu học", "no_lesson": "không có kiến thức để dạy"}
 
 
 def tag_for(name: str) -> str:
@@ -62,8 +65,14 @@ async def main(args: argparse.Namespace) -> int:
         done = await write(
             llm, prompt, source, draft_origin, timeout_s=settings.llm_authoring_timeout_s, on_usage=usages.append
         )
+        if done.draft:  # chỉ để người đọc biết chỗ nào nên xem kỹ, không đổi gì trong bài
+            reviewer = (PROMPTS / "reviewer_v1.txt").read_text(encoding="utf-8")
+            timeout = {"timeout_s": settings.llm_authoring_timeout_s, "on_usage": usages.append}
+            notes = await review(llm, reviewer, source, draft_origin, done.draft, **timeout)
     finally:
         await llm.aclose()
+    if done.refusal:
+        raise SystemExit(f"AI không soạn được từ các trang này ({REFUSALS[done.refusal]}): {done.about}")
     if done.draft is None:
         raise SystemExit("AI không trả được bài đúng khuôn, thử lại hoặc chọn ít trang hơn")
     name = args.name or slug(done.draft.title)
@@ -73,7 +82,10 @@ async def main(args: argparse.Namespace) -> int:
     origin = Origin(tag_for(name), args.grade, args.series, label, topic=name)
     bundle = to_bundle(done.draft, origin)
     write_bundle(bundle, folder, f"{done.draft.title}\nAI soạn nháp, chờ giáo viên cố vấn duyệt.")
-    print(*audit_bundle(bundle), sep="\n")
+    print(*(f for f in audit_bundle(bundle) if not f.blocking), sep="\n")
+    print(*(f"Phải sửa: phần {part_of(f, 'nhap') or '-'}: {f.message}" for f in done.findings if f.blocking), sep="\n")
+    print("AI chưa soát được bài này" if notes is None else f"AI soát nghi {len(notes)} chỗ")
+    print(*(f"  phần {n['part']}, {n['field']}: {n['message']}" for n in notes or []), sep="\n")
     tokens = sum(u.tokens_in for u in usages), sum(u.tokens_out for u in usages)
     state = "qua kiểm toán" if done.passed else "CÒN LỖI CHẶN, sửa rồi chạy content.audit"
     print(f"Đã ghi content/{name}/ ({state}), {tokens[0]} token vào, {tokens[1]} token ra")

@@ -21,6 +21,7 @@ _RESERVE_TOKENS = {
     "analyzer": (2_000, 200),
     "bo_speaker": (1_500, 120),
     "content_authoring": (20_000, 12_000),
+    "content_review": (20_000, 4_000),
     "bo_chat": (2_500, 300),
 }
 
@@ -56,11 +57,17 @@ def token_cost(s: Settings, tokens_in: int, tokens_out: int) -> float:
 
 
 def _price(s: Settings, component: str, tokens_in: int, tokens_out: int) -> float:
-    """Bảng giá theo việc: soạn bài và trò chuyện chạy model khác nên giá khác."""
+    """Bảng giá theo việc: soạn bài và trò chuyện chạy model khác nên giá khác. Qua OpenRouter thì mọi việc chung một mức
+    giá trần. Chỉ dùng để ước lượng trước khi gọi, và khi nhà cung cấp không báo số tiền."""
+    chat = (s.chat_price_in_usd_per_mtok, s.chat_price_out_usd_per_mtok)
+    authoring = (s.llm_authoring_price_in_usd_per_mtok, s.llm_authoring_price_out_usd_per_mtok)
     own = {
-        "content_authoring": (s.llm_authoring_price_in_usd_per_mtok, s.llm_authoring_price_out_usd_per_mtok),
-        "bo_chat": (s.chat_price_in_usd_per_mtok, s.chat_price_out_usd_per_mtok),
+        "content_authoring": authoring,
+        "content_review": authoring,
+        "bo_chat": chat,
     }.get(component)
+    if s.llm_provider == "openrouter":
+        own = chat
     if own is None:
         return token_cost(s, tokens_in, tokens_out)
     return (tokens_in * own[0] + tokens_out * own[1]) / 1_000_000 * s.usd_vnd

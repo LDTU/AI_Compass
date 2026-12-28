@@ -216,13 +216,18 @@ test("mạng rớt lúc gửi: lời bé còn nguyên, gửi lại dùng đúng 
 
 const sums = { calls: 412, tokens_in: 771_000, tokens_out: 36_100, errors: 3, latency_ms: 1180, cost_vnd: 612.4, audio_ms: 0, tts_chars: 0 };
 const costs = {
-  today_vnd: 84.2, month_vnd: 31_250, range: sums, has_key: true,
+  today_vnd: 84.2, month_vnd: 31_250, last_month_vnd: 18_400, forecast_vnd: 42_300, total_vnd: 61_900, usd_vnd: 26_000, range: sums, has_key: true, lesson_mock: false,
+  units: { chat: 412, lesson: 36, authoring: 4 },
   by_day: Array.from({ length: 30 }, (_, i) => ({ date: new Date(Date.UTC(2026, 10, 29 + i)).toISOString().slice(0, 10), costs: i % 7 === 6 ? {} : { bo_chat: 300 + 40 * (i % 5), analyzer: 500 + 90 * (i % 4), bo_speaker: 200, ...(i % 9 === 4 && { content_authoring: 1400 }) }, tokens: 52_000 })),
-  by_model: [{ component: "bo_chat", model_or_provider: "deepseek/deepseek-v4.1-flash-1214", ...sums }, { component: "tts", model_or_provider: "local", ...sums, tokens_in: 0, tokens_out: 0, latency_ms: null, cost_vnd: 0 }],
+  by_model: [
+    { component: "bo_chat", model_or_provider: "deepseek/deepseek-v4.1-flash-1214", ...sums },
+    { component: "analyzer", model_or_provider: "deepseek/deepseek-v4.1-flash-1214", ...sums, calls: 260, cost_vnd: 208 },
+    { component: "content_authoring", model_or_provider: "deepseek/deepseek-v4.1-flash-1214", ...sums, calls: 9, cost_vnd: 372, latency_ms: 11_200 },
+    { component: "content_review", model_or_provider: "deepseek/deepseek-v4.1-flash-1214", ...sums, calls: 4, cost_vnd: 88, latency_ms: 9_400 },
+    { component: "tts", model_or_provider: "local", ...sums, tokens_in: 0, tokens_out: 0, latency_ms: null, cost_vnd: 0 }],
   families: [{ code: "9F3A1C", calls: 88, cost_vnd: 142.5 }],
   activity: { children_today: 3, messages_today: 41, voice_today: 12, notes: 128 },
   limits: { chat_enabled: true, chat_daily_turns: 80, family_monthly_cap_vnd: 36_000, system_monthly_cap_vnd: 90_000 },
-  openrouter: { usage: 0.21, limit: 4, limit_remaining: 3.79 },
 };
 
 for (const [size, [width, height]] of Object.entries({ phone: [390, 844], wide: [1280, 900] } as const)) {

@@ -57,6 +57,7 @@ class Container:
     analyzer_prompt: str = (PROMPTS / "analyzer_v2.txt").read_text(encoding="utf-8")
     author_prompt: str = (PROMPTS / "author_v1.txt").read_text(encoding="utf-8")
     chat_prompt: str = (PROMPTS / "bo_chat_v1.txt").read_text(encoding="utf-8")
+    reviewer_prompt: str = (PROMPTS / "reviewer_v1.txt").read_text(encoding="utf-8")
     speaker_prompt: str = (PROMPTS / "bo_speaker_v1.txt").read_text(encoding="utf-8")
 
     def spawn(self, coro: Coroutine, name: str) -> asyncio.Task:
@@ -82,13 +83,11 @@ class Container:
 
 def make_client(settings: Settings) -> LLMClient:
     """LLM thật theo cấu hình; `mock` do người gọi tự xử lý."""
+    if settings.llm_provider == "openrouter":
+        return make_openrouter(settings.models, settings.openrouter_key.get_secret_value(), settings.openrouter_max_price)
     return make_llm(
         settings.llm_provider,
-        {
-            "analyzer": settings.llm_analyzer_model,
-            "bo_speaker": settings.llm_speaker_model,
-            "content_authoring": settings.authoring_model,
-        },
+        settings.models,
         disable_thinking=settings.llm_disable_thinking,
         base_url=settings.llm_base_url,
         api_key=settings.llm_api_key.get_secret_value() if settings.llm_api_key else "",
@@ -98,8 +97,8 @@ def make_client(settings: Settings) -> LLMClient:
 def make_chat_client(settings: Settings) -> LLMClient:
     if settings.openrouter_key is None:
         return MockLLMClient()
-    price = {"prompt": settings.chat_price_in_usd_per_mtok, "completion": settings.chat_price_out_usd_per_mtok}
-    return make_openrouter({"bo_chat": settings.chat_model}, settings.openrouter_key.get_secret_value(), price)
+    key = settings.openrouter_key.get_secret_value()
+    return make_openrouter({"bo_chat": settings.chat_model}, key, settings.openrouter_max_price)
 
 
 def build_container(settings: Settings, sessionmaker: async_sessionmaker[AsyncSession]) -> Container:

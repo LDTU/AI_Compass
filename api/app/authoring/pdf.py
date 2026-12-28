@@ -59,7 +59,8 @@ async def read(pdf: bytes) -> PdfText:
     if not pdf.startswith(b"%PDF-"):
         raise PdfError("unreadable")
     data = json.loads(await _run(pdf, "read"))
-    pages = [clean(p) for p in data["pages"]]
+    # Trang gõ bằng phông cũ thì bỏ phần chữ: AI đọc trang đó bằng ảnh, như trang chụp
+    pages = ["" if is_garbled(p) else p for p in map(clean, data["pages"])]
     if not pages:
         raise PdfError("unreadable")
     return PdfText(pages, from_outline(data["toc"], len(pages)) or from_headings(pages))
@@ -78,6 +79,19 @@ def clean(text: str) -> str:
 
 def is_scanned(text: str) -> bool:
     return len(text) < SCANNED_BELOW
+
+
+_VIETNAMESE = re.compile(r"[ăđơưạ-ỹ]", re.I)
+# Chữ Latin-1 mà tiếng Việt không dùng: dấu vết của phông TCVN3 (.VnTime: "Bµi 38") và VNI ("Baøi 38")
+_LEFTOVER = re.compile(r"[¡-¯¸-¿´µ¶ÄÅÆÇËÎÏÐÑÖØÛÜÞßäåæçëîïðñöøûüþÿ\ufffd]")
+_MATHS = re.compile(r"[°±²³·×÷«»¼½¾]")
+
+
+def is_garbled(text: str) -> bool:
+    """Tài liệu gõ bằng phông cũ nhìn thì đúng, nhưng chữ lấy ra là ký tự rác."""
+    letters = sum(ch.isalpha() for ch in text)
+    odd = len(_LEFTOVER.findall(_MATHS.sub("", text)))
+    return odd >= 5 and odd > letters * 0.02 and odd > len(_VIETNAMESE.findall(text))
 
 
 _LESSON = re.compile(r"^\s*(?:bài|tiết)\s+(\d{1,3})\b\s*[.:–-]?\s*(.*)$", re.I | re.M)

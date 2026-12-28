@@ -5,7 +5,10 @@ import json
 import httpx
 import pytest
 
-from app.core.llm_client import LLMError, OpenAICompatibleClient, make_llm
+from app.core.config import Settings
+from app.core.cost_logger import llm_row
+from app.core.llm_client import LLMError, LLMUsage, OpenAICompatibleClient, make_llm
+from app.services.container import make_client
 
 ASK = {"component": "analyzer", "system": "S", "user": "U", "max_tokens": 50, "timeout_s": 1.0}
 USAGE = {"prompt_tokens": 100, "completion_tokens": 7, "prompt_tokens_details": {"cached_tokens": 64}}
@@ -103,3 +106,36 @@ async def test_stream_error_reports_usage_once_then_raises():
 def test_missing_url_or_key_fails_at_startup():
     with pytest.raises(RuntimeError, match="LLM_BASE_URL"):
         make_llm("openai_compatible", {})
+
+
+# ---------- LLM_PROVIDER=openrouter: một khóa cho mọi việc ----------
+
+
+def openrouter(**kw):
+    base = {"database_url": "x", "enc_key": "x", "hmac_key": "x", "jwt_private_key": "x", "app_env": "test"}
+    return Settings(_env_file=None, **base, llm_provider="openrouter", **{"openrouter_key": "k", **kw})
+
+
+def test_openrouter_uses_the_chat_model_unless_told_otherwise():
+    assert set(openrouter().models.values()) == {"deepseek/deepseek-v4.1-flash-1214"}  # tên Claude còn sót trong .env thì bỏ
+    chosen = openrouter(llm_authoring_model="hang/lon", llm_review_model="hang/soat").models
+    assert (chosen["analyzer"], chosen["content_authoring"], chosen["content_review"]) == (
+        "deepseek/deepseek-v4.1-flash-1214", "hang/lon", "hang/soat",
+    )  # fmt: skip
+    client = make_client(openrouter())
+    assert client.model_for("analyzer") == "deepseek/deepseek-v4.1-flash-1214"
+    assert client._extra["provider"]["data_collection"] == "deny"
+    assert openrouter().author_images == "scanned"
+
+
+def test_openrouter_needs_its_key():
+    with pytest.raises(ValueError, match="OPENROUTER_KEY"):
+        openrouter(openrouter_key=None)
+
+
+def test_openrouter_costs_what_it_says_and_reserves_the_ceiling():
+    s = openrouter()
+    said = llm_row(s, "content_authoring", "async", LLMUsage("deepseek/x", 1000, 1000, cost_usd=0.001))
+    assert float(said.cost_vnd) == 26
+    silent = llm_row(s, "content_review", "async", LLMUsage("deepseek/x", 1_000_000, 0))
+    assert float(silent.cost_vnd) == round(0.08 * 26_000, 2)
