@@ -7,7 +7,8 @@ import { shared } from "@/copy/shared";
 import * as site from "@/copy/site";
 import { vi } from "@/copy/vi";
 import { sampleReport } from "@/copy/sample-report";
-import { lessonIn, lessonLink, rememberLesson, splitAssigned } from "@/lib/assigned";
+import { teacher } from "@/copy/teacher";
+import { classIn, forgetInvite, inviteLink, rememberInvite } from "@/lib/invite";
 import { inAppBrowser } from "@/lib/browser";
 import { bubble } from "@/lib/bubble";
 import { moodOf, type MoodInput } from "@/lib/mood";
@@ -82,40 +83,37 @@ it("nhận ra trình duyệt trong Zalo và Facebook", () => {
   expect(inAppBrowser("Mozilla/5.0 (Linux; Android 14) Chrome/140 Mobile Safari/537.36")).toBeNull();
 });
 
-describe("bài giáo viên giao", () => {
+describe("lời mời vào lớp", () => {
   it.each([
-    ["?bai=so-sanh-phan-so", "so-sanh-phan-so"], ["?utm_source=zalo&bai=quy-dong-mau-so", "quy-dong-mau-so"],
-    ["", null], ["?bai=", null], ["?bai=So-Sanh", null], ["?bai=a%0A", null], ["?bai=%3Cb%3E", null], [`?bai=${"a".repeat(61)}`, null],
-  ])("mã trong địa chỉ %s → %s", (search, want) => expect(lessonIn(search)).toBe(want));
-  it("link không nêu bài thì giữ mã cũ, bài mới thì thay, storage bị chặn thì thôi", () => {
-    for (const search of ["?bai=bai-1", "", "?bai=BAI", "?bai=bai-2"]) rememberLesson(search);
-    expect(localStorage.getItem("hta.lesson")).toBe("bai-2");
+    ["?lop=ABC234", "ABC234"], ["?utm_source=zalo&lop=abc234", "ABC234"],
+    ["", null], ["?lop=", null], ["?lop=ABC", null], ["?lop=ABC234%0A", null], ["?lop=%3Cb%3E123", null], [`?lop=${"A".repeat(11)}`, null],
+  ])("mã trong địa chỉ %s → %s", (search, want) => expect(classIn(search)).toBe(want));
+  it("mở trang không kèm mã thì giữ lời mời cũ, vào lớp rồi thì quên, storage bị chặn thì thôi", () => {
+    for (const search of ["?lop=ABC234", "", "?lop=X", "?lop=XYZ789"]) rememberInvite(search);
+    expect(localStorage.getItem("hta.class")).toBe("XYZ789");
+    forgetInvite();
+    expect(localStorage.getItem("hta.class")).toBeNull();
     const blocked = mock.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("blocked"); });
-    expect(() => rememberLesson("?bai=bai-3")).not.toThrow();
+    expect(() => rememberInvite("?lop=ABC234")).not.toThrow();
     blocked.mockRestore();
   });
-  it("bài được giao tách ra trước, mã lạ thì danh sách như cũ", () => {
-    const [a, b, c] = ["a", "b", "c"].map((code) => ({ code }));
-    expect(splitAssigned([a!, b!, c!], "b")).toEqual({ assigned: [b], others: [a, c] });
-    for (const code of ["x", null]) expect(splitAssigned([a!, b!], code)).toEqual({ assigned: [], others: [a, b] });
-  });
-  it("tin nhắn nêu tên bài và link có mã; không chọn bài thì link trần", () => {
-    const about = { className: "4A3", teacher: "Cô Hoa", code: "ABC234" };
-    const one = parent.adult.teacher.invite({ ...about, lesson: "So sánh phân số", link: lessonLink("https://a.vn", "so-sanh-phan-so") });
-    expect(one).toContain("“So sánh phân số”, bài lớp vừa học");
-    expect(one).toContain("https://a.vn/?bai=so-sanh-phan-so ");
-    const none = parent.adult.teacher.invite({ ...about, link: lessonLink("https://a.vn", "") });
-    expect(none).toContain("Mời các con dạy phân số cho Bơ, một học trò AI hay nói nhầm.");
-    expect(none).toContain("https://a.vn/ ");
-    // Sang trang tạo tài khoản rồi mới rời Zalo thì mất mã bài và phải đăng nhập lại từ đầu
-    for (const text of [one, none]) expect(text).toMatch(/bấm ⋯ rồi chọn “Mở bằng trình duyệt”[^]+Tạo tài khoản/);
+  it("tin nhắn có link, mã, tên giáo viên; nêu bài nếu đang giao", () => {
+    const about = { className: "4A3", teacher: "Cô Hoa", code: "ABC234", link: inviteLink("https://a.vn", "ABC234") };
+    const [one, none] = [teacher.one.text({ ...about, lesson: "So sánh phân số" }), teacher.one.text(about)];
+    expect(one).toContain("học bài “So sánh phân số”");
+    expect(none).toContain("Mời các con dạy toán cho Bơ, một học trò AI hay nói nhầm.");
+    // Sang trang tạo tài khoản rồi mới rời Zalo thì mất mã lớp và phải đăng nhập lại từ đầu
+    for (const text of [one, none]) {
+      expect(text).toMatch(/https:\/\/a\.vn\/\?lop=ABC234 [^]+bấm ⋯ rồi chọn “Mở bằng trình duyệt”[^]+Tạo tài khoản/);
+      expect(text).toContain("gõ ABC234");
+    }
   });
 });
 
 describe("chữ trên giao diện", () => {
   const strings = (v: unknown): string[] => (typeof v === "string" ? [v] : typeof v === "function" ? [] : Object.values(v as object).flatMap(strings));
   const kid = strings(vi);
-  const all = [...kid, ...strings([{ ...parent }, shared, { ...site }, crash, lost])];
+  const all = [...kid, ...strings([{ ...parent }, teacher, shared, { ...site }, crash, lost])];
 
   it("không chê, không xếp loại", () => {
     const banned = /điểm kém|\byếu\b|kém cỏi|thành thạo|thất bại|sai rồi|xếp hạng|dốt/i;

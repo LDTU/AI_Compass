@@ -10,6 +10,7 @@ import re
 import sys
 from collections import Counter
 from dataclasses import dataclass
+from fractions import Fraction
 
 from pydantic import ValidationError
 
@@ -23,7 +24,7 @@ from app.engine.math_check import (
     verify,
 )
 from app.engine.safety_guard import ASKS_PERSONAL, is_inappropriate
-from content.schema import Bundle, KuSpec, MisconceptionSpec, StockFile, load_bundle, load_stock
+from content.schema import Bundle, KuSpec, MisconceptionSpec, StockFile, load_all, load_stock
 
 MAX_WORDS = 30
 MIN_FAKE_FACTS_PER_CORE_KU = 1
@@ -65,6 +66,30 @@ def _fits(text: str | None, m: MisconceptionSpec) -> bool:
     return bool(wrong) and (m.detector_json is None or any(match_detector(c, m.detector_json.kind) for c in wrong))
 
 
+_BLANK = re.compile(r"\?|…|\.{3}|_{2,}")
+
+
+def _answered(question: str, answer: str) -> str:
+    """ "25 × 4 = ?" với phương án "100" thành "25 × 4 = 100", để code chấm được."""
+    m = re.search(r"[=<>]\s*(\?|…|\.{3}|_{2,})", question)
+    return question[: m.start(1)] + answer + question[m.end(1) :] if m and len(_BLANK.findall(question)) == 1 else answer
+
+
+def _values(text: str) -> set[Fraction]:
+    """Các số viết trong một bước làm: "4 m = 40 cm" có 4 và 40."""
+    return {Fraction(n.replace(",", ".")) for n in re.findall(r"\d+(?:,\d+)?", text)}
+
+
+def _misses(text: str, right: str | None) -> bool:
+    """Bài không phải phân số: cái sai có thể là tính đúng nhưng tính nhầm thứ, vd chu vi tam giác mà chỉ cộng hai cạnh.
+    Khi đó phép tính trong `text` phải ra kết quả khác với bài làm đúng."""
+    claims, good = extract_claims(text), extract_claims(right or "")
+    if any(verify(c) is False for c in claims):
+        return True
+    ends = [c.number.sides[-1] if c.number and c.number.sides else None for c in (claims[-1], *good[-1:])]
+    return len(ends) == 1 or None in ends or ends[0] != ends[1]
+
+
 def audit_bundle(b: Bundle) -> list[Finding]:
     out: list[Finding] = []
 
@@ -78,6 +103,10 @@ def audit_bundle(b: Bundle) -> list[Finding]:
     ku_concept = {k.ku_id: c.concept_id for c in b.topic.concepts for k in c.knowledge_units}
     kus = {k.ku_id: k for c in b.topic.concepts for k in c.knowledge_units}
     mcs = {m.misconception_id: m for m in b.misconceptions}
+    # Bài phân số khai báo `claim_kinds` nên mọi ví dụ phải kiểm được. Bài khác (hình học, đo lường…) có thể có ví dụ
+    # bằng lời: code không đọc được phép tính nào thì cảnh báo A12, người duyệt phải tự đọc
+    strict = {c.concept_id: any(k.claim_kinds for k in c.knowledge_units) for c in b.topic.concepts}
+    unread = "code không kiểm được ví dụ này, người duyệt đọc kỹ"
 
     codes = [*concepts, *(k.ku_id for c in b.topic.concepts for k in c.knowledge_units)]
     codes += [m.misconception_id for m in b.misconceptions] + [c.knowledge_card_id for c in b.cards]
@@ -114,22 +143,29 @@ def audit_bundle(b: Bundle) -> list[Finding]:
             fail("A19", where, f"phải kết luận đủ {len(combos)} cách lắp, mỗi cách một lần")
         if sum(o.result == "correct" for o in rb.outcomes) != 1:
             fail("A19", where, "phải có đúng một cách lắp đúng")
+        right = next((o.check for o in rb.outcomes if o.result == "correct"), None)
         for o in rb.outcomes:
             sentence = rb.frame.format(**{s: slots[s].get(v, "") for s, v in o.pick.items() if s in slots})
             text_ok(where, sentence)
             if len(sentence) > MAX_QUOTE:
                 fail("A19", where, f"câu lắp xong dài hơn {MAX_QUOTE} chữ")
             truths = [verify(c) for c in extract_claims(o.check or "")]
+            loose = not strict[ku_concept[k.ku_id]]
             if o.result == "correct":
-                if truths != [True]:
+                if loose and not truths:
+                    warn("A12", where, unread)
+                elif truths != [True]:
                     fail("A19", where, "cách lắp đúng cần `check` là một phép tính đúng")
             elif o.result != "unclear":
                 mc = mcs.get(o.result)
                 if mc is None or mc.type != "misunderstanding" or mc.ku_id != k.ku_id:
                     fail("A19", where, f"{o.result} không phải lỗi hiểu sai của phần này")
                     continue
-                if truths != [False] or not _fits(o.check, mc):
-                    fail("A19", where, f"`check` của {o.result} phải là một phép tính sai đúng kiểu lỗi đó")
+                if loose and (not truths or _misses(o.check or "", right)):
+                    if False not in truths:
+                        warn("A12", where, unread)
+                elif truths != [False] or not _fits(o.check, mc):
+                    fail("A19", where, f"`check` của {o.result} phải là một phép tính sai đúng kiểu lỗi đó: {o.check!r}")
                 if mc.ladder is None:
                     warn("A19", where, f"{o.result} chưa có thang cứu trợ")
 
@@ -139,29 +175,40 @@ def audit_bundle(b: Bundle) -> list[Finding]:
             return fail("A21", where, "thang cứu trợ chỉ dành cho lỗi hiểu sai của bé")
         for text in (lad.counterexample, lad.right, lad.wrong):
             text_ok(where, text)
+        loose = not strict.get(m.concept_id)
         for name, text in (("counterexample", lad.counterexample), ("wrong", lad.wrong)):
-            if [verify(c) for c in extract_claims(text)].count(False) != 1 or not _fits(text, m):
-                fail("A21", where, f"`{name}` phải có đúng một phép tính sai, đúng kiểu lỗi này")
+            claims = extract_claims(text)
+            if loose and (not claims or _misses(text, lad.right)):
+                if not any(verify(c) is False for c in claims):
+                    warn("A12", where, unread)
+            elif [verify(c) for c in extract_claims(text)].count(False) != 1 or not _fits(text, m):
+                fail("A21", where, f"`{name}` phải có đúng một phép tính sai, đúng kiểu lỗi này: {text!r}")
         truths = [verify(c) for c in extract_claims(lad.right)]
-        if not truths or not all(truths):
-            fail("A21", where, "`right` phải kiểm được và đúng")
+        if loose and not truths:
+            warn("A12", where, unread)
+        elif not truths or not all(truths):
+            fail("A21", where, f"`right` phải kiểm được và đúng: {lad.right!r}")
 
     def audit_work(m: MisconceptionSpec) -> None:
         where, w = m.misconception_id, m.work
         if m.type != "fake_fact":
             return fail("A22", where, "bài làm trong vở chỉ dành cho câu Bơ nói sai")
+        loose = not strict.get(m.concept_id)
         if w.error_step > len(w.steps):
             return fail("A22", where, "error_step lớn hơn số bước")
         for i, text in enumerate(w.steps, 1):
             text_ok(where, text)
             if i < w.error_step and any(verify(c) is False for c in extract_claims(text)):
                 fail("A22", where, f"bước {i} đã sai trước error_step")
-            for a, op, b_, total in _WHOLE.findall(text):
+            for a, op, b_, total in _WHOLE.findall(text) if not loose else ():
                 if (int(a) + int(b_) if op == "+" else int(a) - int(b_)) != int(total):
                     fail("A22", where, f"bước {i} tính nhầm số tự nhiên")
         said = [c for c in extract_claims(m.statement) if verify(c) is False]
         if said and not {str(c) for c in said} & {str(c) for c in extract_claims(w.steps[-1])}:
-            fail("A22", where, "bước cuối phải ra đúng kết quả Bơ nói sai")
+            if not loose:
+                fail("A22", where, "bước cuối phải ra đúng kết quả Bơ nói sai")
+            elif {c.number.sides[-1] for c in said if c.number}.isdisjoint(_values(w.steps[-1])):
+                fail("A22", where, f"bước cuối {w.steps[-1]!r} phải ra đúng kết quả sai trong câu {m.statement!r}")
 
     for c in b.topic.concepts:
         if sum(k.is_core for k in c.knowledge_units) < 2:
@@ -208,7 +255,8 @@ def audit_bundle(b: Bundle) -> list[Finding]:
         if m.type == "fake_fact":
             claims = [c for c in extract_claims(m.statement) if verify(c) is not None]
             if any(verify(c) is not False for c in claims):
-                fail("A7", where, "câu Bơ nói sai lại chứa mệnh đề đúng")
+                good = ", ".join(repr(str(c)) for c in claims if verify(c))
+                fail("A7", where, f"câu Bơ nói sai lại chứa phép tính đúng: {good}")
             if not claims:
                 warn("A12", where, "không kiểm được bằng code, giáo viên đọc kỹ")
             elif m.detector_json and not any(match_detector(c, m.detector_json.kind) for c in claims):
@@ -248,10 +296,12 @@ def audit_bundle(b: Bundle) -> list[Finding]:
         text_ok(where, q.question_text)
         for o in q.options:
             text_ok(where, o.text)
-            truths = [t for c in extract_claims(o.text) if (t := child_is_right(c)) is not None]
+            alone = extract_claims(o.text) or o.maps_to_misconception_id == "not_taught"
+            said = o.text if alone else _answered(q.question_text, o.text)
+            truths = [t for c in extract_claims(said) if (t := child_is_right(c)) is not None]
             correct = o.id == q.correct_option_id
             if truths and all(truths) != correct:
-                fail("A5", where, f"phương án {o.id} {'sai' if correct else 'đúng'} theo Fraction")
+                fail("A5", where, f"phương án {o.id} {'tính sai' if correct else 'lại đúng'}: {said!r}")
             if correct:
                 if o.maps_to_misconception_id is not None:
                     fail("A6", where, "đáp án đúng không được gắn lỗi")
@@ -267,6 +317,12 @@ def audit_bundle(b: Bundle) -> list[Finding]:
     if len({kus[k].title for k in kus}) != len(kus):
         warn("A11", b.topic.topic, "có KU trùng tiêu đề")
     return out
+
+
+def audit_together(bundles: list[Bundle]) -> list[Finding]:
+    """Mã khái niệm là địa chỉ của bài học nên không được trùng giữa các chủ đề."""
+    seen = Counter(c.concept_id for b in bundles for c in b.topic.concepts)
+    return [Finding("A1", code, "mã khái niệm có ở hai chủ đề") for code, n in seen.items() if n > 1]
 
 
 def audit_stock(stock: StockFile) -> list[Finding]:
@@ -296,18 +352,19 @@ def audit_stock(stock: StockFile) -> list[Finding]:
 
 def main() -> int:
     try:
-        bundle, stock = load_bundle(), load_stock()
+        bundles, stock = load_all(), load_stock()
     except ValidationError as exc:
         print(f"[CHẶN] A1 sai khuôn dữ liệu:\n{exc}")
         return 1
-    findings = audit_bundle(bundle) + audit_stock(stock)
+    findings = [f for b in bundles for f in audit_bundle(b)] + audit_together(bundles) + audit_stock(stock)
     for finding in sorted(findings, key=lambda f: not f.blocking):
         print(finding)
     blocking = sum(f.blocking for f in findings)
     print(
-        f"{len(bundle.topic.concepts)} khái niệm, {len(bundle.quiz_items)} câu quiz, {len(stock.lines)} câu soạn sẵn: "
+        f"{len(bundles)} chủ đề, {sum(len(b.topic.concepts) for b in bundles)} khái niệm, "
+        f"{sum(len(b.quiz_items) for b in bundles)} câu quiz, {len(stock.lines)} câu soạn sẵn: "
         f"{blocking} lỗi chặn, {len(findings) - blocking} mục cần giáo viên xem"
-        + (" · BẢN NHÁP, giáo viên chưa duyệt" if bundle.is_draft or not stock.teacher_approved else "")
+        + (" · BẢN NHÁP, giáo viên chưa duyệt" if any(b.is_draft for b in bundles) or not stock.teacher_approved else "")
     )
     return 1 if blocking else 0
 

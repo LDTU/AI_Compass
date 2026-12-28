@@ -56,6 +56,22 @@ services:
         reservations:
           devices: [{ driver: nvidia, count: 1, capabilities: [gpu] }]
 
+  # Đưa bài giáo viên đã duyệt vào kho và ghi YAML ra content/tai-len/. Tách khỏi api vì cần role app_owner
+  publisher:
+    build: { context: ., dockerfile: api/Dockerfile }
+    env_file: .env
+    user: root   # ghi được vào thư mục của máy chủ; file ghi xong trả về cho chủ thư mục
+    environment:
+      DATABASE_URL: postgresql+asyncpg://app_runtime:${APP_RUNTIME_PASSWORD}@db:5432/hoctroai
+      DATABASE_OWNER_URL: postgresql+asyncpg://app_owner:${APP_OWNER_PASSWORD}@db:5432/hoctroai
+      POSTGRES_PASSWORD: ""
+    volumes: ["./content/tai-len:/srv/content/tai-len"]
+    command: python ../scripts/publish_lessons.py --watch
+    healthcheck: { disable: true }
+    restart: unless-stopped
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
   web:
     build:
       context: ./web

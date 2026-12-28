@@ -17,7 +17,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.engine.evidence import math_updates, tile_update
 from app.engine.math_check import extract_claims
 from app.engine.types import CORRECT, WRONG, Concept, MemoryUpdate, status_of
-from app.models import ClassMember, Consent, LearningSession, Report, SafetyEvent, SchoolClass, Turn
+from app.models import LearningSession, Report, SafetyEvent, SchoolClass, Turn
+from app.reporting.csv_export import class_members
 from app.services.state import Snapshot
 
 TAUGHT_IN = ("WARMUP", "TEACHING")
@@ -86,23 +87,15 @@ async def session_radar(db: AsyncSession, snap: Snapshot) -> list[dict[str, Any]
 
 async def class_radar(db: AsyncSession, school_class: SchoolClass, now: datetime) -> dict[str, Any]:
     """Đếm theo lớp, không tên và không lời của em nào. Nhóm dưới 3 em thì không hiện số, vì có thể đoán ra là ai."""
-    members = set(await db.scalars(select(ClassMember.student_id).where(ClassMember.class_id == school_class.id)))
+    members, allowed = await class_members(db, school_class)
     rows = await db.execute(
         select(Report.student_id, Report.content_json)
         .join(LearningSession, LearningSession.id == Report.session_id)
         .where(
-            Report.student_id.in_(members),
+            Report.student_id.in_(allowed),
             Report.status.in_(["ready", "partial"]),
             LearningSession.is_demo.is_(False),
             LearningSession.started_at >= now - timedelta(days=CLASS_DAYS),
-            Report.student_id.in_(
-                select(Consent.student_id).where(
-                    Consent.scope == "teacher_csv_share",
-                    Consent.recipient_teacher_id == school_class.teacher_id,
-                    Consent.revoked_at.is_(None),
-                    Consent.child_assent_revoked_at.is_(None),
-                )
-            ),
         )
         .order_by(LearningSession.started_at)
     )

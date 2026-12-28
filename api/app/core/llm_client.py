@@ -7,9 +7,10 @@ effort thấp vì lượt chat của trẻ có hạn 2 giây. `openai_compatible
 
 from __future__ import annotations
 
+import base64
 import json
 import time
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Sequence
 from dataclasses import dataclass
 from typing import Any, Protocol
 
@@ -63,6 +64,20 @@ class LLMClient(Protocol):
         timeout_s: float,
         on_usage: Callable[[LLMUsage], None],
     ) -> AsyncIterator[str]: ...
+
+    async def compose_json(
+        self,
+        *,
+        component: str,
+        system: str,
+        user: str,
+        images: Sequence[bytes],
+        schema: dict[str, Any],
+        max_tokens: int,
+        timeout_s: float,
+    ) -> LLMResult:
+        """Việc dài, không ai chờ từng giây: soạn bài từ tài liệu. `images` là ảnh JPEG của trang nguồn."""
+        ...
 
     async def aclose(self) -> None: ...
 
@@ -137,6 +152,36 @@ class AnthropicClient:
             raise LLMError("refused", usage)
         on_usage(usage)
 
+    async def compose_json(self, *, component, system, user, images, schema, max_tokens, timeout_s) -> LLMResult:
+        """Model lớn, có suy nghĩ. Bị từ chối nhầm thì `fallbacks` cho model khác làm lại ngay trong lời gọi."""
+        started = time.monotonic()
+        model = self.model_for(component)
+        content: list[dict[str, Any]] = [
+            {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": _b64(image)}}
+            for image in images
+        ]
+        try:
+            async with self._client.with_options(timeout=timeout_s).beta.messages.stream(
+                model=model,
+                max_tokens=max_tokens,
+                system=self._system(system),
+                messages=[{"role": "user", "content": [*content, {"type": "text", "text": user}]}],
+                thinking={"type": "adaptive"},
+                output_config={"effort": "medium", "format": {"type": "json_schema", "schema": schema}},
+                betas=["server-side-fallback-2026-07-01"],
+                fallbacks="default",
+            ) as stream:
+                message = await stream.get_final_message()
+        except self._sdk.APITimeoutError as exc:
+            raise TimeoutError from exc
+        except (self._sdk.APIStatusError, self._sdk.APIConnectionError, ValueError) as exc:
+            raise LLMError("error", LLMUsage(model, latency_ms=_since(started), status="error")) from exc
+        usage = _usage(model, message.usage, started)
+        if message.stop_reason != "end_turn":
+            usage.status = "error"
+            raise LLMError("refused" if message.stop_reason == "refusal" else "error", usage)
+        return LLMResult("".join(b.text for b in message.content if b.type == "text"), usage)
+
     async def aclose(self) -> None:
         await self._client.close()
 
@@ -155,7 +200,9 @@ class OpenAICompatibleClient:
     def model_for(self, component: str) -> str:
         return self._models[component]
 
-    def _body(self, model: str, system: str, user: str, max_tokens: int, **more: Any) -> dict[str, Any]:
+    def _body(
+        self, model: str, system: str, user: str | list[dict[str, Any]], max_tokens: int, **more: Any
+    ) -> dict[str, Any]:
         messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
         return {"model": model, "max_tokens": max_tokens, "messages": messages, **self._extra, **more}
 
@@ -179,6 +226,13 @@ class OpenAICompatibleClient:
             usage.status = "error"
             raise LLMError("refused" if choice.get("finish_reason") == "content_filter" else "error", usage)
         return LLMResult(text, usage)
+
+    async def compose_json(self, *, component, system, user, images, schema, max_tokens, timeout_s) -> LLMResult:
+        parts = [{"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{_b64(image)}"}} for image in images]
+        content = [*parts, {"type": "text", "text": user}] if parts else user
+        return await self.complete_json(
+            component=component, system=system, user=content, schema=schema, max_tokens=max_tokens, timeout_s=timeout_s
+        )
 
     async def stream_text(self, *, component, system, user, max_tokens, timeout_s, on_usage) -> AsyncIterator[str]:
         started = time.monotonic()
@@ -218,6 +272,10 @@ def make_llm(
     if provider == "openai_compatible":
         return OpenAICompatibleClient(models, base_url=base_url, api_key=api_key, disable_thinking=disable_thinking)
     return AnthropicClient(models, disable_thinking=disable_thinking)
+
+
+def _b64(data: bytes) -> str:
+    return base64.b64encode(data).decode()
 
 
 def _since(started: float) -> int:

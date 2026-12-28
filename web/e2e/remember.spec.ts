@@ -47,7 +47,7 @@ test("đăng xuất là máy quên; bỏ chọn nhớ thì đóng tab là hết"
 
   await page.getByLabel("Email hoặc số điện thoại").fill(f.login);
   await page.getByLabel("Mật khẩu").fill("mat-khau-1");
-  await page.getByLabel(/^Nhớ gia đình trên máy này/).uncheck();
+  await page.getByLabel(/^Nhớ đăng nhập trên máy này/).uncheck();
   await button(page, "Đăng nhập").click();
   await button(page, "Đưa máy cho Mèo Mun").waitFor();
   const other = await context.newPage();

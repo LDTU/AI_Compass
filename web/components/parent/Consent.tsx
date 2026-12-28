@@ -5,58 +5,44 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import * as z from "zod/mini";
 import { adult, SCOPES } from "@/copy/parent";
-import { ApiError, get, post } from "@/lib/api";
+import { get, post } from "@/lib/api";
 import { consentList, type Scope } from "@/lib/schemas";
 import { useRole } from "@/lib/use-auth";
 import { Bo } from "../bo/Bo";
 import { Button, Notice } from "../ui/ui";
+import { students } from "./Family";
 import { Card, day, Dock, Field, goTo, Page, Problem, toFamily } from "./ui";
 
 const t = adult.consent;
 
 const ORDER = Object.keys(SCOPES) as Scope[];
-const lookup = z.object({ class_name: z.string(), recipient_name: z.string() });
 
 /** Hai bước tách rời: bố mẹ chọn từng mục, rồi đưa máy để con tự trả lời từng mục. */
 export function Consent() {
   const me = useRole("parent");
   const router = useRouter();
   const client = useQueryClient();
-  const student = useSearchParams().get("student") ?? "";
+  const query = useSearchParams();
+  const student = query.get("student") ?? "";
+  const wanted = query.get("class"); // tới từ nút “Cho xem tiến độ” của một lớp
   const { data, error } = useQuery({ queryKey: ["consents", student], queryFn: () => get(consentList, `/consents?student_id=${student}`), enabled: !!me && !!student });
-  const [chosen, setChosen] = useState<Scope[]>([]);
-  const [code, setCode] = useState("");
-  const [recipient, setRecipient] = useState<{ code: string; name: string } | null>(null);
+  const { data: family } = useQuery({ queryKey: ["students"], queryFn: () => get(students, "/students"), enabled: !!me });
+  const [chosen, setChosen] = useState<Scope[]>(wanted ? ["teacher_csv_share"] : []);
+  const [classId, setClassId] = useState(wanted);
   const [step, setStep] = useState(-1); // -1: phần bố mẹ, 0..n: câu hỏi cho con
   const [agreed, setAgreed] = useState<Scope[]>([]);
   const [failure, setFailure] = useState<unknown>(null);
-  const [codeProblem, setCodeProblem] = useState("");
   const [todo, setTodo] = useState(""); // còn thiếu gì trước khi đưa máy cho con
   const [saving, setSaving] = useState(false);
   if (!me) return null;
 
   const active = new Set(data?.consents.filter((c) => c.policy_version === data.policy_version).map((c) => c.scope));
-  const offered = ORDER.filter((s) => !active.has(s));
+  // Chia sẻ là theo từng giáo viên: chỉ hỏi khi con đang ở lớp của người chưa được xem
+  const joined = family?.students.find((k) => k.student_id === student)?.classes ?? [];
+  const classes = joined.filter((c) => !c.shared);
+  const recipient = classes.find((c) => c.class_id === classId) ?? classes[0];
+  const offered = ORDER.filter((s) => (s === "teacher_csv_share" ? recipient : !active.has(s)));
   const picked = offered.filter((s) => chosen.includes(s));
-
-  function needCode() {
-    setCodeProblem(t.needCode);
-    goTo("class-code");
-  }
-  async function find() {
-    setFailure(null);
-    setCodeProblem("");
-    if (code.trim().length < 6) return needCode();
-    try {
-      const found = await get(lookup, `/classes/lookup?invite_code=${encodeURIComponent(code.trim())}`);
-      setRecipient({ code: code.trim(), name: found.recipient_name });
-      setTodo(t.checkRecipient(found.recipient_name));
-    } catch (e) {
-      setRecipient(null);
-      if (e instanceof ApiError && e.code === "NOT_FOUND") setCodeProblem(t.badCode);
-      else setFailure(e);
-    }
-  }
 
   /** Nút luôn bấm được; còn thiếu gì thì nói rõ và đưa con trỏ tới đó. */
   function proceed() {
@@ -68,8 +54,6 @@ export function Consent() {
       return goTo("scope-app_use");
     }
     if (!picked.length) return setTodo(t.needAny);
-    // Bố mẹ phải thấy tên người nhận trước khi đồng ý chia sẻ (§13.3)
-    if (picked.includes("teacher_csv_share") && !recipient) return void find();
     setStep(0);
   }
 
@@ -77,12 +61,11 @@ export function Consent() {
     if (!yes.length) return router.push("/family/");
     setSaving(true);
     try {
-      if (yes.includes("teacher_csv_share")) await post(z.unknown(), "/classes/join", { student_id: student, invite_code: recipient!.code });
       await post(z.unknown(), "/consents", {
         action: "grant",
         student_id: student,
         policy_version: data!.policy_version,
-        scopes: yes.map((scope) => ({ scope, child_assent: { assented: true }, class_invite_code: scope === "teacher_csv_share" ? recipient!.code : undefined })),
+        scopes: yes.map((scope) => ({ scope, child_assent: { assented: true }, class_invite_code: scope === "teacher_csv_share" ? recipient!.invite_code : undefined })),
       });
       await client.invalidateQueries();
       router.push("/family/");
@@ -114,8 +97,8 @@ export function Consent() {
       </p>
       <Problem error={error ?? failure} />
       {leaving && <Notice>{adult.deletionDue(day(leaving))} {t.noMore}</Notice>}
-      {data && offered.length === 0 && <p>{t.allDone}</p>}
-      {data && !leaving && offered.map((s) => {
+      {data && family && offered.length === 0 && <p>{t.allDone}</p>}
+      {data && family && !leaving && offered.map((s) => {
         const on = chosen.includes(s);
         return (
           <Card key={s} chosen={on} className="flex flex-col gap-3">
@@ -126,21 +109,23 @@ export function Consent() {
                 <span className="block">{SCOPES[s].body}</span>
               </span>
             </label>
-            {s === "teacher_csv_share" && on && (
-              <div className="flex flex-col gap-3 pl-9">
-                <div className="flex items-end gap-3">
-                  <div className="flex-1"><Field id="class-code" label={t.code} value={code} error={codeProblem} autoCapitalize="characters" onChange={(e) => { setCode(e.target.value.toUpperCase()); setRecipient(null); setCodeProblem(""); setTodo(""); }} /></div>
-                  <Button tone="paper" size="sm" onPress={() => void find()}>{t.find}</Button>
-                </div>
-                {recipient && <p className="font-semibold">{t.recipient(recipient.name)}</p>}
+            {/* Bố mẹ phải thấy tên người nhận trước khi đồng ý chia sẻ (§13.3) */}
+            {s === "teacher_csv_share" && recipient && (
+              <div className="pl-9">
+                {classes.length > 1 ? (
+                  <Field id="share-with" label={t.whichClass} value={recipient.class_id} onChange={(e) => setClassId(e.target.value)}>
+                    {classes.map((c) => <option key={c.class_id} value={c.class_id}>{c.recipient_name}</option>)}
+                  </Field>
+                ) : <p className="font-semibold break-words">{t.recipient(recipient.recipient_name)}</p>}
               </div>
             )}
           </Card>
         );
       })}
-      {data && !leaving && offered.length > 0 && (
+      {family && !leaving && !joined.length && <p className="text-ink-soft">{t.noClass}</p>}
+      {data && family && !leaving && offered.length > 0 && (
         <Dock>
-          {todo && <Notice tone={recipient && todo === t.checkRecipient(recipient.name) ? "info" : "warn"}>{todo}</Notice>}
+          {todo && <Notice tone="warn">{todo}</Notice>}
           <Button onPress={proceed}>{t.submit}</Button>
         </Dock>
       )}

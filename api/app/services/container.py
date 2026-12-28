@@ -50,6 +50,7 @@ class Container:
     analyzer_locks: SessionLocks = field(default_factory=lambda: SessionLocks())
     _tasks: set[asyncio.Task] = field(default_factory=set)
     analyzer_prompt: str = (PROMPTS / "analyzer_v2.txt").read_text(encoding="utf-8")
+    author_prompt: str = (PROMPTS / "author_v1.txt").read_text(encoding="utf-8")
     speaker_prompt: str = (PROMPTS / "bo_speaker_v1.txt").read_text(encoding="utf-8")
 
     def spawn(self, coro: Coroutine, name: str) -> asyncio.Task:
@@ -73,18 +74,23 @@ class Container:
             await asyncio.gather(*list(self._tasks), return_exceptions=True)
 
 
+def make_client(settings: Settings) -> LLMClient:
+    """LLM thật theo cấu hình; `mock` do người gọi tự xử lý."""
+    return make_llm(
+        settings.llm_provider,
+        {
+            "analyzer": settings.llm_analyzer_model,
+            "bo_speaker": settings.llm_speaker_model,
+            "content_authoring": settings.authoring_model,
+        },
+        disable_thinking=settings.llm_disable_thinking,
+        base_url=settings.llm_base_url,
+        api_key=settings.llm_api_key.get_secret_value() if settings.llm_api_key else "",
+    )
+
+
 def build_container(settings: Settings, sessionmaker: async_sessionmaker[AsyncSession]) -> Container:
-    llm: LLMClient
-    if settings.llm_provider == "mock":
-        llm = MockLLMClient()
-    else:
-        llm = make_llm(
-            settings.llm_provider,
-            {"analyzer": settings.llm_analyzer_model, "bo_speaker": settings.llm_speaker_model},
-            disable_thinking=settings.llm_disable_thinking,
-            base_url=settings.llm_base_url,
-            api_key=settings.llm_api_key.get_secret_value() if settings.llm_api_key else "",
-        )
+    llm = MockLLMClient() if settings.llm_provider == "mock" else make_client(settings)
     return Container(
         settings=settings,
         sessionmaker=sessionmaker,

@@ -26,7 +26,6 @@ class RegisterBody(Body):
     password: str = Field(min_length=8, max_length=128)
     nickname: _name(40)
     real_name: _name(80) | None = None
-    teacher_invite_code: str | None = Field(default=None, max_length=64)
     remember: bool = False
 
     @field_validator("login_id")
@@ -65,10 +64,33 @@ class ChildBody(Body):
     pin: Pin | None = None
 
 
+class EditChildBody(Body):
+    """Mục nào không gửi thì giữ nguyên; `real_name` và `pin` gửi null là bỏ."""
+
+    nickname: _name(20) = ""
+    birth_year: int = Field(default=0, ge=2010, le=2025)
+    relationship: Literal["mother", "father", "guardian", "other"] = "guardian"
+    real_name: _name(80) | None = None
+    pin: Pin | None = None
+
+
 class ClassBody(Body):
     name: _name(80)
     grade: int = Field(default=4, ge=1, le=12)
     textbook_series: Literal["ket-noi-tri-thuc", "chan-troi-sang-tao", "canh-dieu"] = "ket-noi-tri-thuc"
+
+
+class EditClassBody(Body):
+    """Mục nào không gửi thì giữ nguyên; `assigned_concept_code` gửi null là thôi giao bài."""
+
+    name: _name(80) = ""
+    grade: int = Field(default=4, ge=1, le=12)
+    assigned_concept_code: Annotated[str, StringConstraints(pattern=r"^[a-z0-9-]{1,80}$")] | None = None
+    new_code: bool = False
+
+
+class LeaveClassBody(Body):
+    student_id: UUID
 
 
 class JoinClassBody(Body):
@@ -100,6 +122,7 @@ class RevokeBody(Body):
     scopes: list[Scope] = Field(min_length=1, max_length=6)
     revoked_by: Literal["parent", "child_assent"] = "parent"
     request_deletion: bool = False
+    consent_id: UUID | None = None  # chỉ rút đúng một bản, khi con chia sẻ cho nhiều giáo viên
 
 
 class SessionBody(Body):

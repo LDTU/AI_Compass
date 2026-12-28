@@ -5,8 +5,8 @@ from uuid import UUID
 
 from fastapi import APIRouter, Body, Request
 
-from app.routers.deps import AnyUser, App, Household, Parent, Teacher, client_ip, household
-from app.routers.schemas import ChildBody, ClassBody, GrantBody, JoinClassBody, LoginBody, RegisterBody, RevokeBody
+from app.routers.deps import App, Household, Parent, client_ip, household
+from app.routers.schemas import ChildBody, EditChildBody, GrantBody, LoginBody, RegisterBody, RevokeBody
 from app.services import accounts, consents
 
 router = APIRouter()
@@ -22,7 +22,6 @@ async def register(body: RegisterBody, app: App, request: Request):
         body.password,
         body.nickname,
         body.real_name,
-        body.teacher_invite_code,
         body.remember,
     )
 
@@ -59,38 +58,22 @@ async def list_children(app: App, who: Parent):
     return {"students": await accounts.list_children(app, who.user_id)}
 
 
-@router.post("/classes", status_code=201)
-async def create_class(body: ClassBody, app: App, who: Teacher):
-    return await accounts.create_class(app, who.user_id, body.name, body.grade, body.textbook_series)
-
-
-@router.get("/classes")
-async def list_classes(app: App, who: Teacher):
-    return {"classes": await accounts.list_classes(app, who.user_id)}
-
-
-@router.get("/classes/{class_id}/radar")
-async def class_radar(class_id: UUID, app: App, who: Teacher):
-    return await accounts.class_radar(app, who.user_id, class_id)
-
-
-@router.get("/classes/lookup")
-async def lookup_class(invite_code: str, app: App, who: AnyUser):
-    app.limiter.hit(f"lookup:{who.user_id}", 20)  # mã lớp ngắn: chặn dò
-    return await accounts.lookup_class(app, invite_code)
-
-
-@router.post("/classes/join")
-async def join_class(body: JoinClassBody, app: App, who: Parent):
-    app.limiter.hit(f"lookup:{who.user_id}", 20)
-    return await accounts.join_class(app, who.user_id, body.student_id, body.invite_code)
+@router.patch("/students/{student_id}")
+async def edit_child(student_id: UUID, body: EditChildBody, app: App, who: Parent):
+    return await accounts.edit_child(app, who.user_id, student_id, body.model_dump(exclude_unset=True))
 
 
 @router.post("/consents", status_code=201)
 async def post_consents(body: Annotated[GrantBody | RevokeBody, Body(discriminator="action")], app: App, who: Parent):
     if isinstance(body, RevokeBody):
         return await consents.revoke(
-            app, who.user_id, body.student_id, body.scopes, body.revoked_by == "child_assent", body.request_deletion
+            app,
+            who.user_id,
+            body.student_id,
+            body.scopes,
+            body.revoked_by == "child_assent",
+            body.request_deletion,
+            body.consent_id,
         )
     scopes = [
         consents.ScopeGrant(

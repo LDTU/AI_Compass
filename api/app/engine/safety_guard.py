@@ -208,7 +208,7 @@ BREAKS_PERSONA = re.compile(
 SHAMES_CHILD = re.compile(
     r"\b(?:ngu|dốt|đần|đồ ngốc|ngốc nghếch|kém cỏi|yếu kém|lười(?: biếng)?|vô dụng|im (?:đi|mồm)|xấu hổ|thất vọng|sai bét)\b"
     r"|\b(?:bạn(?: nhỏ)?|em|con|cậu)\s+(?:\w+\s+){0,3}?(?:sai|nhầm|ngốc|kém|dở|tệ|chưa đúng|không đúng)\b"
-    r"|^\s*(?:sai|nhầm|không đúng|chưa đúng)(?:\s+rồi)?\b",
+    r"|^\s*(?:sai|nhầm(?!\s+(?:lẫn|(?:\w+\s+){1,4}với)\b)|không đúng|chưa đúng)(?:\s+rồi)?\b",
     _FLAGS,
 )
 

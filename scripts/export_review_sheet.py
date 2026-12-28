@@ -288,6 +288,8 @@ def render(bundle: Bundle | None = None, stock: StockFile | None = None) -> str:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--out", type=Path, default=ROOT / "phieu-duyet-noi-dung.html")
-    path = parser.parse_args().out
-    path.write_text(render(), encoding="utf-8")
+    parser.add_argument("--topic", default="toan4-phan-so", help="thư mục trong content/ (mặc định: %(default)s)")
+    args = parser.parse_args()
+    path = args.out
+    path.write_text(render(load_bundle(args.topic)), encoding="utf-8")
     print(f"Đã ghi {path.resolve()}")

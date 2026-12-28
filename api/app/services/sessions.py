@@ -14,7 +14,7 @@ from app.core.errors import ApiError
 from app.engine import quiz_engine as qe
 from app.engine import turn_engine as te
 from app.engine.evidence import rule_card
-from app.engine.stock_lines import ku_audio_ref, ladder_audio_ref, misconception_audio_ref
+from app.engine.stock_lines import ku_audio_ref, ladder_audio_ref, misconception_audio_ref, on_demand
 from app.engine.types import (
     CORRECT,
     NOT_TAUGHT,
@@ -41,7 +41,7 @@ from app.reporting.radar import session_radar
 from app.reporting.reporter import TEMPLATE_VERSION
 from app.services import analyzer_worker as worker
 from app.services import progress, views
-from app.services.access import active_consents, require_consent
+from app.services.access import active_consents, lesson_owners, require_consent
 from app.services.container import Container
 from app.services.state import (
     Snapshot,
@@ -95,7 +95,7 @@ async def create(
         if input_mode == "voice_ptt" and "voice_stt" not in consents:
             input_mode = "text"
             warnings.append("VOICE_CONSENT_MISSING")
-        concept = await app.content.by_code(concept_code)
+        concept = await app.content.by_code(concept_code, await lesson_owners(db, student_id, "student"))
         if concept is None:
             raise ApiError("NOT_FOUND", {"concept_code": concept_code})
         ai = await ai_student_for(db, student_id)
@@ -141,7 +141,7 @@ async def create(
             )
             .limit(1)
         )
-        lessons = next((t.concepts for t in await app.content.topics() if concept in t.concepts), ())
+        lessons = await app.content.siblings(concept)
         # Phiên trình diễn không ôn bài khác: câu hỏi phải giống nhau ở mọi lần tập
         review = None if demo else qe.pick_review(concept, lessons, await load_memory(db, ai.id))
         s = LearningSession(
@@ -289,7 +289,7 @@ async def describe(
         "phase_step": s.phase_step,
         "concept_state": s.concept_state,
         "input_mode": s.input_mode,
-        "concept": {"code": concept.code, "name": concept.name},
+        "concept": {"code": concept.code, "name": concept.name, "draws": concept.draws},
         "content_version": s.content_version,
         "teaching_turn_budget": s.teaching_turn_budget,
         "teaching_turns": s.teaching_turns,
@@ -445,20 +445,21 @@ async def _teaching_event(db: AsyncSession, app: Container, snap: Snapshot, even
 
 
 async def _say(db: AsyncSession, app: Container, s: LearningSession, d: Decision, seed: int) -> list[dict[str, Any]]:
-    out = []
+    out, concept = [], await app.content.by_id(s.concept_id)
     for line in d.lines:
         if line.source == "template":
             await add_bo_turn(db, s.id, d.turn_kind, d.action, line.text or "")
             out.append({"text": line.text, "audio_ref": line.audio_ref, "stock_line_id": None})
         else:
-            stock = app.stock.pick(line.category or "", seed)
+            stock = app.stock.pick(line.category or "", seed, any_topic=not concept.draws)
             await add_bo_turn(db, s.id, d.turn_kind, d.action, stock.text, stock_line_id=stock.id)
             out.append(views.spoken(app.stock, stock))
     return out
 
 
 async def _stock_reply(db: AsyncSession, app: Container, s: LearningSession, category: str, action: str) -> dict[str, Any]:
-    line = app.stock.pick(category, await next_seq(db, s.id))
+    concept = await app.content.by_id(s.concept_id)
+    line = app.stock.pick(category, await next_seq(db, s.id), any_topic=not concept.draws)
     kind = "QUIZ" if s.state == State.QUIZ else "SUMMARY" if s.state == State.SUMMARY else "REINFORCE"
     await add_bo_turn(db, s.id, kind, action, line.text, stock_line_id=line.id)
     return views.spoken(app.stock, line)
@@ -809,15 +810,27 @@ async def _summary(db: AsyncSession, app: Container, snap: Snapshot) -> dict[str
     }
 
 
+def _lesson_lines(concept: Concept) -> dict[str, str]:
+    """Lời của một bài tải lên theo mã trong `audio_ref`. Đáp án và lời Bơ nói sai chưa tới lượt thì không có ở đây: chỉ
+    gồm câu mở bài, câu hỏi, và các thẻ (bé nghe thẻ nào là đã thấy thẻ đó trên màn)."""
+    if not on_demand(ku_audio_ref(concept.kus[0].code)):
+        return {}
+    lines = {concept.code: concept.anchor_problem} | {k.code: k.naive_prompt for k in concept.kus}
+    return lines | {c.code: f"{c.rule_text} {c.example_text}" for c in concept.cards}
+
+
 async def read_aloud(app: Container, student_id: UUID, session_id: UUID, line: str) -> bytes:
-    """Tiếng cho hai câu ghép riêng từng bé nên không dựng sẵn được: lời Bơ giải thích đáp án và câu tổng kết.
-    Chữ lấy từ phiên, không nhận từ client."""
+    """Tiếng cho những câu không dựng sẵn được: lời Bơ giải thích đáp án, câu tổng kết, và lời của bài soạn từ tài liệu
+    tải lên. Chữ lấy từ phiên, không nhận từ client."""
     async with app.sessionmaker() as db:
         await require_consent(db, student_id)
         s = await owned_session(db, session_id, student_id)
         snap = await load_snapshot(db, app, s)
-        if line == "summary":
-            text: str | None = (await _summary(db, app, snap))["text"]
+        ready = _lesson_lines(snap.concept).get(line)
+        if ready:
+            text: str | None = ready
+        elif line == "summary":
+            text = (await _summary(db, app, snap))["text"]
         else:
             attempt = next((a for a in snap.attempts if _item_code(snap, a) == line), None)
             if attempt is None:

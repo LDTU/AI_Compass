@@ -44,6 +44,7 @@ CREATE TABLE classes (
   textbook_series TEXT NOT NULL
                   CHECK (textbook_series IN ('ket-noi-tri-thuc','chan-troi-sang-tao','canh-dieu')),
   invite_code     TEXT NOT NULL UNIQUE CHECK (invite_code ~ '^[A-Z0-9]{6,10}$'),
+  assigned_concept_code TEXT CHECK (assigned_concept_code ~ '^[a-z0-9-]{1,80}$'),  -- bài đang giao cho cả lớp
   created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX idx_classes_teacher ON classes(teacher_id);
@@ -72,7 +73,7 @@ CREATE TABLE consents (
   parent_consent_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
   policy_version          TEXT NOT NULL,
   revoked_at              TIMESTAMPTZ,
-  revoke_reason           TEXT CHECK (revoke_reason IN ('parent','superseded')),    -- superseded = thay bằng policy_version mới
+  revoke_reason           TEXT CHECK (revoke_reason IN ('parent','superseded','left_class')),  -- superseded = thay bằng policy_version mới
   created_at              TIMESTAMPTZ NOT NULL DEFAULT now(),
   CONSTRAINT consent_child_assent  CHECK (child_age_at_consent < 7 OR child_assent_at IS NOT NULL),
   CONSTRAINT consent_csv_recipient CHECK (
@@ -115,10 +116,10 @@ CREATE TABLE topics (
   code            TEXT NOT NULL CHECK (code ~ '^[a-z0-9-]+$'),   -- 'toan4-phan-so'
   name            TEXT NOT NULL,
   textbook_series TEXT NOT NULL
-                  CHECK (textbook_series IN ('ket-noi-tri-thuc','chan-troi-sang-tao','canh-dieu')),
+                  CHECK (textbook_series IN ('ket-noi-tri-thuc','chan-troi-sang-tao','canh-dieu','khac')),
   content_version TEXT NOT NULL CHECK (content_version ~ '^[0-9]+\.[0-9]+\.[0-9]+$'),
   school_id       UUID,                                          -- NULL = thư viện chung
-  source_draft_id UUID,                                          -- dự phòng GĐ2–3 (Khối B)
+  source_draft_id UUID,                                          -- NULL = thư viện chung; có = bài soạn từ tài liệu giáo viên tải lên, chỉ các lớp của `approved_by` thấy
   content_sha256  TEXT NOT NULL CHECK (content_sha256 ~ '^[0-9a-f]{64}$'),
   approved_by     UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,   -- giáo viên duyệt
   published_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -219,7 +220,7 @@ CREATE TABLE quiz_items (
 );
 CREATE INDEX idx_quiz_items_concept ON quiz_items(concept_id);
 
--- (Khối B: content_drafts, subjects, turn_evaluations, practice_signals, analytics_events đặt ở cuối §12.2 — chưa chạy ở MVP)
+-- (Khối B: subjects, turn_evaluations, practice_signals, analytics_events đặt ở cuối §12.2 — chưa chạy ở MVP)
 
 -- ---------- 3. HỌC TRÒ AI "BƠ", PHIÊN, LƯỢT ----------
 
@@ -453,3 +454,50 @@ CREATE TABLE llm_usage (
 CREATE INDEX idx_llm_usage_session ON llm_usage(session_id);
 CREATE INDEX idx_llm_usage_family_time ON llm_usage(family_id, created_at) WHERE family_id IS NOT NULL;
 CREATE INDEX idx_llm_usage_time_component ON llm_usage(created_at, component);
+
+-- ---------- Tài liệu giáo viên tải lên và bản nháp bài học (§11.9) ----------
+
+CREATE TABLE source_documents (
+  id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  teacher_id          UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  file_name           TEXT NOT NULL CHECK (char_length(file_name) BETWEEN 1 AND 200),
+  grade               SMALLINT NOT NULL CHECK (grade BETWEEN 1 AND 12),
+  textbook_series     TEXT NOT NULL
+                      CHECK (textbook_series IN ('ket-noi-tri-thuc','chan-troi-sang-tao','canh-dieu','khac')),
+  page_count          SMALLINT NOT NULL CHECK (page_count BETWEEN 1 AND 600),
+  pages_json          JSONB NOT NULL CHECK (jsonb_typeof(pages_json) = 'array'),       -- chữ của từng trang; trang chụp thì rỗng
+  lessons_json        JSONB NOT NULL DEFAULT '[]' CHECK (jsonb_typeof(lessons_json) = 'array'),   -- [{title, from, to}]
+  pdf                 BYTEA NOT NULL,
+  rights_confirmed_at TIMESTAMPTZ NOT NULL,                      -- giáo viên xác nhận được dùng tài liệu và đồng ý gửi trang đã chọn cho dịch vụ AI
+  created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+  expires_at          TIMESTAMPTZ NOT NULL DEFAULT now() + interval '30 days'   -- tới hạn thì xóa cả dòng; bản nháp và bài đã phát hành vẫn còn
+);
+CREATE INDEX idx_source_documents_teacher ON source_documents (teacher_id, created_at DESC);
+
+CREATE TABLE content_drafts (
+  id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  document_id       UUID REFERENCES source_documents(id) ON DELETE SET NULL,
+  teacher_id        UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  grade             SMALLINT NOT NULL CHECK (grade BETWEEN 1 AND 12),
+  textbook_series   TEXT NOT NULL,
+  source_label      TEXT NOT NULL,                               -- tên tài liệu và trang, thành `source_ref` của thẻ
+  page_from         SMALLINT NOT NULL CHECK (page_from >= 1),
+  page_to           SMALLINT NOT NULL,
+  status            TEXT NOT NULL DEFAULT 'generating'
+                    CHECK (status IN ('generating','failed','audit_failed','pending_review',
+                                      'approved','published','withdrawn')),
+  audit_status      TEXT CHECK (audit_status IN ('passed','failed')),
+  draft_json        JSONB,                                       -- LessonDraft: phần AI soạn và giáo viên sửa
+  audit_report_json JSONB NOT NULL DEFAULT '[]' CHECK (jsonb_typeof(audit_report_json) = 'array'),
+  request_note      TEXT CHECK (char_length(request_note) <= 500),   -- lý do trả lại, gửi cho AI soạn lại
+  reviewed_by       UUID REFERENCES users(id) ON DELETE RESTRICT,
+  reviewed_at       TIMESTAMPTZ,
+  published_topic_id UUID REFERENCES topics(id) ON DELETE SET NULL,
+  created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CHECK (page_to BETWEEN page_from AND page_from + 11),
+  CHECK (status NOT IN ('approved','published')
+         OR (audit_status = 'passed' AND reviewed_by IS NOT NULL AND draft_json IS NOT NULL))
+);
+CREATE INDEX idx_content_drafts_teacher ON content_drafts (teacher_id, created_at DESC);
+CREATE INDEX idx_content_drafts_queue ON content_drafts (updated_at) WHERE status = 'approved';

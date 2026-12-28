@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import re
 from collections import defaultdict
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
 import yaml
+
+_ABOUT_FRACTIONS = re.compile(r"phân số|cái bánh|\btô\b|\bvẽ\b", re.I)
+_UPLOADED = re.compile(r"[_-]gv[0-9a-f]{8}(?=[_.-]|$)")
 
 
 @dataclass(frozen=True)
@@ -41,9 +45,12 @@ class StockLibrary:
     def get(self, line_id: str) -> StockLine:
         return self._by_id[line_id]
 
-    def pick(self, category: str, seed: int, avoid: set[str] = frozenset()) -> StockLine:
-        """Xoay vòng biến thể theo `seed` (số thứ tự lượt), né câu vừa dùng nếu còn lựa chọn khác."""
+    def pick(self, category: str, seed: int, avoid: set[str] = frozenset(), *, any_topic: bool = False) -> StockLine:
+        """Xoay vòng biến thể theo `seed` (số thứ tự lượt), né câu vừa dùng nếu còn lựa chọn khác.
+        `any_topic`: bài không phải phân số, chỉ lấy câu không nhắc tới phân số hay tô hình."""
         options = self._by_category[category]
+        if any_topic:
+            options = [line for line in options if not _ABOUT_FRACTIONS.search(line.text)] or options
         if not options:
             raise KeyError(f"Kho câu thiếu nhóm {category!r}")
         ordered = [options[(seed + i) % len(options)] for i in range(len(options))]
@@ -61,6 +68,11 @@ def load_library(path: Path, voice_id: str = "bo_v2") -> StockLibrary:
 @lru_cache(maxsize=4)
 def cached_library(path: Path, voice_id: str = "bo_v2") -> StockLibrary:
     return load_library(path, voice_id)
+
+
+def on_demand(audio_ref: str) -> bool:
+    """Bài soạn từ tài liệu tải lên không có tiếng dựng sẵn: máy chủ đọc lúc cần."""
+    return bool(_UPLOADED.search(audio_ref))
 
 
 def ku_audio_ref(ku_code: str) -> str:

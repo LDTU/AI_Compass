@@ -23,6 +23,8 @@ dependencies = [
   "sherpa-onnx>=2.0.4",
   "av>=19.1",
   "numpy>=2.3",
+  "pypdfium2>=5",
+  "pillow>=12",
 ]
 
 [dependency-groups]

@@ -13,3 +13,6 @@ storybook-static/
 *.tsbuildinfo
 next-env.d.ts
 /phieu-duyet*.html
+
+# Bài giáo viên soạn từ tài liệu tải lên: của riêng từng giáo viên
+content/tai-len/*/

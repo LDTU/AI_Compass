@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { vi } from "@/copy/vi";
 import { ApiError, DEMO, get } from "@/lib/api";
-import { splitAssigned, useAssigned } from "@/lib/assigned";
 import { unlockAudio } from "@/lib/audio";
 import { setAuth } from "@/lib/auth";
 import { openSession, resetLearn, whyNot, type OpenOptions } from "@/lib/learn-store";
@@ -37,8 +36,7 @@ export function PickScreen() {
   const [busy, setBusy] = useState(false);
   const [conflict, setConflict] = useState<{ wanted: OpenOptions; code: string; name: string; cards: TruthCardData[] } | null>(null);
   const [seen, setSeen] = useState(-1); // đang xem thẻ thứ mấy của bài cũ; -1 là còn ở hộp thoại
-  const lesson = useAssigned();
-  const { data, isError, refetch } = useQuery({ queryKey: ["topics", auth?.profile.user_id], queryFn: () => get(topicsSchema, "/topics?grade=4"), enabled: !!auth, staleTime: 0 });
+  const { data, isError, refetch } = useQuery({ queryKey: ["topics", auth?.profile.user_id], queryFn: () => get(topicsSchema, "/topics"), enabled: !!auth, staleTime: 0 });
   if (!auth) return null;
   const voice = auth.consents_active?.includes("voice_stt") ?? false;
 
@@ -64,9 +62,19 @@ export function PickScreen() {
     setSeen(-1);
   }
   const input_mode = voice ? "voice_ptt" : "text";
-  const topic = data?.topics[0];
+  const library = data?.topics.filter((x) => !x.from_teacher) ?? [];
+  const mine = data?.topics.filter((x) => x.from_teacher).flatMap((x) => x.concepts) ?? [];
   const level = data?.bo_level ?? 1;
-  const { assigned, others } = splitAssigned(topic?.concepts ?? [], lesson);
+  const all = data?.topics.flatMap((x) => x.concepts) ?? [];
+  const given = (c: { code: string }) => !!data?.assigned.includes(c.code);
+  const assigned = all.filter(given);
+  const others = (list: typeof all) => list.filter((c) => !given(c));
+  const draft = library.some((x) => x.is_draft) && <Notice>{t.draft}</Notice>; // chỉ nói về thư viện chung: bài giáo viên soạn thì đã duyệt rồi
+  const groups = [
+    { title: t.assigned, lessons: assigned, note: null },
+    { title: t.fromTeacher, lessons: others(mine), note: null },
+    ...library.map((x, i) => ({ note: i === 0 && mine.length > 0 && draft, title: library.length > 1 ? x.name : assigned.length || mine.length ? t.others : "", lessons: others(x.concepts) })),
+  ];
 
   // Bài cũ dừng lúc Bơ còn nói sai: bỏ bài đó thì vẫn phải thấy điều đúng trước
   const card = conflict?.cards[seen];
@@ -82,17 +90,18 @@ export function PickScreen() {
             {level > 1 && <p className="mt-1 flex items-center gap-1.5 font-bold text-bo-800"><Icon name="star" className="size-5" /> {vi.exam.level(level, vi.exam.levels[level - 1] ?? vi.exam.levels.at(-1)!)}</p>}
           </div>
         </header>
-        {topic?.is_draft && <Notice>{t.draft}</Notice>}
+        {!mine.length && draft}
         {(problem || isError) && (
           <Notice tone="warn">
             {problem || vi.problem.offline} {isError && <Button tone="quiet" onPress={() => void refetch()}>{vi.problem.retry}</Button>}
           </Notice>
         )}
         {!data && !isError && <p role="status" className="text-ink-soft">{t.loading}</p>}
-        {data && !topic?.concepts.length && <Notice>{t.empty}</Notice>}
-        {[{ title: t.assigned, lessons: assigned }, { title: assigned.length ? t.others : "", lessons: others }].map(({ title, lessons }) => lessons.length > 0 && (
+        {data && !all.length && <Notice>{t.empty}</Notice>}
+        {groups.map(({ title, lessons, note }) => lessons.length > 0 && (
           <section key={title} className="flex flex-col gap-3">
             {title && <h2 className="text-2xl">{title}</h2>}
+            {note}
             <ul className="flex flex-col gap-4">
               {lessons.map((c) => (
                 <li key={c.code}>
@@ -103,7 +112,7 @@ export function PickScreen() {
                     className="grid w-full grid-cols-[5.5rem_1fr] items-center gap-x-4 gap-y-2 rounded-card border-[3px] border-ink bg-white p-4 text-left shadow-press active:translate-y-1 active:shadow-none disabled:opacity-60 hover:not-disabled:brightness-95 sm:grid-cols-[9rem_1fr_auto]"
                   >
                     <span className="row-span-2 flex flex-col gap-2 sm:row-span-1">
-                      {(PICTURE[c.code] ?? [[1, 2]]).map(([n, d]) => <StaticBar key={`${n}/${d}`} n={n} d={d} tone="bg-bo-600" />)}
+                      {PICTURE[c.code]?.map(([n, d]) => <StaticBar key={`${n}/${d}`} n={n} d={d} tone="bg-bo-600" />) ?? <Icon name="notebook" className="size-14 self-center text-bo-600" />}
                     </span>
                     <span className="font-display text-2xl font-bold leading-tight">
                       {c.name}
@@ -116,7 +125,7 @@ export function PickScreen() {
             </ul>
           </section>
         ))}
-        {DEMO && !!topic?.concepts.length && <Button tone="paper" icon="search" isDisabled={busy} onPress={() => void open({ concept_code: "phep-cong-phan-so", input_mode, demo: true, demo_from: "teaching" })}>{t.demo}</Button>}
+        {DEMO && !!library.length && <Button tone="paper" icon="search" isDisabled={busy} onPress={() => void open({ concept_code: "phep-cong-phan-so", input_mode, demo: true, demo_from: "teaching" })}>{t.demo}</Button>}
         <Button tone="quiet" className="self-center" onPress={() => setAuth(null)}>{t.leave}</Button>
       </div>
       <Sheet open={!!conflict} title={conflict ? t.paused(conflict.name) : ""} onClose={() => setConflict(null)}>

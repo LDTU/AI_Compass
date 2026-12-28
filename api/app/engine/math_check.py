@@ -18,6 +18,8 @@ from fractions import Fraction
 from itertools import pairwise
 from math import gcd
 
+from app.engine.number_check import Statement, statements
+
 MAX_NUMBER = 100
 
 UNITS = {
@@ -85,14 +87,17 @@ class Stance(StrEnum):
 
 @dataclass(frozen=True)
 class Claim:
-    kind: str  # compare | reduce_step | reduce_full | irreducible | shade | add | sub
+    kind: str  # number | compare | reduce_step | reduce_full | irreducible | shade | add | sub
     left: RawFraction
     op: str | None = None  # ">", "<", "=" (compare)
     right: RawFraction | None = None
     target: RawFraction | None = None  # phân số bé gọi tên cho hình đã tô (shade), hoặc kết quả phép tính (add, sub)
     stance: Stance = Stance.ASSERTED
+    number: Statement | None = None  # kind "number": phép tính không có phân số, `number_check` đã xét
 
     def __str__(self) -> str:
+        if self.number:
+            return self.number.text
         if self.kind == "compare":
             return f"{self.left} {self.op} {self.right}"
         if self.kind.startswith("reduce"):
@@ -121,6 +126,8 @@ def _op(said: str) -> str:
 
 def verify(claim: Claim) -> bool | str | None:
     """True/False, "invalid_input" (mẫu 0 hoặc vượt biên), hoặc None nếu không áp dụng."""
+    if claim.number:
+        return claim.number.truth
     if _subtracted_to_zero(claim):
         return False
     parts = [f for f in (claim.left, claim.right, claim.target) if f is not None]
@@ -650,7 +657,29 @@ def extract_claims(text: str) -> list[Claim]:
     claims: list[Claim] = []
     for match in _SENTENCE.finditer(parsed.vocab.full_stop.sub(",", parsed.marked)):
         claims += _sentence_claims(match.group(), parsed)
-    return claims
+    return claims or _number_claims(parsed)
+
+
+_FULL_STOP = re.compile(r"[.!?…]+(?=\s|$)|\n")
+
+
+def _number_claims(parsed: _Parsed) -> list[Claim]:
+    """Phép tính với số tự nhiên, số thập phân, số đo. Chỉ xét khi câu không có mệnh đề phân số nào: "3 lớn hơn 2, nên
+    1/3 lớn hơn 1/2" là lời về phân số."""
+    text, out = parsed.normalized.lower(), []
+    for said in statements(text):
+        if "/" in said.text and not re.search("[,%]", said.text):
+            continue  # phép tính toàn phân số mà phần trên không đọc được: để nguyên. "3/4 = 0,75" thì xét
+        start, end = said.span
+        first = max((m.end() for m in _FULL_STOP.finditer(text, 0, start)), default=0)
+        last = next((m.end() for m in _FULL_STOP.finditer(text, end)), len(text))
+        stance = _stance(text[first:last], start - first, end - first, parsed.vocab)
+        if stance is None:
+            stance = Stance.ASSERTED if said.truth else Stance.DENIED
+        if said.denied and stance in (Stance.ASSERTED, Stance.DENIED):
+            stance = Stance.DENIED if stance is Stance.ASSERTED else Stance.ASSERTED
+        out.append(Claim("number", RawFraction(0, 1), stance=stance, number=said))
+    return out
 
 
 def _sentence_claims(sentence: str, parsed: _Parsed) -> list[Claim]:
@@ -852,13 +881,16 @@ def same_topic(claims: Iterable[Claim], reference: Iterable[Claim]) -> list[Clai
     phân số ("3/6 bằng 1/2" đáp lại "3/6 lớn hơn 1/2"); hoặc cho biết một phân số đó bằng phân số nào khác
     ("2/3 bằng 6/9" đáp lại "2/3 bằng 2/9")."""
     reference = list(reference)
+    values = {v for c in reference if c.number for v in c.number.sides}
     kinds = {claim_kind(c) for c in reference} - {"equal"}  # "1/2 bằng 2/4" không nói gì về câu "2/3 bằng 2/9"
 
     def pair(claim: Claim) -> set[str]:
         return {str(claim.left), str(claim.right)} if claim.kind == "compare" else set()
 
     def related(claim: Claim) -> bool:
+        if claim.number:  # "7 × 8 = 56" đáp lại "7 × 8 = 54": cùng nói về một giá trị
+            return bool(values & set(claim.number.sides))
         ours = pair(claim)
         return any(ours and (ours == pair(c) or (claim.op == c.op == "=" and ours & pair(c))) for c in reference)
 
-    return [c for c in claims if claim_kind(c) in kinds or related(c)]
+    return [c for c in claims if (claim_kind(c) in kinds and not c.number) or related(c)]

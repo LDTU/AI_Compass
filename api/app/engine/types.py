@@ -124,6 +124,11 @@ class Concept:
     content_version: str = "0.0.0"
 
     @property
+    def draws(self) -> bool:
+        """Bài phân số: có thanh tô hình. Bài khác thì Bơ không mời bé tô, và không nhắc tới phân số."""
+        return any(k.claim_kinds for k in self.kus)
+
+    @property
     def core_ku_ids(self) -> list[UUID]:
         return [k.id for k in self.kus if k.is_core]
 

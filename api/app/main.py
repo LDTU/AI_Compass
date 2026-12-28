@@ -12,7 +12,7 @@ from app.core import errors, logging
 from app.core.config import Settings, get_settings
 from app.core.db import make_engine, make_sessionmaker
 from app.jobs.post_session import sweep_forever
-from app.routers import auth, reports, sessions
+from app.routers import auth, classes, documents, reports, sessions
 from app.services.container import build_container
 
 
@@ -41,11 +41,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.origins,
-        allow_methods=["GET", "POST", "PATCH"],
+        allow_methods=["GET", "POST", "PATCH", "DELETE"],
         allow_headers=["Authorization", "Content-Type"],
         expose_headers=["Retry-After", "X-Estimated-Duration-Seconds"],
     )
-    for module in (auth, sessions, reports):
+    for module in (auth, classes, sessions, reports, documents):
         app.include_router(module.router, prefix="/v1")
 
     @app.get("/healthz", include_in_schema=False)

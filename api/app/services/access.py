@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ApiError
-from app.models import Consent, DeletionRequest, Family, User
+from app.models import ClassMember, Consent, DeletionRequest, Family, SchoolClass, User
 
 
 async def active_consents(db: AsyncSession, student_id: UUID) -> list[Consent]:
@@ -31,6 +31,19 @@ async def require_guardian(db: AsyncSession, parent_id: UUID, student_id: UUID) 
     if await db.get(Family, (parent_id, student_id)) is None:
         raise ApiError("NOT_GUARDIAN")
     return await db.get_one(User, student_id)
+
+
+async def lesson_owners(db: AsyncSession, user_id: UUID, role: str) -> set[UUID]:
+    """Bài soạn từ tài liệu tải lên là của riêng từng giáo viên: giáo viên thấy bài của mình, bé thấy bài của các thầy cô
+    đang dạy lớp mà bé đã vào, bố mẹ thấy như con."""
+    if role == "teacher":
+        return {user_id}
+    query = select(SchoolClass.teacher_id).join(ClassMember, ClassMember.class_id == SchoolClass.id)
+    if role == "parent":
+        query = query.join(Family, Family.student_id == ClassMember.student_id).where(Family.parent_id == user_id)
+    else:
+        query = query.where(ClassMember.student_id == user_id)
+    return set(await db.scalars(query))
 
 
 async def pending_deletion(db: AsyncSession, student_id: UUID) -> DeletionRequest | None:

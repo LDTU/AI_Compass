@@ -109,7 +109,7 @@ export const session = z.object({
   state: phase,
   phase_step: z.string(),
   input_mode: z.enum(["voice_ptt", "text", "widget"]),
-  concept: z.object({ code: z.string(), name: z.string() }),
+  concept: z.object({ code: z.string(), name: z.string(), draws: z.boolean() }),
   is_first_challenge: z.boolean(),
   notebook: z.array(note),
   opening: z.extend(spoken, { widget_suggest: z.nullable(fractionWidget) }),
@@ -188,9 +188,11 @@ export const child = z.object({
   student_id: z.string(),
   nickname: z.string(),
   birth_year: z.nullable(z.number()),
+  relationship: z.enum(["mother", "father", "guardian", "other"]),
   has_pin: z.boolean(),
+  has_real_name: z.boolean(),
   consents_active: z.array(z.string()),
-  classes: z.array(z.object({ name: z.string(), invite_code: z.string() })),
+  classes: z.array(z.object({ class_id: z.string(), name: z.string(), invite_code: z.string(), teacher_name: z.string(), recipient_name: z.string(), shared: z.boolean() })),
   deletion_due_at: z.nullish(z.string()),
 });
 export type Child = z.infer<typeof child>;
@@ -215,8 +217,10 @@ export const schoolClass = z.object({
   name: z.string(),
   grade: z.number(),
   invite_code: z.string(),
+  assigned_concept_code: z.nullable(z.string()),
   student_count: z.number(),
 });
+export type SchoolClass = z.infer<typeof schoolClass>;
 
 export const topics = z.object({
   topics: z.array(
@@ -224,12 +228,14 @@ export const topics = z.object({
       code: z.string(),
       name: z.string(),
       is_draft: z.boolean(),
+      from_teacher: z.boolean(),
       concepts: z.array(
         z.object({ code: z.string(), name: z.string(), order: z.number(), available: z.boolean(), practice_level: z.optional(noteDisplay), passed: z.optional(z.boolean()) }),
       ),
     }),
   ),
   bo_level: z.nullish(z.number()), // chỉ tài khoản bé
+  assigned: z.array(z.string()), // bài các lớp của bé đang giao
 });
 
 export const report = z.object({

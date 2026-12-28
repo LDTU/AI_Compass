@@ -15,7 +15,8 @@ from app.models import LearningSession
 from app.routers.deps import AnyUser, App, Student
 from app.routers.schemas import EndBody, EventBody, MemoryBody, SessionBody, TurnBody, VerifyBody
 from app.services import progress, sessions, turns, views
-from app.services.access import require_guardian
+from app.services.access import lesson_owners, require_guardian
+from app.services.classes import assigned_lessons
 from app.services.state import load_memory
 
 router = APIRouter()
@@ -23,10 +24,12 @@ AUDIO_MIMES = ("audio/webm", "audio/mp4", "audio/ogg", "audio/mpeg", "audio/wav"
 
 
 @router.get("/topics")
-async def topics(app: App, who: AnyUser, grade: int = 4):
+async def topics(app: App, who: AnyUser, grade: int | None = None):
     memory, passed = {}, set()
-    if who.role == "student":
-        async with app.sessionmaker() as db:
+    async with app.sessionmaker() as db:
+        owners = await lesson_owners(db, who.user_id, who.role)
+        assigned = await assigned_lessons(db, who.user_id, who.role)
+        if who.role == "student":
             query = select(LearningSession.ai_student_id).where(LearningSession.student_id == who.user_id).limit(1)
             if ai_id := await db.scalar(query):
                 memory = await load_memory(db, ai_id)
@@ -40,18 +43,20 @@ async def topics(app: App, who: AnyUser, grade: int = 4):
         return row
 
     return {
-        "grade": grade,
         "bo_level": progress.bo_level(passed) if who.role == "student" else None,
+        "assigned": assigned,
         "topics": [
             {
                 "code": t.code,
                 "name": t.name,
                 "textbook_series": t.textbook_series,
                 "content_version": t.content_version,
+                "grade": t.grade,
                 "is_draft": t.is_draft,
+                "from_teacher": t.owner_id is not None,
                 "concepts": [concept(c) for c in t.concepts],
             }
-            for t in await app.content.topics(grade)
+            for t in await app.content.topics(grade, owners)
         ],
     }
 

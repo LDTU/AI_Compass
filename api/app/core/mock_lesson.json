@@ -1,0 +1,104 @@
+{
+  "title": "Chu vi hình chữ nhật (bài mẫu)",
+  "opening": "Bơ muốn rào quanh mảnh vườn hình chữ nhật mà không biết cần bao nhiêu mét rào. Bạn nhỏ dạy Bơ nha!",
+  "parts": [
+    {
+      "title": "Chu vi là gì",
+      "goal": "Nói được chu vi là tổng độ dài các cạnh bao quanh hình.",
+      "question": "Chu vi là đo cái gì của hình vậy bạn nhỏ?",
+      "hint": "Thử lấy ngón tay đi một vòng quanh mép quyển vở. Tay mình đi qua những cạnh nào?",
+      "at_home": "Chu vi của cái bàn nhà mình là đo chỗ nào hả con?",
+      "rule": "Chu vi của một hình là tổng độ dài tất cả các cạnh bao quanh hình đó.",
+      "secret_words": ["tổng độ dài", "các cạnh"],
+      "example": "Hình tam giác có ba cạnh 3 cm, 4 cm, 5 cm thì chu vi là 3 + 4 + 5 = 12 (cm).",
+      "trap": "Phải cộng đủ mọi cạnh, không bỏ sót cạnh nào.",
+      "mistake": {
+        "says": "Tính chu vi thì chỉ cần cộng hai cạnh là đủ.",
+        "try_it": "Tam giác có các cạnh 3 cm, 4 cm, 5 cm. Bơ tính 3 + 4 + 5 = 7. Ơ, sao đi một vòng lại ngắn thế nhỉ?",
+        "right": "3 + 4 + 5 = 12",
+        "wrong": "3 + 4 + 5 = 7"
+      },
+      "lie": {
+        "says": "Tam giác có ba cạnh đều dài 6 cm thì chu vi là 6 + 6 + 6 = 12!",
+        "problem": "Tính chu vi tam giác có ba cạnh đều dài 6 cm",
+        "steps": ["Tam giác có 3 cạnh", "6 + 6 = 12", "6 + 6 + 6 = 12"],
+        "wrong_step": 3
+      },
+      "quiz": [
+        { "text": "Tam giác có các cạnh 2 cm, 3 cm, 4 cm. Chu vi: 2 + 3 + 4 = ?", "correct": "9", "wrong": "5" },
+        { "text": "Tam giác có các cạnh 5 cm, 5 cm, 8 cm. Chu vi: 5 + 5 + 8 = ?", "correct": "18", "wrong": "10" }
+      ],
+      "builder": {
+        "frame": "Chu vi là {1} độ dài của {2}",
+        "slots": [["tổng", "hiệu"], ["tất cả các cạnh", "hai cạnh"]],
+        "right": [1, 1],
+        "mistake": [1, 2],
+        "right_sum": "3 + 4 + 5 = 12",
+        "mistake_sum": "3 + 4 + 5 = 7"
+      }
+    },
+    {
+      "title": "Tính chu vi hình chữ nhật",
+      "goal": "Nói được: lấy chiều dài cộng chiều rộng rồi nhân với 2, vì mỗi cạnh có hai lần.",
+      "question": "Hình chữ nhật thì Bơ tính chu vi kiểu gì cho nhanh?",
+      "hint": "Hình chữ nhật có mấy cạnh dài và mấy cạnh ngắn?",
+      "at_home": "Vì sao tính chu vi hình chữ nhật lại phải nhân hai hả con?",
+      "rule": "Muốn tính chu vi hình chữ nhật, ta lấy chiều dài cộng chiều rộng rồi nhân với 2, hai số cùng một đơn vị đo.",
+      "secret_words": ["nhân với 2", "cùng một đơn vị đo"],
+      "example": "Hình chữ nhật dài 7 cm, rộng 4 cm có chu vi là (7 + 4) × 2 = 22 (cm).",
+      "trap": "Mới cộng dài với rộng thì chỉ được nửa vòng.",
+      "mistake": {
+        "says": "Chu vi hình chữ nhật bằng chiều dài cộng chiều rộng.",
+        "try_it": "Hình dài 5 cm, rộng 3 cm. Bơ tính (5 + 3) × 2 = 8. Ơ, sao còn hai cạnh chưa được đếm nhỉ?",
+        "right": "(5 + 3) × 2 = 16",
+        "wrong": "(5 + 3) × 2 = 8"
+      },
+      "lie": {
+        "says": "Mảnh vườn dài 9 m, rộng 6 m thì chu vi là (9 + 6) × 2 = 15!",
+        "problem": "Tính chu vi mảnh vườn dài 9 m, rộng 6 m",
+        "steps": ["9 + 6 = 15", "(9 + 6) × 2 = 15"],
+        "wrong_step": 2
+      },
+      "quiz": [
+        { "text": "Hình chữ nhật dài 8 cm, rộng 2 cm. Chu vi: (8 + 2) × 2 = ?", "correct": "20", "wrong": "10" },
+        { "text": "Hình chữ nhật dài 10 cm, rộng 5 cm. Chu vi: (10 + 5) × 2 = ?", "correct": "30", "wrong": "15" }
+      ],
+      "builder": {
+        "frame": "Lấy chiều dài cộng chiều rộng rồi {1}",
+        "slots": [["nhân với 2", "để nguyên"]],
+        "right": [1],
+        "mistake": [2],
+        "right_sum": "(7 + 4) × 2 = 22",
+        "mistake_sum": "(7 + 4) × 2 = 11"
+      }
+    },
+    {
+      "title": "Tính chu vi hình vuông",
+      "goal": "Nói được: lấy độ dài một cạnh nhân với 4, vì bốn cạnh bằng nhau.",
+      "question": "Hình vuông thì chỉ cần biết một cạnh thôi hả bạn nhỏ?",
+      "hint": "Bốn cạnh của hình vuông dài so với nhau thế nào?",
+      "at_home": "Biết một cạnh viên gạch vuông, con tính chu vi ra sao?",
+      "rule": "Muốn tính chu vi hình vuông, ta lấy độ dài một cạnh nhân với 4.",
+      "secret_words": ["một cạnh", "nhân với 4"],
+      "example": "Hình vuông cạnh 6 cm có chu vi là 6 × 4 = 24 (cm).",
+      "trap": "Hình vuông có 4 cạnh bằng nhau nên nhân với 4, không phải với 2.",
+      "mistake": {
+        "says": "Chu vi hình vuông bằng một cạnh nhân với 2.",
+        "try_it": "Hình vuông cạnh 3 cm. Bơ tính 3 × 4 = 6. Ơ, sao mới đi được nửa vòng nhỉ?",
+        "right": "3 × 4 = 12",
+        "wrong": "3 × 4 = 6"
+      },
+      "lie": {
+        "says": "Viên gạch vuông cạnh 5 dm thì chu vi là 5 × 4 = 10!",
+        "problem": "Tính chu vi viên gạch vuông cạnh 5 dm",
+        "steps": ["Hình vuông có 4 cạnh bằng nhau", "5 × 4 = 10"],
+        "wrong_step": 2
+      },
+      "quiz": [
+        { "text": "Hình vuông cạnh 7 cm. Chu vi: 7 × 4 = ?", "correct": "28", "wrong": "14" },
+        { "text": "Hình vuông cạnh 9 cm. Chu vi: 9 × 4 = ?", "correct": "36", "wrong": "18" }
+      ],
+      "builder": null
+    }
+  ]
+}

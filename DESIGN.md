@@ -119,7 +119,11 @@ Hai phông không cài sẵn trên máy; ai vẽ trong Figma thì lấy từ Goo
 | `Notice` | Thông báo tại chỗ | – | info, done, warn |
 | `Sheet` | Hộp thoại | React Aria | Tải khi mở. Trên điện thoại có tay cầm, vuốt xuống quá 90 px là đóng; nút đóng và phím Esc vẫn dùng được |
 | `Page`, `Card`, `Field` | Khung màn người lớn | `Bo` | `Page says`: dải vở ô ly có Bơ chào; `Card chosen`; `Field` có gợi ý và lỗi |
-| `TileLink`, `Dock`, `Empty` | Ô đường dẫn, nút chính dính đáy, chỗ chưa có gì | `Icon`, `Bo` | `Dock` chỉ dính trên điện thoại |
+| `Dock`, `Empty` | Nút chính dính đáy, chỗ chưa có gì | `Bo` | `Dock` chỉ dính trên điện thoại |
+| `Sure` | Việc không lấy lại được (rời lớp, xóa) | `Button` | Bấm lần một thì chữ trên nút đổi thành câu hỏi lại; bấm ra ngoài là thôi |
+| `ChildClasses`, `Invitation` | Lớp của con và lời mời vào lớp ở trang gia đình | `Card`, `Field`, `Sheet` | Luôn hiện tên giáo viên và họ đang thấy gì của con |
+| `PagePicker`, `SourcePages` | Chọn trang của tài liệu, xem ảnh trang gốc | `Field`, `Button` | Ảnh trang vuốt ngang trên điện thoại |
+| `DraftPage`, `PartCard` | Giáo viên đọc, sửa, duyệt từng phần bài AI soạn | `Card`, `Field`, `Notice`, `Dock` | Lỗi nằm ngay trong phần có lỗi. Nút duyệt mờ tới khi hết lỗi và đã đánh dấu đọc đủ; bên cạnh ghi còn thiếu gì |
 | `Steps`, `StepArt` | Năm phần của buổi học ở trang giới thiệu | – | Hình nói về việc bé làm, không vẽ nội dung của môn học |
 
 ### Khuôn màn
@@ -128,7 +132,7 @@ Hai phông không cài sẵn trên máy; ai vẽ trong Figma thì lấy từ Goo
 | Màn học | `/learn` | Thanh trên, sân khấu cuộn được, chân màn cố định |
 | Trang vở | `/pick`, `/done` | Bơ và bong bóng ở đầu, thẻ xếp dọc |
 | Chọn người dùng | `/login` khi máy nhớ gia đình | Bơ và câu hỏi ở đầu, mỗi bé một nút lớn, "Phần của bố mẹ" ở dưới |
-| Trang người lớn | `/family`, `/consent`, `/data`, `/report`, `/teacher`, đăng nhập | Một cột tối đa 672 px |
+| Trang người lớn | `/family`, `/consent`, `/data`, `/report`, `/teacher`, `/teacher/class`, `/teacher/lessons`, đăng nhập | Một cột tối đa 672 px. Mỗi thẻ chỉ một nút tô màu cho việc hay làm nhất; việc ít làm (báo cáo, dữ liệu, sửa, xóa) là chữ gạch chân |
 | Trang giới thiệu | `/` | Hai cột từ 1024 px, tối đa 1152 px |
 
 Xem từng trạng thái trong Storybook: `npm run storybook` ở `web/`.

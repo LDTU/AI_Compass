@@ -20,7 +20,6 @@ class Settings(BaseSettings):
     enc_key: SecretStr  # 32 byte base64, AES-256-GCM cho tên thật và liên hệ
     hmac_key: SecretStr  # 32 byte base64, tra cứu đăng nhập
     jwt_private_key: SecretStr  # hạt giống Ed25519 32 byte base64
-    teacher_invite_code: SecretStr | None = None  # trống = không cho tự đăng ký giáo viên
     cors_origins: str = ""  # các origin của PWA, cách nhau bởi dấu phẩy
     policy_version: str = "privacy-2027-01"
 
@@ -29,6 +28,15 @@ class Settings(BaseSettings):
     llm_api_key: SecretStr | None = None  # chỉ cho openai_compatible; Claude dùng ANTHROPIC_API_KEY
     llm_analyzer_model: str = "claude-haiku-5-5"
     llm_speaker_model: str = "claude-haiku-5-5"
+    # Soạn nháp bài học từ tài liệu giáo viên tải lên (§11.9). Trống = claude-opus-5-6, hoặc LLM_ANALYZER_MODEL khi dùng
+    # openai_compatible
+    llm_authoring_model: str = ""
+    # Trang nào gửi kèm ảnh (model phải xem được ảnh). auto: mọi trang với Claude, chỉ trang chụp với nhà cung cấp khác
+    llm_authoring_images: Literal["auto", "all", "scanned", "none"] = "auto"
+    llm_authoring_price_in_usd_per_mtok: float = 4
+    llm_authoring_price_out_usd_per_mtok: float = 20
+    llm_authoring_timeout_s: float = 300
+    drafts_per_day: int = 30  # mỗi giáo viên
     llm_disable_thinking: bool = True  # chỉ model nhỏ chấp nhận; xem docs của nhà cung cấp khi đổi model
     llm_price_in_usd_per_mtok: float = 0.10
     llm_price_out_usd_per_mtok: float = 0.50
@@ -64,6 +72,16 @@ class Settings(BaseSettings):
         if self.app_env == "prod" and any(unfit.values()):
             raise ValueError("APP_ENV=prod không chạy với " + ", ".join(name for name, on in unfit.items() if on))
         return self
+
+    @property
+    def authoring_model(self) -> str:
+        default = self.llm_analyzer_model if self.llm_provider == "openai_compatible" else "claude-opus-5-6"
+        return self.llm_authoring_model or default
+
+    @property
+    def author_images(self) -> str:
+        auto = "all" if self.llm_provider == "anthropic" else "scanned"
+        return auto if self.llm_authoring_images == "auto" else self.llm_authoring_images
 
     @property
     def origins(self) -> list[str]:

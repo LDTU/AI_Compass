@@ -28,7 +28,7 @@ import os
 import pathlib
 import re
 
-want = {"DEMO_MODE": "true", "TEACHER_INVITE_CODE": "GIAOVIEN", "LLM_PROVIDER": "mock", "LLM_API_KEY": "",
+want = {"DEMO_MODE": "true", "LLM_PROVIDER": "mock", "LLM_API_KEY": "",
         "VOICE_PROVIDER": "local"}
 if key := os.environ.get("LLM_API_KEY"):
     want |= {
@@ -36,6 +36,7 @@ if key := os.environ.get("LLM_API_KEY"):
         "LLM_BASE_URL": os.environ.get("LLM_BASE_URL") or "https://apihub.agnes-ai.com/v1",
         "LLM_API_KEY": key,
         "LLM_ANALYZER_MODEL": os.environ.get("LLM_ANALYZER_MODEL") or "agnes-3.0-flash",
+        "LLM_AUTHORING_MODEL": os.environ.get("LLM_AUTHORING_MODEL") or "",
         "LLM_SPEAKER_MODEL": os.environ.get("LLM_SPEAKER_MODEL") or "agnes-3.0-flash",
     }
 env = pathlib.Path(".env")
@@ -59,5 +60,6 @@ fi
 docker compose --progress plain build
 docker compose up -d --wait --wait-timeout 300 api
 pkill -f .devcontainer/progress.py || true  # nhường cổng 3000 cho ứng dụng
+docker compose up -d publisher
 docker compose up -d --wait --wait-timeout 60 web
 echo "Xong. Mở tab PORTS, bấm vào cổng 3000 (Học Trò AI)."

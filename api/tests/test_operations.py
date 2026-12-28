@@ -28,7 +28,7 @@ async def test_csv_contains_only_consented_children(api, database):
 
     from app.reporting.csv_export import COLUMNS, export
 
-    teacher = await api.register("teacher", "Cô Hoa", teacher_invite_code="GIAOVIEN")
+    teacher = await api.register("teacher", "Cô Hoa")
     made = await api.call("POST", "/classes", {"name": "4A3"}, teacher, 201)
     yes = await finished_kid(api, made["invite_code"])
     await finished_kid(api, made["invite_code"])

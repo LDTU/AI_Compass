@@ -32,7 +32,7 @@ async def test_models_match_database(api, database):
     )
     in_db = {(r[0], r[1]) for r in actual if r[0] != "alembic_version"}
     assert in_db == {(t.name, c.name) for t in Base.metadata.sorted_tables for c in t.columns}
-    assert len(Base.metadata.tables) == 21
+    assert len(Base.metadata.tables) == 23
 
 
 async def test_runtime_role_is_limited(database):
@@ -94,16 +94,14 @@ async def test_registration_rules(api):
     await api.call("POST", "/students", child, parent, 400)
     await api.call("POST", "/students", {"nickname": "0912345678", "birth_year": 2016}, parent, 400)
     teacher = {"role": "teacher", "login_id": f"{uuid4().hex}@x.vn", "password": "12345678", "nickname": "Cô Hoa"}
-    await api.call("POST", "/auth/register", teacher, status=403)
-    ok = {**teacher, "teacher_invite_code": "GIAOVIEN"}
-    await api.call("POST", "/auth/register", ok, status=201)
-    assert (await api.call("POST", "/auth/register", ok, status=409))["error"]["code"] == "LOGIN_ID_TAKEN"
+    await api.call("POST", "/auth/register", teacher, status=201)
+    assert (await api.call("POST", "/auth/register", teacher, status=409))["error"]["code"] == "LOGIN_ID_TAKEN"
     bad = {"grant_type": "password", "login_id": teacher["login_id"], "password": "sai-mat-khau"}
     await api.call("POST", "/auth/login", bad, status=401)
 
 
 async def test_teacher_share_names_the_recipient(api):
-    teacher = await api.register("teacher", "Cô Hoa", teacher_invite_code="GIAOVIEN")
+    teacher = await api.register("teacher", "Cô Hoa")
     code = (await api.call("POST", "/classes", {"name": "4A3"}, teacher, 201))["invite_code"]
     kid = await api.kid()
     await api.grant(kid.parent, kid.student_id, "teacher_csv_share", status=400)
