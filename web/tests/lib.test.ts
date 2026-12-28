@@ -4,6 +4,8 @@ import { crash, lost } from "@/copy/crash";
 import { demoLines } from "@/copy/demo";
 import * as parent from "@/copy/parent";
 import { shared } from "@/copy/shared";
+import { corner } from "@/copy/corner";
+import * as pick from "@/copy/pick";
 import * as site from "@/copy/site";
 import { vi } from "@/copy/vi";
 import { sampleReport } from "@/copy/sample-report";
@@ -112,7 +114,7 @@ describe("lời mời vào lớp", () => {
 
 describe("chữ trên giao diện", () => {
   const strings = (v: unknown): string[] => (typeof v === "string" ? [v] : typeof v === "function" ? [] : Object.values(v as object).flatMap(strings));
-  const kid = strings(vi);
+  const kid = strings([vi, corner, { ...pick }]);
   const all = [...kid, ...strings([{ ...parent }, teacher, shared, { ...site }, crash, lost])];
 
   it("không chê, không xếp loại", () => {

@@ -307,3 +307,108 @@ async def test_old_messages_are_purged_but_memory_stays(api, database):
     database.run("../scripts/purge_old_text.py", "--apply")
     opened = await kid.call("GET", "/chat")
     assert opened["messages"] == [] and opened["memory"]["total"] == 1
+
+
+# ---------- Quản lý tài khoản (§11.10.7) ----------
+
+
+async def account(api, role, name):
+    login = f"{uuid4().hex}@example.com"
+    body = {"role": role, "login_id": login, "password": "mat-khau-1", "nickname": name}
+    made = await api.call("POST", "/auth/register", body, status=201)
+    return login, made["profile"]["user_id"], {"Authorization": f"Bearer {made['access_token']}"}
+
+
+async def look(api, boss, role, find):
+    return await api.call("POST", "/admin/people", {"role": role, "find": find}, boss)
+
+
+async def test_admin_finds_teachers_and_families_without_child_names(api, database):
+    boss = await admin(api, database)
+    login, teacher_id, teacher = await account(api, "teacher", "Cô Sao")
+    made = await api.call("POST", "/classes", {"name": "4A Hoa Sen"}, teacher, 201)
+    kid = await finished_kid(api)
+    join = {"student_id": kid.student_id, "invite_code": made["invite_code"]}
+    await api.call("POST", "/classes/join", join, kid.parent)
+
+    found = await look(api, boss, "teacher", login.upper())
+    assert found["total"] == 1 and found["people"][0]["user_id"] == teacher_id
+    row = found["people"][0]
+    assert row["classes"] == [{"name": "4A Hoa Sen", "grade": 4, "students": 1}] and row["lessons"] == {}
+    assert row["contact"] == f"{login[:2]}***@example.com" and login not in json.dumps(found)
+    assert teacher_id in {p["user_id"] for p in (await look(api, boss, "teacher", "cô sao"))["people"]}
+    assert (await look(api, boss, "teacher", "100%_"))["total"] == 0  # ký tự đặc biệt chỉ là chữ thường
+
+    parent_id = str(api.app.security.read_token(kid.parent["Authorization"].split()[1]).user_id)
+    families = await look(api, boss, "parent", "Mẹ Mun")
+    mine = next(p for p in families["people"] if p["user_id"] == parent_id)
+    child = mine["children"][0]
+    assert child["sessions"] == 1 and child["last_at"] and child["classes"] == ["4A Hoa Sen"] and child["agreed"]
+    assert child["deletion_due_at"] is None and len(mine["code"]) == 6
+    assert set(child) == {"sessions", "last_at", "classes", "agreed", "deletion_due_at"}  # không tên, không năm sinh
+    text = json.dumps(families, ensure_ascii=False)
+    assert kid.student_id not in text and "Mèo Mun" not in text and "Trần Thị Hoa" not in text
+    assert "abuse" not in text and "safety" not in text
+
+    for other in (kid.headers, kid.parent, teacher):
+        await api.call("POST", "/admin/people", {"role": "parent"}, other, 403)
+        await api.call("PATCH", f"/admin/people/{teacher_id}", {"locked": True}, other, 403)
+
+
+async def test_locking_a_teacher(api, database):
+    boss = await admin(api, database)
+    login, teacher_id, teacher = await account(api, "teacher", "Thầy Lạ")
+    code = (await api.call("POST", "/classes", {"name": "4B"}, teacher, 201))["invite_code"]
+    kid = await api.kid()
+    signin = {"grant_type": "password", "login_id": login, "password": "mat-khau-1"}
+
+    assert (await api.call("PATCH", f"/admin/people/{teacher_id}", {"locked": True}, boss)) == {"locked": True}
+    assert (await look(api, boss, "teacher", login))["people"][0]["locked"] is True
+    await api.call("GET", "/classes", None, teacher, 401)  # phiên đang mở cũng hết ngay
+    assert (await api.call("POST", "/auth/login", signin, status=403))["error"]["code"] == "ACCOUNT_LOCKED"
+    wrong = await api.call("POST", "/auth/login", signin | {"password": "sai-mat-khau"}, status=401)
+    assert wrong["error"]["code"] == "INVALID_CREDENTIALS"
+    await api.call("GET", f"/classes/lookup?invite_code={code}", None, kid.parent, 404)
+    await api.call("POST", "/classes/join", {"student_id": kid.student_id, "invite_code": code}, kid.parent, 404)
+
+    await api.call("PATCH", f"/admin/people/{teacher_id}", {"locked": False}, boss)
+    await api.call("POST", "/auth/login", signin)
+    await api.call("GET", f"/classes/lookup?invite_code={code}", None, kid.parent)
+
+
+async def test_locking_a_family_lets_the_open_lesson_finish(api, database):
+    boss = await admin(api, database)
+    kid = await api.kid()
+    await kid.start()
+    parent_id = str(api.app.security.read_token(kid.parent["Authorization"].split()[1]).user_id)
+    await api.call("PATCH", f"/admin/people/{parent_id}", {"locked": True}, boss)
+    await api.call("GET", "/students", None, kid.parent, 401)
+    child = {"grant_type": "child_profile", "student_id": kid.student_id}
+    await api.call("POST", "/auth/login", child, kid.parent, 401)  # không mở thêm được hồ sơ bé
+    await kid.turn("cùng mẫu số thì tử số lớn hơn là phân số lớn hơn")
+    await api.call("PATCH", f"/admin/people/{parent_id}", {"locked": False}, boss)
+    await api.call("GET", "/students", None, kid.parent)
+
+
+async def test_only_adults_can_be_locked(api, database):
+    boss = await admin(api, database)
+    boss_id = str(api.app.security.read_token(boss["Authorization"].split()[1]).user_id)
+    kid = await api.kid()
+    for target in (boss_id, kid.student_id, str(uuid4())):
+        await api.call("PATCH", f"/admin/people/{target}", {"locked": True}, boss, 404)
+
+
+@pytest.mark.parametrize(
+    ("contact", "shown"),
+    [
+        ("lan@example.com", "la***@example.com"),
+        ("a@b.vn", "***@b.vn"),
+        ("0912 345 678", "091***78"),
+        ("admin", "***"),
+        ("", "***"),
+    ],
+)
+def test_contacts_are_masked(contact, shown):
+    from app.services.people import masked
+
+    assert masked(contact) == shown

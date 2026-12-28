@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from
 import { vi } from "@/copy/vi";
 import { DEMO } from "@/lib/api";
 import { setMuted, stopSpeaking, unlockAudio, useTalk } from "@/lib/audio";
+import { getAuth } from "@/lib/auth";
 import { OPEN } from "@/lib/auth";
 import { bubble } from "@/lib/bubble";
 import {
@@ -305,7 +306,7 @@ function Lesson() {
 
 /** Miệng Bơ đổi khoảng 15 lần mỗi giây: chỉ vẽ lại riêng Bơ, không vẽ lại cả màn. */
 function LiveBo(props: Omit<ComponentProps<typeof Bo>, "talk">) {
-  return <Bo {...props} talk={useTalk((s) => s.level)} />;
+  return <Bo {...props} wears={getAuth()?.profile.wears} talk={useTalk((s) => s.level)} />;
 }
 
 function BookPages({ open, canForget, onDone }: { open: boolean; canForget: boolean; onDone?: () => void }) {

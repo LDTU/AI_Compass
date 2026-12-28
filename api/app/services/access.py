@@ -28,6 +28,17 @@ async def require_consent(db: AsyncSession, student_id: UUID, scope: str = "app_
         raise ApiError("CONSENT_REQUIRED", {"scope": scope, "reason": "missing"})
 
 
+async def require_ready(db: AsyncSession, version: str, student_id: UUID, *, voice: bool = False) -> None:
+    """Đủ đồng ý theo bản điều khoản hiện hành và không có yêu cầu xóa đang chờ."""
+    scopes = await active_scopes(db, student_id, version)
+    for scope in ["app_use", *(["voice_stt"] if voice else [])]:
+        if scope not in scopes:
+            reason = "policy_updated" if scope in await active_scopes(db, student_id) else "missing"
+            raise ApiError("CONSENT_REQUIRED", {"scope": scope, "reason": reason})
+    if pending := await pending_deletion(db, student_id):
+        raise ApiError("DELETION_PENDING", {"due_at": pending.due_at.isoformat()})
+
+
 async def require_guardian(db: AsyncSession, parent_id: UUID, student_id: UUID) -> User:
     if await db.get(Family, (parent_id, student_id)) is None:
         raise ApiError("NOT_GUARDIAN")

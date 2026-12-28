@@ -1,6 +1,6 @@
 from app.models.authoring import ContentDraft, DraftReport, SourceDocument
 from app.models.base import Base
-from app.models.chat import BoChat, ChatMessage, KnowledgeRow
+from app.models.chat import BoChat, BoItem, BoStar, ChatMessage, KnowledgeRow
 from app.models.content import ConceptRow, KnowledgeCardRow, KnowledgeUnitRow, MisconceptionRow, QuizItemRow, Topic
 from app.models.learning import AiStudent, Challenge, LearningSession, MemoryRow, QuizAttempt, Turn
 from app.models.ops import AppSetting, LlmUsage, Report, SafetyEvent
@@ -11,6 +11,8 @@ __all__ = [
     "AppSetting",
     "Base",
     "BoChat",
+    "BoItem",
+    "BoStar",
     "Challenge",
     "ChatMessage",
     "ClassMember",

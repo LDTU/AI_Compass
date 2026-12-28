@@ -3,7 +3,7 @@
 import { HOME } from "./device";
 import { auth, type Auth } from "./schemas";
 
-const KEY = "hta.auth";
+export const KEY = "hta.auth";
 /** Buổi vừa học xong và bài đang mở: của riêng một hồ sơ, đổi người dùng thì bỏ. */
 export const DONE = "hta.done";
 export const OPEN = "hta.open";

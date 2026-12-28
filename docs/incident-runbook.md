@@ -16,7 +16,8 @@ Dùng khi nghi dữ liệu của trẻ hoặc gia đình bị lộ, mất, gửi
 |---|---|
 | `JWT_PRIVATE_KEY` | Thay khóa, khởi động lại API. Mọi người phải đăng nhập lại |
 | Khóa LLM/giọng nói, `OPENROUTER_KEY` | Thu hồi ở trang nhà cung cấp, đặt khóa mới. Xem `/admin` có chi phí lạ không |
-| Mật khẩu quản trị viên | Chạy lại `scripts/create_admin.py` với cùng email để đặt mật khẩu mới. Tài khoản này chỉ thấy số liệu chi phí và mức trần |
+| Mật khẩu quản trị viên | Chạy lại `scripts/create_admin.py` với cùng email để đặt mật khẩu mới. Tài khoản này thấy chi phí, tên hiển thị của người lớn, liên hệ đã che, tên lớp, số buổi học của từng bé (không có tên bé); và **khóa được tài khoản**. Đổi mật khẩu xong thì vào hai thẻ Giáo viên, Gia đình xem có ai bị khóa oan không; log ghi `account_locked` |
+| Tài khoản giáo viên lạ, hoặc phụ huynh báo mất máy | Khóa ở `/admin/teachers` hoặc `/admin/families`: phiên đang mở hết hiệu lực ngay |
 | Mật khẩu DB | Đổi mật khẩu `app_owner`, `app_runtime`; đóng cổng DB |
 | `ENC_KEY` | Coi như tên thật và liên hệ đã lộ. Chưa có công cụ mã hóa lại: dừng dịch vụ, mã hóa lại bằng khóa mới trước khi mở |
 | `HMAC_KEY` | Đổi khóa làm mọi tài khoản không đăng nhập được, phải tính lại `login_hmac` từ liên hệ đã giải mã |

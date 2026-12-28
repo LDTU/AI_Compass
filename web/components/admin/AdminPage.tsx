@@ -9,6 +9,7 @@ import { useRole } from "@/lib/use-auth";
 import { Card, Field, Page, Problem } from "../parent/ui";
 import { Button, cx, Notice } from "../ui/ui";
 import { DayChart, Table } from "./DayChart";
+import { Tabs } from "./Tabs";
 
 const RANGES = [7, 30, 90] as const;
 
@@ -19,6 +20,7 @@ export function AdminPage() {
   if (!me) return null;
   return (
     <Page title={t.title} signOut wide>
+      <Tabs at="costs" />
       <Problem error={error} />
       {!data && !error && <p role="status">{t.loading}</p>}
       {data && (

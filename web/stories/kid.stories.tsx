@@ -26,6 +26,17 @@ export const ChinBieuCam: Story = {
   ),
 };
 
+/** Mỗi chỗ một món: đồ nào cũng phải đứng đúng chỗ ở mọi biểu cảm. */
+const OUTFITS = [["mu-len", "kinh-tron", "co-no", "choi-bong"], ["mu-non-la", "kinh-ram", "co-khan", "choi-bong-bay"], ["mu-hoa", "co-ao-choang", "choi-dieu"], ["mu-cu-nhan", "kinh-tron", "co-no"]];
+export const DoCuaBo: Story = {
+  name: "Bơ: đồ mặc",
+  render: () => (
+    <div className="grid grid-cols-3 gap-10 p-8 md:grid-cols-9">
+      {OUTFITS.flatMap((wears, i) => MOODS.map((m) => <Bo key={`${i}${m}`} mood={m} wears={wears} className="w-full overflow-visible" />))}
+    </div>
+  ),
+};
+
 function Talking() {
   const [level, setLevel] = useState(0.5);
   return (

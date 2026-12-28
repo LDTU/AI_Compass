@@ -1,6 +1,7 @@
 "use client";
 
 import { useTalk } from "@/lib/audio";
+import { getAuth } from "@/lib/auth";
 import { useChat } from "@/lib/chat";
 import { Bo, type Mood } from "../bo/Bo";
 
@@ -15,5 +16,5 @@ export function ChatBo({ listening, className }: { listening?: boolean; classNam
   const talking = useTalk((s) => s.talking);
   const level = useTalk((s) => s.level);
   const mood: Mood = problem ? "sleepy" : busy ? "thinking" : stance && (talking || (!listening && STAYS.includes(stance))) ? (AFTER[stance] ?? "talking") : listening ? "listening" : "idle";
-  return <Bo mood={mood} talk={level} className={className} />;
+  return <Bo mood={mood} wears={getAuth()?.profile.wears} talk={level} className={className} />;
 }

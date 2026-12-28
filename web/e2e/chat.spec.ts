@@ -259,6 +259,65 @@ for (const [size, [width, height]] of Object.entries({ phone: [390, 844], wide: 
   });
 }
 
+const account = { user_id: "u1", contact: "ho***@example.com", joined_at: "2026-12-20T03:00:00Z", locked: false };
+const TEACHERS = { total: 2, people: [
+  { ...account, name: "Cô Hoa", classes: [{ name: "4A Hoa Sen", grade: 4, students: 28 }, { name: "4B", grade: 4, students: 3 }], lessons: { published: 2, pending_review: 1 } },
+  { ...account, user_id: "u2", name: "Thầy Nam", contact: "091***78", locked: true, classes: [], lessons: {} }] };
+const PARENTS = { total: 1, people: [
+  { ...account, user_id: "u3", name: "Mẹ Mun", code: "9F3A1C", month_vnd: 142.5, children: [
+    { sessions: 5, last_at: "2026-12-27T12:00:00Z", classes: ["4A Hoa Sen"], agreed: true, deletion_due_at: null },
+    { sessions: 0, last_at: null, classes: [], agreed: false, deletion_due_at: "2027-01-03T12:00:00Z" }] }] };
+
+for (const [size, [width, height]] of Object.entries({ phone: [390, 844], wide: [1280, 900] } as const)) {
+  test(`thẻ giáo viên và gia đình của quản trị viên, ${size}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const { kid } = await family();
+    const asked: unknown[] = [];
+    let locked = false;
+    await page.route("**/v1/admin/people*/**", (r) => {
+      if (r.request().method() === "OPTIONS") return r.fulfill({ status: 204, headers: CORS });
+      locked = r.request().postDataJSON().locked;
+      return r.fulfill({ json: { locked }, headers: CORS });
+    });
+    await page.route("**/v1/admin/people", (r) => {
+      if (r.request().method() === "OPTIONS") return r.fulfill({ status: 204, headers: CORS });
+      const { role, find } = r.request().postDataJSON();
+      asked.push(find);
+      const all = role === "teacher" ? TEACHERS : PARENTS;
+      const people = all.people.map((p, i) => (i ? p : { ...p, locked })).filter((p) => p.name.includes(find));
+      return r.fulfill({ json: { total: people.length, people }, headers: CORS });
+    });
+    await page.route("**/v1/admin/costs*", (r) => r.fulfill({ json: costs, headers: CORS }));
+    await page.addInitScript((auth) => sessionStorage.setItem("hta.auth", JSON.stringify({ ...auth, expires_at: Date.now() + 9e6 })), { ...kid, role: "admin", consents_active: undefined });
+    await page.goto("/admin/");
+    await page.getByRole("link", { name: "Giáo viên" }).click();
+    await expect(page.getByRole("heading", { name: "2 giáo viên" })).toBeVisible();
+    await page.getByText("Cô Hoa").click();
+    await expect(page.getByText("4A Hoa Sen")).toBeVisible();
+    await sound(page);
+    await expect(page).toHaveScreenshot(`admin-teachers-${size}.png`, { fullPage: true });
+    await button(page, "Khóa tài khoản").click();
+    expect(locked).toBe(false); // bấm một lần mới chỉ là hỏi lại
+    await button(page, "Bấm lần nữa để khóa").click();
+    await expect(page.getByText("Đang khóa")).toHaveCount(2);
+    await button(page, "Mở khóa").first().click();
+    await expect(page.getByText("Đang khóa")).toHaveCount(1);
+
+    await page.getByLabel("Tìm tài khoản").fill("Nam");
+    await button(page, "Tìm").click();
+    await expect(page.getByRole("heading", { name: "1 giáo viên" })).toBeVisible();
+    await button(page, "Bỏ tìm").click();
+    await expect(page.getByRole("heading", { name: "2 giáo viên" })).toBeVisible();
+    expect(asked).toContain("Nam");
+
+    await page.getByRole("link", { name: "Gia đình" }).click();
+    await page.getByText("Mẹ Mun").click();
+    await expect(page.getByText(/yêu cầu xóa dữ liệu/)).toBeVisible();
+    await sound(page);
+    await expect(page).toHaveScreenshot(`admin-families-${size}.png`, { fullPage: true });
+  });
+}
+
 test("vai khác không vào được trang chi phí", async ({ page }) => {
   await enter(page, (await family()).kid);
   await page.goto("/admin/");

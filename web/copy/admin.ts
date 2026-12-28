@@ -6,7 +6,8 @@ export const usd = (n: number) => `${new Intl.NumberFormat("vi-VN", { minimumFra
 export const percent = (n: number) => new Intl.NumberFormat("vi-VN", { style: "percent", maximumFractionDigits: n > 0 && n < 0.1 ? 1 : 0 }).format(n);
 
 export const admin = {
-  title: "Chi phí AI",
+  title: "Quản trị",
+  tabs: { costs: "Chi phí AI", teachers: "Giáo viên", families: "Gia đình" },
   range: "Khoảng thời gian",
   days: (n: number) => (n === 1 ? "Hôm nay" : `${n} ngày`),
   loading: "Đang tính chi phí…",
@@ -57,7 +58,7 @@ export const admin = {
   localNote: "Nghe và đọc chạy trên máy chủ này nên không tốn tiền.",
 
   families: "Gia đình dùng nhiều nhất tháng này",
-  familiesNote: "Chỉ có mã, không có tên. Mã giữ nguyên qua các tháng.",
+  familiesNote: "Mã giữ nguyên qua các tháng. Mã của từng gia đình ghi ở thẻ Gia đình.",
   family: "Mã gia đình",
 
   limits: "Mức trần",
@@ -72,4 +73,49 @@ export const admin = {
   save: "Lưu mức trần",
   saved: "Đã lưu",
   needNumber: "Cần một số nguyên hợp lệ",
+} as const;
+
+/** Hai thẻ quản lý tài khoản */
+export const people = {
+  loading: "Đang tải danh sách…",
+  find: "Tìm tài khoản",
+  findHint: "Gõ một phần tên, hoặc đầy đủ email hay số điện thoại.",
+  go: "Tìm",
+  clear: "Bỏ tìm",
+  none: "Không có tài khoản nào khớp.",
+  capped: (shown: number, total: number) => `Đang hiện ${shown} tài khoản mới nhất trong ${total}. Hãy tìm để thấy người khác.`,
+  joined: (on: string) => `Tạo ngày ${on}`,
+  locked: "Đang khóa",
+  lock: "Khóa tài khoản",
+  lockSure: "Bấm lần nữa để khóa",
+  unlock: "Mở khóa",
+  parent: {
+    count: (n: number) => `${n} phụ huynh`,
+    empty: "Chưa có phụ huynh nào tạo tài khoản.",
+    lead: "Biệt danh và lời của bé không hiện ở đây.",
+    lockNote: "Khóa thì phụ huynh bị đăng xuất ngay và không mở được hồ sơ của con. Bé đang học dở vẫn học nốt được, tối đa 3 giờ.",
+    code: (code: string) => `Mã ${code}`,
+    cost: (vnd: string) => `Tiền AI tháng này: ${vnd}`,
+    children: (n: number) => (n ? `${n} bé` : "Chưa thêm con"),
+    sessions: (n: number) => (n ? `${n} buổi học` : "Chưa học buổi nào"),
+    child: (i: number) => `Bé ${i}`,
+    last: (on: string) => `gần nhất ${on}`,
+    classes: (names: string) => `Lớp: ${names}`,
+    noClass: "Chưa vào lớp nào",
+    notAgreed: "Chưa đủ đồng ý nên chưa học được",
+    deleting: (on: string) => `Gia đình yêu cầu xóa dữ liệu, hạn ${on}`,
+  },
+  teacher: {
+    count: (n: number) => `${n} giáo viên`,
+    empty: "Chưa có giáo viên nào tạo tài khoản.",
+    lead: "Ai cũng tự tạo được tài khoản giáo viên. Thấy tài khoản lạ thì khóa lại.",
+    lockNote: "Khóa thì giáo viên bị đăng xuất ngay, các lớp không nhận thêm học sinh. Bài đã giao vẫn còn trong lớp để các em học tiếp.",
+    classes: (n: number) => (n ? `${n} lớp` : "Chưa mở lớp"),
+    students: (n: number) => `${n} học sinh`,
+    lessons: (n: number) => `${n} bài đang dạy`,
+    waiting: (n: number) => `${n} bài chưa xong`,
+    grade: (n: number) => `Lớp ${n}`,
+    noLessons: "Chưa soạn bài nào từ tài liệu",
+    lessonsTitle: "Bài từ tài liệu",
+  },
 } as const;

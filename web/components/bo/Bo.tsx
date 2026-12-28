@@ -26,7 +26,10 @@ const LOOKS: Record<Mood, Look> = {
 const stroke = { stroke: "var(--color-bo-800)", strokeWidth: 5, strokeLinecap: "round", strokeLinejoin: "round" } as const;
 const ink = { stroke: "var(--color-ink)", strokeWidth: 4.5, strokeLinecap: "round", strokeLinejoin: "round", fill: "none" } as const;
 
-export function Bo({ mood = "idle", talk = 0, still = false, className }: { mood?: Mood; talk?: number; still?: boolean; className?: string }) {
+/** Một món đồ, hình ở public/bo.svg: đặt ngoài JS vì /learn đã sát trần. Lớp nào không có thì không vẽ gì. */
+export const Wear = ({ code, back }: { code: string; back?: boolean }) => <use href={`/bo.svg#${code}${back ? "-sau" : ""}`} />;
+
+export function Bo({ mood = "idle", talk = 0, still = false, wears = [], className }: { mood?: Mood; talk?: number; still?: boolean; wears?: string[]; className?: string }) {
   const look = LOOKS[mood];
   const inFront = mood === "thinking" || mood === "proud"; // tay chống cằm, chống hông
   return (
@@ -37,18 +40,20 @@ export function Bo({ mood = "idle", talk = 0, still = false, className }: { mood
         <path d="M96 262v14M144 262v14" {...stroke} strokeWidth={13} />
         <path d="M96 262v13M144 262v13" stroke="var(--color-bo-500)" strokeWidth={6} strokeLinecap="round" />
         <g transform={`rotate(${look.tilt ?? 0} 120 250)`}>
+          {wears.map((w) => <Wear key={w} code={w} back />)}
           {!inFront && <Arm d={look.left} side="l" />}
           {!inFront && <Arm d={look.right} side="r" />}
           {/* vỏ và thịt quả */}
           <path d="M120 12c28 0 44 27 54 64 11 41 42 62 42 110 0 50-42 80-96 80s-96-30-96-80c0-48 31-69 42-110 10-37 26-64 54-64Z" fill="var(--color-bo-500)" {...stroke} />
           <path d="M120 27c20 0 32 22 41 55 12 44 40 62 40 104 0 41-35 66-81 66s-81-25-81-66c0-42 28-60 40-104 9-33 21-55 41-55Z" fill="var(--color-bo-flesh)" />
-          <Pencil />
+          {!wears.some((w) => w.startsWith("mu")) && <Pencil />}
           <Seed mood={mood} still={still} />
           <ellipse cx="78" cy="131" rx="8" ry="5" fill="var(--color-seed-300)" opacity=".5" />
           <ellipse cx="162" cy="131" rx="8" ry="5" fill="var(--color-seed-300)" opacity=".5" />
           <Brows at={look.brows} />
           <EyePair kind={look.eyes} blink={!still && look.eyes === "open" && mood !== "detective"} />
           <MouthShape kind={look.mouth} talk={talk} />
+          {wears.map((w) => <Wear key={w} code={w} />)}
           {inFront && <Arm d={look.left} side="l" />}
           {inFront && <Arm d={look.right} side="r" />}
           {mood === "detective" && <Magnifier />}

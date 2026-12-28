@@ -29,7 +29,7 @@ from app.engine.turn_engine import STT_MIN_CONFIDENCE
 from app.engine.types import KnowledgeCard
 from app.models import AiStudent, BoChat, ChatMessage, KnowledgeCardRow, KnowledgeRow, LlmUsage, SafetyEvent, User
 from app.services import knowledge, limits, views
-from app.services.access import active_scopes, pending_deletion
+from app.services.access import active_scopes, require_ready
 from app.services.analyzer_worker import family_of
 from app.services.container import Container
 from app.services.state import LOCK_EXPIRES_S, now
@@ -56,13 +56,7 @@ class Saying:
 async def _student(db: AsyncSession, app: Container, student_id: UUID, *, voice: bool = False) -> User:
     if not (app.settings.chat_ready and (await limits.load(db, app.settings)).chat_enabled):
         raise ApiError("CHAT_CLOSED")
-    scopes = await active_scopes(db, student_id, app.settings.policy_version)
-    for scope in ["app_use", *(["voice_stt"] if voice else [])]:
-        if scope not in scopes:
-            reason = "policy_updated" if scope in await active_scopes(db, student_id) else "missing"
-            raise ApiError("CONSENT_REQUIRED", {"scope": scope, "reason": reason})
-    if pending := await pending_deletion(db, student_id):
-        raise ApiError("DELETION_PENDING", {"due_at": pending.due_at.isoformat()})
+    await require_ready(db, app.settings.policy_version, student_id, voice=voice)
     return await db.get_one(User, student_id)
 
 

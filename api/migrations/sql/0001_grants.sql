@@ -15,3 +15,5 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON source_documents, content_drafts TO app_
 GRANT SELECT, INSERT, UPDATE ON bo_chats, chat_messages, app_settings TO app_runtime;
 GRANT SELECT, INSERT, UPDATE, DELETE ON bo_knowledge TO app_runtime;   -- bé cho Bơ quên một điều đã kể
 GRANT SELECT, INSERT ON draft_reports TO app_runtime;
+GRANT SELECT, INSERT ON bo_stars TO app_runtime;
+GRANT SELECT, INSERT, UPDATE ON bo_items TO app_runtime;

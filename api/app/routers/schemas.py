@@ -180,6 +180,23 @@ class ChatBody(Body):
     note_id: UUID | None = None  # bé bấm hỏi đúng một điều trong vở của Bơ
 
 
+class BuyBody(Body):
+    item: Annotated[str, StringConstraints(max_length=40)]
+
+
+class WearBody(Body):
+    worn: bool
+
+
+class FindPeopleBody(Body):
+    role: Literal["teacher", "parent"]
+    find: Annotated[str, StringConstraints(strip_whitespace=True, max_length=120)] = ""
+
+
+class LockBody(Body):
+    locked: bool
+
+
 class LimitsBody(Body):
     """Mục nào không gửi thì giữ nguyên."""
 

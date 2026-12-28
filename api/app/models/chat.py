@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import DateTime, FetchedValue, ForeignKey, Integer, SmallInteger, Text, cast
+from sqlalchemy import Boolean, DateTime, FetchedValue, ForeignKey, Integer, SmallInteger, Text, cast
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import UUID as PgUUID
 from sqlalchemy.orm import Mapped, deferred, mapped_column
@@ -57,6 +57,26 @@ class BoChat(Base):
     standing_json: Mapped[Any | None] = mapped_column(JSONB(none_as_null=True))
     turn_lock_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=FetchedValue())
+
+
+class BoStar(Base):
+    __tablename__ = "bo_stars"
+
+    ai_student_id: Mapped[UUID] = mapped_column(PgUUID(as_uuid=True), ForeignKey("ai_students.id"), primary_key=True)
+    reason: Mapped[str] = mapped_column(Text, primary_key=True)
+    amount: Mapped[int] = mapped_column(SmallInteger)
+    session_id: Mapped[UUID | None] = mapped_column(PgUUID(as_uuid=True), ForeignKey("sessions.id"))
+    earned_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=FetchedValue())
+
+
+class BoItem(Base):
+    __tablename__ = "bo_items"
+
+    ai_student_id: Mapped[UUID] = mapped_column(PgUUID(as_uuid=True), ForeignKey("ai_students.id"), primary_key=True)
+    item: Mapped[str] = mapped_column(Text, primary_key=True)
+    price: Mapped[int] = mapped_column(SmallInteger)
+    worn: Mapped[bool] = mapped_column(Boolean, server_default=FetchedValue())
+    bought_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=FetchedValue())
 
 
 class ChatMessage(Base):

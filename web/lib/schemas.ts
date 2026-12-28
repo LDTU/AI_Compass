@@ -93,6 +93,7 @@ export const summary = z.object({
   ai_lesson: z.nullable(z.extend(spoken, { code: z.string() })),
   quiz: z.object({ bo_correct: z.number(), total: z.number() }),
   exam,
+  stars: z.optional(z.nullable(z.number())),
   /** Chỉ phiên trình diễn mới có */
   demo_radar: z.nullable(z.array(radarSpot)),
 });
@@ -179,7 +180,8 @@ export const auth = z.object({
   access_token: z.string(),
   expires_in: z.number(),
   role: z.enum(["parent", "teacher", "student", "admin"]),
-  profile: z.object({ user_id: z.string(), nickname: z.string() }),
+  /** `wears`: đồ Bơ đang mặc, chỉ hồ sơ bé mới có */
+  profile: z.object({ user_id: z.string(), nickname: z.string(), wears: z.optional(z.array(z.string())) }),
   consents_active: z.optional(z.array(z.string())),
 });
 export type Auth = z.infer<typeof auth>;

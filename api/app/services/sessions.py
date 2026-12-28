@@ -40,7 +40,7 @@ from app.models import (
 from app.reporting.radar import session_radar
 from app.reporting.reporter import TEMPLATE_VERSION
 from app.services import analyzer_worker as worker
-from app.services import limits, progress, views
+from app.services import corner, limits, progress, views
 from app.services.access import active_consents, lesson_owners, require_consent
 from app.services.container import Container
 from app.services.state import (
@@ -159,6 +159,8 @@ async def create(
             if not app.settings.demo_mode:
                 raise ApiError("FEATURE_DISABLED")
             s.is_demo = True
+        else:
+            await corner.collect(db, student_id, ai.id)  # sao của việc cũ không tính vào buổi này
         db.add(s)
         await db.flush()
         await db.refresh(s)
@@ -270,7 +272,7 @@ def _close(s: LearningSession, state: State, reason: str) -> None:
 
 
 async def get(app: Container, student_id: UUID, session_id: UUID) -> dict[str, Any]:
-    async with app.sessionmaker() as db:
+    async with app.sessionmaker.begin() as db:
         await require_consent(db, student_id)
         s = await owned_session(db, session_id, student_id)
         return await describe(db, app, s, resumed=False)
@@ -320,7 +322,7 @@ async def describe(
     if attempt and attempt.card_shown_at and s.phase_step in (Step.QUIZ_CARD, Step.QUIZ_REPAIR):
         out["truth_card"] = _attempt_card(snap, attempt)
     if s.state == State.SUMMARY:
-        out["summary"] = await _summary(db, app, snap)
+        out["summary"] = await _summary(db, app, snap) | {"stars": await corner.session_stars(db, s)}
     return out
 
 
@@ -738,7 +740,9 @@ async def end(
             "resume_expires_at": s.resume_expires_at.isoformat()
             if s.state == State.PAUSED and s.resume_expires_at
             else None,
-            "summary": await _summary(db, app, snap) if s.state == State.SUMMARY else None,
+            "summary": await _summary(db, app, snap) | {"stars": await corner.session_stars(db, s)}
+            if s.state == State.SUMMARY
+            else None,
             "report": {"report_id": str(report.id), "status": report.status} if report else None,
         }
     if ended:

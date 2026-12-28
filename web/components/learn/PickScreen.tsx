@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { pick } from "@/copy/pick";
 import { vi } from "@/copy/vi";
 import { ApiError, DEMO, get } from "@/lib/api";
 import { unlockAudio } from "@/lib/audio";
@@ -19,7 +20,7 @@ import { StaticBar } from "./FractionBar";
 import { NoteBadge } from "./Notebook";
 import { CardPage } from "./TruthCard";
 
-const t = vi.pick;
+const t = pick;
 /** Hình nhỏ gợi nội dung từng bài: đọc là hiểu ngay bài nói về gì. */
 const PICTURE: Record<string, [number, number][]> = {
   "khai-niem-phan-so": [[3, 4]],
@@ -29,6 +30,8 @@ const PICTURE: Record<string, [number, number][]> = {
   "phep-cong-phan-so": [[2, 5], [3, 5]],
   "phep-tru-phan-so": [[5, 6], [3, 6]],
 };
+
+const DOOR = "flex items-center gap-4 rounded-card border-[3px] border-ink p-4 shadow-press active:translate-y-1 active:shadow-none";
 
 export function PickScreen() {
   const auth = useRole("student");
@@ -84,17 +87,22 @@ export function PickScreen() {
     <main className="paper-grid min-h-dvh px-4 py-6 text-kid">
       <div className="mx-auto flex max-w-3xl flex-col gap-6">
         <header className="flex items-end gap-4">
-          <Bo mood="talking" className="h-32 shrink-0 sm:h-44" />
+          <Bo mood="talking" wears={auth.profile.wears} className="h-32 shrink-0 sm:h-44" />
           <div className="mb-3 rounded-bubble rounded-bl-tail bg-bo-100 px-5 py-3">
             <p className="font-semibold">{t.hello(auth.profile.nickname)}</p>
             <h1 className="text-2xl sm:text-3xl">{t.title}</h1>
-            {level > 1 && <p className="mt-1 flex items-center gap-1.5 font-bold text-bo-800"><Icon name="star" className="size-5" /> {vi.exam.level(level, vi.exam.levels[level - 1] ?? vi.exam.levels.at(-1)!)}</p>}
           </div>
         </header>
-        <Link href="/chat/" onClick={unlockAudio} className="flex items-center gap-4 rounded-card border-[3px] border-ink bg-bo-600 p-4 text-white shadow-press active:translate-y-1 active:shadow-none">
-          <Icon name="phone" className="size-9" />
-          <span><strong className="block font-display text-2xl leading-tight">{t.chat}</strong>{t.chatBody}</span>
-        </Link>
+        <nav className="grid gap-4 sm:grid-cols-2">
+          <Link href="/chat/" onClick={unlockAudio} className={`${DOOR} bg-bo-600 text-white`}>
+            <Icon name="phone" className="size-9" />
+            <span><strong className="block font-display text-2xl leading-tight">{t.chat}</strong>{t.chatBody}</span>
+          </Link>
+          <Link href="/corner/" className={`${DOOR} bg-white`}>
+            <Icon name="star" className="size-9 text-seed-600" />
+            <span><strong className="block font-display text-2xl leading-tight">{t.corner}</strong>{vi.exam.level(level, vi.exam.levels[level - 1] ?? vi.exam.levels.at(-1)!)}</span>
+          </Link>
+        </nav>
         {!mine.length && draft}
         {(problem || isError) && (
           <Notice tone="warn">

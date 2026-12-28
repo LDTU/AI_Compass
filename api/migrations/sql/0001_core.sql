@@ -584,3 +584,23 @@ CREATE TABLE app_settings (
   updated_by UUID REFERENCES users(id) ON DELETE SET NULL,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Sao và đồ của Bơ (§11.4.9). Mỗi việc học một dòng nên không phát sao hai lần; số sao còn lại = tổng `amount` - tổng `price`
+CREATE TABLE bo_stars (
+  ai_student_id UUID NOT NULL REFERENCES ai_students(id) ON DELETE CASCADE,
+  reason        TEXT NOT NULL CHECK (reason ~ '^(ku|keep|catch|pass):' AND char_length(reason) <= 200),  -- mã nội dung, không có lời bé
+  amount        SMALLINT NOT NULL CHECK (amount > 0),
+  session_id    UUID REFERENCES sessions(id) ON DELETE SET NULL,   -- buổi học vừa mang sao về; NULL = nhờ ôn lúc trò chuyện
+  earned_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (ai_student_id, reason)
+);
+
+CREATE TABLE bo_items (
+  ai_student_id UUID NOT NULL REFERENCES ai_students(id) ON DELETE CASCADE,
+  item          TEXT NOT NULL CHECK (item ~ '^(mu|kinh|co|choi)-[a-z-]{1,30}$'),
+  price         SMALLINT NOT NULL CHECK (price >= 0),              -- giá lúc đổi: sau này đổi giá thì sao cũ không lệch
+  worn          BOOLEAN NOT NULL DEFAULT false,
+  bought_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (ai_student_id, item)
+);
+CREATE UNIQUE INDEX uq_bo_items_worn ON bo_items (ai_student_id, split_part(item, '-', 1)) WHERE worn;  -- mỗi chỗ một món

@@ -154,9 +154,10 @@ async def class_radar(app: Container, teacher_id: UUID, class_id: UUID) -> dict[
 async def find(db: AsyncSession, invite_code: str) -> tuple[SchoolClass, str]:
     """(lớp, tên người nhận)."""
     row = await db.scalar(select(SchoolClass).where(SchoolClass.invite_code == invite_code.strip().upper()))
-    if row is None:
+    teacher = await db.get_one(User, row.teacher_id) if row else None
+    if row is None or teacher is None or teacher.status != "active":  # giáo viên bị khóa thì lớp không nhận thêm em nào
         raise ApiError("NOT_FOUND", {"field": "invite_code"})
-    return row, _recipient(await db.get_one(User, row.teacher_id), row)
+    return row, _recipient(teacher, row)
 
 
 async def lookup(app: Container, invite_code: str) -> dict[str, Any]:

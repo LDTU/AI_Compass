@@ -1,4 +1,4 @@
-/** Sáu màn của bé trên ba cỡ máy, dữ liệu cố định: hồi quy hình ảnh, a11y, kích thước chạm (§14.3, §14.9). */
+/** Các màn của bé trên ba cỡ máy, dữ liệu cố định: hồi quy hình ảnh, a11y, kích thước chạm (§14.3, §14.9). */
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { button, enter, family, signIn } from "./helpers";
@@ -25,18 +25,34 @@ const SESSIONS = {
   card: { ...base, state: "CHALLENGE", phase_step: "TRUTH_CARD", truth_card: card, bo_lines: [{ text: "Ồ, Thẻ Sự Thật hiện ra rồi! Bạn nhỏ đọc giúp Bơ với!" }] },
   quiz: { ...base, state: "QUIZ", phase_step: "QUIZ_VERIFY", quiz: { items: [item, { ...item, item_id: "q2", position: 2 }] }, bo_lines: [{ text: item.bo_answer.explanation }] },
 };
-const done = { concept: "So sánh phân số", nickname: "Mèo Mun", summary: { ...summary, quiz: { bo_correct: 2, total: 2 }, exam: { passed: true, can_retake: false, bo_level: 2, level_up: true } } };
+const done = { concept: "So sánh phân số", nickname: "Mèo Mun", summary: { ...summary, quiz: { bo_correct: 2, total: 2 }, exam: { passed: true, can_retake: false, bo_level: 2, level_up: true }, stars: 45 } };
 const topics = { bo_level: 2, assigned: [], topics: [{ code: "t", name: "Phân số", is_draft: true, from_teacher: false, concepts: [["khai-niem-phan-so", "Khái niệm phân số", "bo_da_hieu"], ["so-sanh-phan-so", "So sánh phân số", "dang_mo"], ["phan-so-bang-nhau-rut-gon", "Phân số bằng nhau và rút gọn", "chua_hoc"], ["quy-dong-mau-so", "Quy đồng mẫu số", "chua_hoc"], ["phep-cong-phan-so", "Phép cộng phân số", "chua_hoc"], ["phep-tru-phan-so", "Phép trừ phân số", "chua_hoc"]].map(([code, name, practice_level], order) => ({ code, name, practice_level, order, available: true, passed: order === 0 })) }] };
+
+const PRICES = { "mu-len": 20, "mu-non-la": 30, "mu-hoa": 40, "mu-cu-nhan": 80, "kinh-tron": 20, "kinh-ram": 45, "co-no": 15, "co-khan": 25, "co-ao-choang": 70, "choi-bong": 15, "choi-bong-bay": 25, "choi-dieu": 50 };
+const corner = {
+  level: 3, stars: 32,
+  knowledge: { total: 11, sure: 7, fuzzy: 3, forgotten: 1, told: 2 },
+  lessons: [["so-sanh-phan-so", "So sánh phân số", 3, 3, true], ["phan-so-bang-nhau-rut-gon", "Phân số bằng nhau và rút gọn", 4, 4, true], ["quy-dong-mau-so", "Quy đồng mẫu số", 2, 4, false]].map(([code, name, learned, total, passed]) => ({ code, name, learned, total, passed })),
+  counts: { passed: 2, caught: 2, sessions: 4, reviews: 5 },
+  items: Object.entries(PRICES).map(([code, price]) => ({ code, price, slot: code.split("-")[0], owned: ["mu-non-la", "co-khan", "choi-bong", "co-no"].includes(code), worn: ["mu-non-la", "co-khan", "choi-bong"].includes(code) })),
+  earning: { learned: 5, kept: 2, caught: 10, passed: 20 },
+};
 
 async function show(page: Page, name: string): Promise<void> {
   const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*" };
   await page.route("**/v1/topics*", (r) => r.fulfill({ json: topics, headers: cors }));
   await page.route("**/v1/sessions", (r) => r.fulfill({ json: SESSIONS[name as keyof typeof SESSIONS], headers: cors }));
+  await page.route("**/v1/bo", (r) => r.fulfill({ json: corner, headers: cors }));
   await page.clock.install();
   await page.emulateMedia({ reducedMotion: "reduce" });
   await enter(page, kid);
   await button(page, /So sánh phân số/).waitFor();
   if (name === "pick") return;
+  if (name === "corner") {
+    await page.getByRole("link", { name: /Góc của Bơ/ }).click();
+    await page.getByText("Bơ biết 11 điều").waitFor();
+    return;
+  }
   if (name === "done") {
     await page.evaluate((d) => sessionStorage.setItem("hta.done", JSON.stringify(d)), done);
     await page.goto("/done/");
@@ -62,7 +78,7 @@ const SIZES = { phone: [360, 800], tablet: [768, 1024], wide: [1024, 768] } as c
 for (const [size, [width, height]] of Object.entries(SIZES)) {
   test.describe(size, () => {
     test.use({ viewport: { width, height } });
-    for (const name of ["pick", "teach", "choices", "challenge", "work", "card", "quiz", "result", "done"]) {
+    for (const name of ["pick", "teach", "choices", "challenge", "work", "card", "quiz", "result", "done", "corner"]) {
       test(`${name}: hình, a11y, chạm`, async ({ page }) => {
         await show(page, name);
         await page.evaluate(() => document.fonts.ready);
@@ -75,7 +91,7 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
         expect(small).toEqual([]);
         expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
         expect(await smallText(page), "chữ dưới 18 px").toEqual([]);
-        await expect(page).toHaveScreenshot(`${name}-${size}.png`);
+        await expect(page).toHaveScreenshot(`${name}-${size}.png`, { fullPage: name === "corner" });
       });
     }
   });

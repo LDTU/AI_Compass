@@ -26,7 +26,7 @@ from app.models import (
     User,
 )
 from app.reporting.reporter import CHAT_NOTICE
-from app.services import classes
+from app.services import classes, corner
 from app.services.access import active_scopes, pending_deletion, require_guardian
 from app.services.container import Container
 from app.services.state import now
@@ -89,6 +89,8 @@ async def unlock(app: Container, parent_id: UUID, password: str) -> dict[str, An
 
 async def _with_password(app: Container, user: User | None, password: str, remember: bool) -> dict[str, Any]:
     ok = await app.security.verify_password(password, user.password_hash if user else None)
+    if ok and user and user.status == "disabled":
+        raise ApiError("ACCOUNT_LOCKED")  # chỉ nói khi mật khẩu đúng, để người lạ không dò được tài khoản nào có thật
     if not ok or user is None or user.status != "active":
         raise ApiError("INVALID_CREDENTIALS")
     return _token(app, user, {}, remember)
@@ -101,9 +103,10 @@ async def child_login(app: Container, parent_id: UUID, student_id: UUID, pin: st
             raise ApiError("NOT_FOUND")
         scopes = await active_scopes(db, student_id, app.settings.policy_version)
         grade = await _grade(db, student_id)
+        wears = await corner.wearing(db, student_id)
     if child.pin_hash and not await app.security.verify_password(pin or "", child.pin_hash):
         raise ApiError("INVALID_CREDENTIALS", {"field": "pin"})
-    return {**_token(app, child, {"grade": grade}), "consents_active": sorted(scopes)}
+    return {**_token(app, child, {"grade": grade, "wears": wears}), "consents_active": sorted(scopes)}
 
 
 async def _grade(db: AsyncSession, student_id: UUID) -> int:

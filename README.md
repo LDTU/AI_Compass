@@ -31,6 +31,10 @@ Mở <http://localhost:3000>, tạo tài khoản phụ huynh, thêm hồ sơ con
 
 **Giáo viên:** chọn vai Giáo viên khi tạo tài khoản (ai cũng tự chọn được, ứng dụng không xác minh), tạo lớp rồi gửi link mời cho gia đình. Phụ huynh mở link hoặc bấm **Vào lớp bằng mã** ở trang gia đình. Vào lớp chỉ cho giáo viên thấy biệt danh của bé; tiến độ học cần bố mẹ và bé đồng ý riêng.
 
+## Góc của Bơ
+
+Ở màn chọn bài, bé bấm **Góc của Bơ** để xem cấp của Bơ, tổng số điều Bơ đã học, và đổi sao lấy đồ cho Bơ mặc. Sao chỉ có khi học thật: Bơ hiểu đúng phần mới, bé bắt được lỗi và nói vì sao, Bơ thi đỗ, hoặc ôn lại hôm khác ([luật đầy đủ](docs/HOC-TRO-AI-PROJECT-v2.3.md), mục 11.4.9). Thêm món mới: khai mã và giá ở `api/app/engine/rewards.py`, vẽ ở `web/public/bo.svg`, đặt tên ở `web/copy/corner.ts`.
+
 ## Trò chuyện với Bơ và trang chi phí
 
 Ở màn chọn bài, bé bấm **Trò chuyện với Bơ** để đố bài cũ, kể thêm điều mới, nhắn tin hoặc gọi. Bơ quên dần khi lâu không ôn, và chỉ chịu nhận sai khi bé nói được sai ở đâu ([cách hoạt động](docs/HOC-TRO-AI-PROJECT-v2.3.md), mục 11.10). Không có khóa thì Bơ trả lời bằng câu giả lập; dùng model thật thì lấy khóa ở [OpenRouter](https://openrouter.ai/keys) và đặt trong `.env`:
@@ -42,7 +46,7 @@ CHAT_MODEL=deepseek/deepseek-v4.1-flash-1214
 
 Đo ngày 28/12/2026: khoảng 1,4–2đ một lượt, Bơ đáp sau 1–2 giây. Đổi model thì sửa cả `CHAT_PRICE_*`. Nên đặt thêm hạn mức ngay trên trang khóa của OpenRouter.
 
-**Quản trị viên** xem token, chi phí và đổi mức trần ở `/admin`. Trang đăng ký không tạo được tài khoản này; tạo bằng lệnh (hỏi mật khẩu lúc chạy, chạy lại để đổi mật khẩu; thêm `--mat-khau-ngan` nếu muốn mật khẩu dưới 12 ký tự):
+**Quản trị viên** xem token, chi phí, đổi mức trần và quản lý tài khoản giáo viên, gia đình (xem, tìm, khóa) ở `/admin`. Trang đăng ký không tạo được tài khoản này; tạo bằng lệnh (hỏi mật khẩu lúc chạy, chạy lại để đổi mật khẩu; thêm `--mat-khau-ngan` nếu muốn mật khẩu dưới 12 ký tự):
 
 ```bash
 docker compose run --rm migrate python ../scripts/create_admin.py <tên đăng nhập>

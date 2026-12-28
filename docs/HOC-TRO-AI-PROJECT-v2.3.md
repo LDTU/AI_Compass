@@ -161,7 +161,7 @@ MVP chỉ được coi là xong khi có đủ **6 bằng chứng** sau, không p
 5. **Pilot 2 vòng** với Pre/Post-test 5 câu Phân số; báo cáo bằng **số đếm**, không lạm dụng %.
 6. **≥ 1–2 LOI** từ giáo viên/trung tâm + bộ số liệu pilot trung thực.
 
-**Không nằm trong MVP:** app riêng cho từng vai, Teacher Dashboard UI, thanh toán trong app, telephony, Vision camera, Redis, đa môn, đấu trường, trang phục Bơ. *(Trò chuyện với Bơ và trang chi phí cho quản trị viên được thêm sau MVP, §11.10.)*
+**Không nằm trong MVP:** app riêng cho từng vai, Teacher Dashboard UI, thanh toán trong app, telephony, Vision camera, Redis, đa môn, đấu trường. *(Thêm sau MVP: trò chuyện với Bơ và trang quản trị, §11.10; Góc của Bơ với đồ đổi bằng sao, §11.4.9.)*
 
 ### 1.5. Quyết định concept (v2.2)
 
@@ -397,7 +397,7 @@ Một phiên = **1 khái niệm sâu + 1 câu ôn bài bé đã dạy trước �
 
 | Vai | P0 — bắt buộc có | P1 — làm sau khi lõi xanh | Cắt khỏi MVP | Tiêu chí nghiệm thu P0 |
 |---|---|---|---|---|
-| **Học sinh** | Dạy Bơ bằng text + Voice PTT (có cổng chặn Tuần 2); Bí kíp mật, Lắp thẻ; Não của Bơ 1 panel; Bắt lỗi AI có báo trước (chấm vở) + Thẻ Sự Thật tĩnh; thang cứu trợ 3 nấc; Quiz tất định, thi lại, lên cấp | Widget thanh phân số (tự lên P0 nếu STT trượt cổng); câu đệm TTS cache mở rộng | Vision đọc chữ viết tay; đấu trường lớp; trang phục Bơ; nhận diện cảm xúc | 1 phiên 5–8 phút chạy trọn 1 khái niệm, không cần người lớn nhắc |
+| **Học sinh** | Dạy Bơ bằng text + Voice PTT (có cổng chặn Tuần 2); Bí kíp mật, Lắp thẻ; Não của Bơ 1 panel; Bắt lỗi AI có báo trước (chấm vở) + Thẻ Sự Thật tĩnh; thang cứu trợ 3 nấc; Quiz tất định, thi lại, lên cấp | Widget thanh phân số (tự lên P0 nếu STT trượt cổng); câu đệm TTS cache mở rộng | Vision đọc chữ viết tay; đấu trường lớp; nhận diện cảm xúc *(đồ của Bơ: thêm sau MVP, §11.4.9)* | 1 phiên 5–8 phút chạy trọn 1 khái niệm, không cần người lớn nhắc |
 | **Phụ huynh** | Consent trước buổi đầu; Báo cáo văn bản sau phiên (tín hiệu theo khái niệm, radar chỗ hay nhầm, gợi ý ôn) | Voice Note 60s on-demand từ template, không lưu file | Telephony 2 chiều; chẩn đoán tâm lý | Báo cáo đọc hiểu trong ≤ 60 giây, không có khẳng định quá mức |
 | **Giáo viên champion** | Tạo lớp, mời học sinh, giao bài, xem tiến độ các em có consent (§11.8.5); Script xuất CSV/Google Sheet read-only | Radar của lớp: chỉ số đếm, không tên, không lời bé (§11.8.4) | Teacher Dashboard đầy đủ (biểu đồ, so sánh, nhận xét từng em); LMS; upload giáo án PDF ở GĐ1 | CSV đúng học sinh đã consent, đúng `content_version`, mở được bằng Google Sheet |
 
@@ -948,11 +948,11 @@ flowchart LR
     CHAT["Trò chuyện với Bơ<br/>(top-k → 1 call LLM → decide bằng code)"]
   end
 
-  subgraph DATA["PostgreSQL 16 + pgvector (Khối A 24 bảng · trò chuyện 4 bảng · GĐ2–3: Khối B 4 bảng)"]
+  subgraph DATA["PostgreSQL 16 + pgvector (Khối A 24 bảng · trò chuyện 4 bảng · Góc của Bơ 2 bảng · GĐ2–3: Khối B 4 bảng)"]
     STATIC[("Kho tĩnh có content_version<br/>(knowledge_units · misconceptions · knowledge_cards · quiz_items)")]
     RUNTIME[("Dữ liệu phiên MVP<br/>(sessions · turns · student_memory_items · llm_usage)")]
     DRAFT[("source_documents, content_drafts<br/>(cách ly: buổi học không đọc)")]
-    KNOW[("Kho tri thức của Bơ<br/>(bo_knowledge + vector · bo_chats · chat_messages)")]
+    KNOW[("Kho tri thức của Bơ<br/>(bo_knowledge + vector · bo_chats · chat_messages · bo_stars · bo_items)")]
   end
 
   subgraph EXT["Nhà cung cấp ngoài (zero-retention)"]
@@ -1012,6 +1012,7 @@ flowchart LR
 | `engine/quiz_engine.py` | Chọn câu hỏi và chốt đáp án của Bơ, 100% tất định (trả JSON thường) | Không (MVP dùng template trích `evidence_quote`) | < 5ms |
 | `engine/reporter.py` | Báo cáo text template (P0), Voice Note template (P1), CSV script | Không (MVP bỏ Grader LLM async) | Async |
 | `jobs/post_session.py` | Tổng hợp `reports` từ dữ liệu có cấu trúc (không gọi LLM) | Không | Async, ≤ 5s |
+| `engine/rewards.py` | Sao kiếm được từ việc học, danh mục đồ của Bơ (§11.4.9) | Không (hàm thuần, `services/corner.py` ghi sổ) | < 1ms |
 | `engine/bo_chat.py`, `engine/recall.py` | Trò chuyện (§11.10): quyết định Bơ biết, giữ ý hay nhận sai; mức độ thuộc theo ngày | Không (hàm thuần; `services/chat.py` gọi 1 lần mỗi lượt) | < 5ms |
 | `core/embedder.py`, `services/knowledge.py` | Kho tri thức của Bơ: đổi câu thành vector ngay trên máy chủ, tìm top-5 | Không | khoảng 30ms mỗi câu |
 | `content/audit.py` | Kiểm toán nội dung (schema + `Fraction`) cho seed YAML và `content_drafts` | Không | Offline, và mỗi lần lưu bản nháp |
@@ -1887,8 +1888,29 @@ Bé dạy sai thì Bơ không chê và không giảng. Mỗi lần bé dạy sai
 - **Kết quả thi** hiện khi vào `SUMMARY`: *"Bơ thi đỗ rồi!"* khi mọi câu của bài hôm nay đều đúng (câu ôn không tính), ngược lại *"Bơ cần thi lại"*. Người thi là Bơ; không chữ nào nói bé trượt.
 - **Thi lại** (`POST /retake`): với mỗi câu Bơ làm sai mà bé đã dạy lại đúng phần đó, lấy một câu **chưa ra** chỉ hỏi KU đó. Tối đa 2 câu, một vòng mỗi buổi. Ký ức được chụp lại, nên Bơ làm đúng nhờ chính điều bé vừa sửa. Bé chưa dạy lại được thì không có nút thi lại, chỉ có lời hẹn buổi sau.
 - **Lên cấp:** cấp của Bơ = 1 + số bài đã thi đỗ ít nhất một lần ở buổi thật. Đỗ rồi thì không mất, Bơ không bao giờ tụt cấp. Tính từ `quiz_attempts`, không có cột riêng. Mỗi bài đã đỗ có nhãn *"Bơ đã thi đỗ"* ở màn chọn bài.
-- Không điểm số, không chuỗi ngày, không so với bạn khác. Cấp thuộc về **Bơ**, và chỉ tăng nhờ bé dạy.
+- Không chấm điểm bé, không chuỗi ngày, không so với bạn khác. Sao để đổi đồ cho Bơ là chuyện khác, xem §11.4.9. Cấp thuộc về **Bơ**, và chỉ tăng nhờ bé dạy.
 - Phiên trình diễn cho thấy đủ hiệu ứng lên cấp nhưng không ghi vào cấp thật.
+
+#### 11.4.9. Góc của Bơ: sao, đồ và điều Bơ đã học
+
+Bé mở **Góc của Bơ** từ màn chọn bài hoặc màn tổng kết để thấy Bơ lớn lên nhờ mình: cấp, tổng số điều Bơ biết (nhớ rõ, mang máng, gần quên), từng bài Bơ hiểu mấy phần, bốn con số (buổi dạy, bài thi đỗ, lỗi bắt được, lần ôn), và tủ đồ đổi bằng sao.
+
+**Sao chỉ tới từ việc học mà code tự xác nhận được**, mỗi việc một lần (`engine/rewards.py`):
+
+| Việc | Sao | `bo_stars.reason` | Lấy từ |
+|---|---:|---|---|
+| Bơ hiểu đúng một phần mới | 5 | `ku:<bài>/<phần>` | `student_memory_items` là `taught_correct` |
+| Ôn lại hôm khác, Bơ nhớ lâu hơn một mức (4, 8, 16, 32, 60 ngày) | 2 | `keep:<bài>/<phần>:<số ngày>` | `bo_knowledge.stability_days` (§11.10.3) |
+| Bắt được lỗi của Bơ **và nói được vì sao** | 10 | `catch:<bài>/<lỗi>` | `challenges.caught_level = 'caught_and_explained'` |
+| Bơ thi đỗ một bài lần đầu | 20 | `pass:<bài>` | như lên cấp (§11.4.8) |
+
+- **Không có sao** cho nút "Bơ đúng / Bơ sai" (`kid_verification_signal`), cho điều bé tự kể lúc trò chuyện, cho phiên trình diễn, cho việc mở app hằng ngày. Thưởng những việc bấm bừa cũng được thì bé học cách bấm bừa.
+- Sao đã có thì không mất, kể cả khi bé bảo Bơ quên. Dạy lại phần đó không được sao lần hai, nên không cày được. Bài ra bản mới cũng vậy, vì `reason` dùng mã chứ không dùng id.
+- **Mười hai món đồ** ở bốn chỗ: mũ, kính, cổ, đồ chơi; mỗi chỗ mặc một món. Giá 15–80 sao; buổi học đầu đủ đổi một hai món. Đổi rồi là của Bơ luôn. Không ngẫu nhiên, không hạn giờ, không mua bằng tiền, không so với bạn khác. Bé được xem Bơ mặc thử trước khi đổi.
+- Bơ mặc đồ ở màn chọn bài, màn học, trò chuyện và tổng kết. Đồ không che mắt, miệng: nét mặt của Bơ là phản hồi của bài học.
+- Đồ chỉ để vui: engine, prompt, báo cáo và CSV không đọc hai bảng này.
+- Hình ở `web/public/bo.svg`, gọi bằng `<use>` nên không tính vào trần JS; tên ở `web/copy/corner.ts`; mã và giá ở `rewards.CATALOG`. Test bắt ba nơi phải khớp.
+- Sao được ghi khi vào tổng kết hoặc khi mở Góc. Màn tổng kết báo số sao của riêng buổi đó.
 
 ---
 
@@ -2577,9 +2599,24 @@ Nét mặt đi theo kết quả (`stance`): giữ ý thì tự tin, nhận sai t
 | Cả hệ thống mỗi tháng (mọi khoản AI) | 90.000đ | Ngừng trò chuyện; **buổi học vẫn chạy** |
 | Mỗi gia đình mỗi tháng (gồm cả buổi học) | 36.000đ | Bơ dùng câu soạn sẵn |
 
-`/admin` (vai `admin`, chỉ tạo bằng `scripts/create_admin.py`, không đăng ký được; tên đăng nhập có thể là một tên thường) cho xem chi phí hôm nay, tháng này, theo ngày, theo việc và model; tháng trước, dự kiến cả tháng (chia đều theo số ngày đã qua) và tổng từ trước tới nay, kèm số USD; tiền trung bình mỗi lượt trò chuyện, mỗi buổi học, mỗi bài soạn; số token, số lần gọi, lỗi, độ trễ giữa; 10 gia đình dùng nhiều nhất dưới dạng mã. Đổi được ba trần trên và công tắc trò chuyện, có hiệu lực ngay (`app_settings`). Chỉ có con số: quản trị viên không đọc được lời bé, không thấy tên.
+`/admin` (vai `admin`, chỉ tạo bằng `scripts/create_admin.py`, không đăng ký được; tên đăng nhập có thể là một tên thường) cho xem chi phí hôm nay, tháng này, theo ngày, theo việc và model; tháng trước, dự kiến cả tháng (chia đều theo số ngày đã qua) và tổng từ trước tới nay, kèm số USD; tiền trung bình mỗi lượt trò chuyện, mỗi buổi học, mỗi bài soạn; số token, số lần gọi, lỗi, độ trễ giữa; 10 gia đình dùng nhiều nhất dưới dạng mã. Đổi được ba trần trên và công tắc trò chuyện, có hiệu lực ngay (`app_settings`). Trang này chỉ có con số, không có tên.
 
 `llm_usage.cost_vnd` ghi theo số tiền OpenRouter báo cho từng lời gọi; nhà cung cấp không báo thì tính theo bảng giá trong `.env`.
+
+#### 11.10.7. Quản lý giáo viên và gia đình
+
+Hai thẻ cạnh trang chi phí: `/admin/teachers` và `/admin/families`. Danh sách mới nhất đứng trước, mỗi lần tối đa 100 tài khoản; tìm bằng một phần tên hiển thị, hoặc bằng cả email hay số điện thoại (tra theo HMAC).
+
+| Thẻ | Quản trị viên thấy |
+|---|---|
+| Giáo viên | Tên hiển thị, liên hệ đã che, ngày tạo; từng lớp có bao nhiêu em; số bài đang dạy và chưa xong |
+| Gia đình | Tên hiển thị của phụ huynh, liên hệ đã che, ngày tạo, mã gia đình (khớp với trang chi phí), tiền AI tháng này; từng bé: số buổi học, lần gần nhất, tên lớp, đã đủ đồng ý chưa, hạn xóa dữ liệu nếu gia đình đã yêu cầu |
+
+- **Không thấy:** biệt danh, năm sinh, lời của bé, báo cáo, và mọi tín hiệu an toàn (`distress_signal`, `abuse_signal` đi theo hàng đợi riêng, §11.7). Bé chỉ hiện là "Bé 1", "Bé 2".
+- **Khóa tài khoản** (`users.status = 'disabled'`): người lớn mất phiên ngay, đăng nhập lại thì được báo là đang bị khóa (chỉ báo khi mật khẩu đúng, để người lạ không dò được tài khoản nào có thật). Mở lại lúc nào cũng được, không mất dữ liệu.
+- **Khóa phụ huynh** không cắt ngang buổi học đang mở của bé: phiên của bé chạy nốt tới khi hết hạn (tối đa 3 giờ), để câu Bơ vừa nói sai vẫn được khép bằng Thẻ Sự Thật. Sau đó không mở hồ sơ bé được nữa, trừ khi bé còn phụ huynh khác.
+- **Khóa giáo viên:** mã lớp ngừng nhận học sinh mới. Bài đã phát hành vẫn còn trong lớp.
+- Quản trị viên không khóa được tài khoản quản trị, không sửa hồ sơ, không xem hay đặt lại mật khẩu, không duyệt bài thay giáo viên. Mỗi lần khóa, mở đều ghi log theo mã tài khoản.
 
 ---
 
@@ -2590,6 +2627,7 @@ Nét mặt đi theo kết quả (`stance`): giữ ý thì tự tin, nhận sai t
 - **Phân tầng rõ cho 1 dev backend (6 tuần):**
   - **Khối A — Core MVP (24 bảng, chạy migration M0–M5):** `users`, `families`, `classes`, `class_members`, `consents`, `deletion_requests`, `topics` *(gộp `subject_code`, `grade`)*, `concepts`, `knowledge_units`, `misconceptions`, `knowledge_cards`, `quiz_items`, `ai_students`, `sessions`, `turns` *(gộp `eval_json`)*, `student_memory_items`, `challenges`, `quiz_attempts`, `reports`, `llm_usage`, `safety_events`, `source_documents`, `content_drafts`, `draft_reports`.
   - **Trò chuyện và quản trị (4 bảng, revision 0006):** `bo_knowledge` *(cột `vector(1024)` của `pgvector`)*, `bo_chats`, `chat_messages`, `app_settings`. Cài extension cần superuser nên dịch vụ `db-setup` làm việc đó trước `migrate`.
+  - **Góc của Bơ (2 bảng, revision 0008):** `bo_stars` *(sổ cái, chỉ thêm)*, `bo_items`.
   - **Khối B — Schema dự phòng Giai đoạn 2–3 (4 bảng, CHƯA tạo migration ở MVP):** `subjects`, `turn_evaluations`, `practice_signals` *(MVP tính động khi render báo cáo)*, `analytics_events` *(MVP ghi structured JSON log)*.
 - Enum dùng `TEXT + CHECK`, dễ migrate hơn kiểu `ENUM`. Thời gian là `TIMESTAMPTZ` (UTC). Khóa chính là `UUID` (`gen_random_uuid()`, có sẵn từ PG13). Bảng log tăng nhanh dùng `BIGINT IDENTITY`.
 - **Không có cột lưu audio.** Tên thật chỉ có ở `users.real_name_encrypted` (AES-256-GCM; ở giai đoạn mở rộng chuyển sang KMS envelope theo từng bản ghi và tách role truy cập giải mã riêng).
@@ -3186,6 +3224,26 @@ CREATE TABLE app_settings (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- Sao và đồ của Bơ (§11.4.9). Mỗi việc học một dòng nên không phát sao hai lần; số sao còn lại = tổng `amount` - tổng `price`
+CREATE TABLE bo_stars (
+  ai_student_id UUID NOT NULL REFERENCES ai_students(id) ON DELETE CASCADE,
+  reason        TEXT NOT NULL CHECK (reason ~ '^(ku|keep|catch|pass):' AND char_length(reason) <= 200),  -- mã nội dung, không có lời bé
+  amount        SMALLINT NOT NULL CHECK (amount > 0),
+  session_id    UUID REFERENCES sessions(id) ON DELETE SET NULL,   -- buổi học vừa mang sao về; NULL = nhờ ôn lúc trò chuyện
+  earned_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (ai_student_id, reason)
+);
+
+CREATE TABLE bo_items (
+  ai_student_id UUID NOT NULL REFERENCES ai_students(id) ON DELETE CASCADE,
+  item          TEXT NOT NULL CHECK (item ~ '^(mu|kinh|co|choi)-[a-z-]{1,30}$'),
+  price         SMALLINT NOT NULL CHECK (price >= 0),              -- giá lúc đổi: sau này đổi giá thì sao cũ không lệch
+  worn          BOOLEAN NOT NULL DEFAULT false,
+  bought_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (ai_student_id, item)
+);
+CREATE UNIQUE INDEX uq_bo_items_worn ON bo_items (ai_student_id, split_part(item, '-', 1)) WHERE worn;  -- mỗi chỗ một món
+
 -- =====================================================================
 -- KHỐI B — SCHEMA DỰ PHÒNG GIAI ĐOẠN 2–3 (CHƯA TẠO MIGRATION Ở MVP)
 -- Gồm: subjects, turn_evaluations, practice_signals, analytics_events.
@@ -3229,6 +3287,8 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON source_documents, content_drafts TO app_
 GRANT SELECT, INSERT, UPDATE ON bo_chats, chat_messages, app_settings TO app_runtime;
 GRANT SELECT, INSERT, UPDATE, DELETE ON bo_knowledge TO app_runtime;   -- bé cho Bơ quên một điều đã kể
 GRANT SELECT, INSERT ON draft_reports TO app_runtime;
+GRANT SELECT, INSERT ON bo_stars TO app_runtime;
+GRANT SELECT, INSERT, UPDATE ON bo_items TO app_runtime;
 ```
 
 ### 12.4. Bảng tra cứu quan hệ chính
@@ -3238,6 +3298,7 @@ GRANT SELECT, INSERT ON draft_reports TO app_runtime;
 | `users (parent)` ↔ `users (student)` qua `families` | N–N | 1 bé có thể có nhiều phụ huynh |
 | `users (student)` → `ai_students` | 1–1 | Mỗi bé có đúng 1 Bơ |
 | `ai_students` → `student_memory_items` | 1–N | 1 dòng / KU, xuyên phiên |
+| `ai_students` → `bo_stars`, `bo_items` | 1–N | Mỗi việc một lần sao; mỗi chỗ mặc tối đa một món |
 | `sessions` → `challenges` | 1–0..1 | Tối đa 1 `FAKE_FACT`/phiên |
 | `sessions` → `quiz_attempts` | 1–2..3 | `position` 1..3 |
 | `sessions` → `reports` | 1–0..1 | Idempotent |
@@ -3267,9 +3328,10 @@ GRANT SELECT, INSERT ON draft_reports TO app_runtime;
 | 400 | `VALIDATION_ERROR` | Sai schema |
 | 401 | `UNAUTHENTICATED` | Thiếu/hết hạn token |
 | 403 | `FORBIDDEN_ROLE`, `NOT_GUARDIAN`, `NOT_CLASS_OWNER` | Sai quyền |
+| 403 | `ACCOUNT_LOCKED` | Đăng nhập đúng mật khẩu nhưng tài khoản đang bị khóa (§11.10.7) |
 | 403 | `CONSENT_REQUIRED` | Thiếu consent còn hiệu lực (`details.scope`) |
 | 404 | `NOT_FOUND` | |
-| 409 | `TURN_IN_PROGRESS`, `SESSION_ENDED`, `INVALID_PHASE`, `NOTEBOOK_LOCKED`, `ALREADY_VERIFIED`, `SESSION_OPEN_OTHER_CONCEPT`, `PAUSED_CONFLICT`, `LOGIN_ID_TAKEN`, `DELETION_PENDING` | Xung đột trạng thái |
+| 409 | `TURN_IN_PROGRESS`, `SESSION_ENDED`, `INVALID_PHASE`, `NOTEBOOK_LOCKED`, `ALREADY_VERIFIED`, `SESSION_OPEN_OTHER_CONCEPT`, `PAUSED_CONFLICT`, `LOGIN_ID_TAKEN`, `DELETION_PENDING`, `NOT_ENOUGH_STARS` (`details.missing`) | Xung đột trạng thái |
 | 413 | `CLIP_TOO_LARGE` | Audio > 1MB hoặc > 15s |
 | 422 | `CLIP_TOO_SHORT` | Audio < 400ms |
 | 429 | `RATE_LIMITED` | |
@@ -3298,7 +3360,8 @@ GRANT SELECT, INSERT ON draft_reports TO app_runtime;
 | `GET /sessions/{id}/voice/{line}` *(v2.3)* | ✓ (chủ phiên) | — | — | `app_use` |
 | `POST /sessions/{id}/end` | ✓ | ✓ | — | — |
 | `GET /chat` · `POST /chat/turn` · `POST /chat/leave` · `GET /chat/voice/{id}` · `DELETE /chat/notes/{id}` *(§11.10)* | ✓ | — | — | `app_use` (+ `voice_stt` nếu gửi audio) |
-| `GET /admin/costs` · `PATCH /admin/limits` *(§11.10.6)* | — | — | — (chỉ vai `admin`) | — |
+| `GET /bo` · `POST /bo/items` · `PATCH /bo/items/{item}` *(§11.4.9)* | ✓ | — | — | `app_use` |
+| `GET /admin/costs` · `PATCH /admin/limits` *(§11.10.6)* · `POST /admin/people` · `PATCH /admin/people/{user_id}` *(§11.10.7)* | — | — | — (chỉ vai `admin`) | — |
 | `GET /students/{id}/report` · `GET /students/{id}/reports` *(v2.3)* | — | ✓ (guardian) | — | — |
 | `POST /reports/{id}/voice-note` *(P1)* | — | ✓ (guardian) | — | — |
 | `GET /champion/export.csv` *(GĐ2; MVP dùng CLI)* | — | — | ✓ (chủ lớp) | `teacher_csv_share` (lọc theo từng bé) |
@@ -3336,12 +3399,12 @@ Hỗ trợ 3 kiểu `grant_type`:
   "token_type": "Bearer",
   "expires_in": 10800,
   "role": "student",
-  "profile": { "user_id": "7d1c…", "nickname": "Mèo Mun", "grade": 4 },
+  "profile": { "user_id": "7d1c…", "nickname": "Mèo Mun", "grade": 4, "wears": ["mu-len"] },
   "consents_active": ["app_use", "voice_stt"]
 }
 ```
 
-Response **không bao giờ** trả tên thật. Lỗi: `401 INVALID_CREDENTIALS`, `403 NOT_GUARDIAN` (bé không thuộc phụ huynh), `429`.
+`wears` là đồ Bơ đang mặc (§11.4.9). Response **không bao giờ** trả tên thật. Lỗi: `401 INVALID_CREDENTIALS`, `403 NOT_GUARDIAN` (bé không thuộc phụ huynh), `429`.
 
 ---
 
@@ -3755,6 +3818,7 @@ Giá trị `next`: `repair_prompt` (bé giảng lại qua `POST /turn`, khi đó
     "notebook": [ { "ku_code": "ku_ss_vi_du", "display": "dang_mo" } ],
     "quiz": { "bo_correct": 2, "total": 3 },
     "exam": { "passed": false, "retaken": false, "can_retake": true, "bo_level": 1, "level_up": false },
+    "stars": 20,
     "demo_radar": null
   },
   "report": { "report_id": "88a1c2d0-4444-4000-8000-000000000088", "status": "queued" }
@@ -3861,7 +3925,10 @@ v2.2 không nói tài khoản, hồ sơ bé và lớp được tạo ở đâu, 
 | `POST /chat/turn` | `{client_id, text, note_id?}` hoặc multipart `client_id`, `audio`, `duration_ms` | `{heard, messages, stance, learned, memory, closed}`; `closed` là `limit`, `safety` hoặc `null`. Trả JSON, không SSE. 20 lần/phút |
 | `POST /chat/leave` | — | `{owed_card}` |
 | `GET /chat/voice/{id}` · `DELETE /chat/notes/{id}` | — | Tiếng của một câu Bơ vừa nói (`204` khi không có) · gạch điều bé tự kể, trả `{memory}` |
+| `GET /bo` · `POST /bo/items` · `PATCH /bo/items/{item}` | — · `{item}` · `{worn}` | Cả ba trả nguyên Góc của Bơ: `{level, stars, knowledge: {total, sure, fuzzy, forgotten, told}, lessons, counts, items, earning}`. Đổi món đã có thì không trừ thêm; thiếu sao là `409 NOT_ENOUGH_STARS`. 60 lần/phút |
 | `GET /admin/costs?days=` · `PATCH /admin/limits` | — · `{chat_enabled?, chat_daily_turns?, family_monthly_cap_vnd?, system_monthly_cap_vnd?}` | §11.10.6 |
+| `POST /admin/people` | `{role: "teacher" hoặc "parent", find?}` | `{total, people}` (§11.10.7). Dùng POST vì `find` có thể là email, mà địa chỉ GET thì nằm lại trong log truy cập |
+| `PATCH /admin/people/{user_id}` | `{locked}` | `{locked}`. `404` khi không phải phụ huynh hay giáo viên |
 | `GET /healthz` | — | Kiểm tra sống, không cần đăng nhập |
 
 **Chống chạy đôi một lượt:** `sessions.turn_lock_at` khóa 30 giây trong DB, nên hai tab hay hai tiến trình không xử lý cùng lúc (`409 TURN_IN_PROGRESS`). Lượt nào chạy quá hạn và đã mất khóa thì không ghi gì, cũng không nhả khóa của lượt sau. Gửi lại cùng `client_turn_id` thì server phát lại nguyên kết quả đã lưu ở `turns.reply_json`.
@@ -3903,8 +3970,8 @@ AI_Compass/
 ├── api/                             # FastAPI, Python 3.12 (uv)
 │   ├── app/
 │   │   ├── main.py
-│   │   ├── routers/                 # auth.py (tài khoản, bé, lớp, consent) · sessions.py · reports.py · documents.py · chat.py · admin.py
-│   │   ├── services/                # nối engine với DB: turns, sessions, consents, analyzer_worker, content_store, chat, knowledge, limits, admin…
+│   │   ├── routers/                 # auth.py (tài khoản, bé, lớp, consent) · sessions.py · reports.py · documents.py · chat.py · corner.py · admin.py
+│   │   ├── services/                # nối engine với DB: turns, sessions, consents, analyzer_worker, content_store, chat, knowledge, corner, limits, admin, people…
 │   │   ├── engine/                  # thuần, không I/O mạng (trừ analyzer, bo_speaker qua llm_client)
 │   │   │   ├── turn_engine.py       # state machine 2 tầng, gate, trần phiên, ngoại lệ
 │   │   │   ├── math_check.py        # chuẩn hóa tiếng Việt + Fraction + stance + detector
@@ -3914,13 +3981,14 @@ AI_Compass/
 │   │   │   ├── intents.py           # regex bí bài / xin giải hộ / ngoài bài
 │   │   │   ├── bo_speaker.py        # streaming + Output Rule Check R1–R7
 │   │   │   ├── bo_chat.py · recall.py       # trò chuyện với Bơ, mức độ thuộc (§11.10)
+│   │   │   ├── rewards.py           # sao và đồ của Bơ (§11.4.9)
 │   │   │   ├── quiz_engine.py · safety_guard.py · stock_lines.py · contexts.py · types.py
 │   │   ├── authoring/               # tài liệu → bài học (§11.9): pdf · draft · author · publisher · seeding
 │   │   ├── reporting/               # reporter.py · csv_export.py · voice_note.py (P1)
 │   │   ├── jobs/post_session.py     # tạo báo cáo, quét bù khi khởi động lại
 │   │   ├── voice/                   # base.py · local.py · speaker.py · spoken.py · mock.py (zen / thương mại thêm sau Q1)
 │   │   ├── prompts/                 # chép từ Phụ lục B bằng scripts/check_plan_sync.py --write
-│   │   ├── models/                  # SQLAlchemy ORM, 28 bảng
+│   │   ├── models/                  # SQLAlchemy ORM, 30 bảng
 │   │   └── core/                    # config, db, security, llm_client, mock_llm, embedder, cost_logger, ratelimit, errors
 │   ├── migrations/                  # Alembic; sql/0001_*.sql chép từ §12
 │   ├── evals/                       # golden_50.yaml · redteam_20.yaml · analyzer_dev.yaml · analyzer_holdout.yaml · analyzer_lessons_4_6.yaml · run.py · author_pages.yaml · author.py · results/
@@ -3932,10 +4000,10 @@ AI_Compass/
 │   └── toan4-phan-so/               # concepts · misconceptions · knowledge_cards · quiz_items (.yaml, 3 khái niệm MVP + 3 bài chạy thử)
 ├── voice/                           # giọng của Bơ trên GPU: server.py · models.py (profile gpu của docker compose)
 ├── web/                             # Next.js 16 xuất tĩnh + PWA (cùng build cho Capacitor ở GĐ2)
-│   ├── app/                         # / · login · register · family · consent · data · report · teacher · teacher/class · teacher/lessons · admin · privacy · (kid)/{pick,learn,done,chat}
-│   ├── components/{admin,bo,chat,learn,landing,parent,teacher,ui}/
+│   ├── app/                         # / · login · register · family · consent · data · report · teacher · teacher/class · teacher/lessons · admin · admin/teachers · admin/families · privacy · (kid)/{pick,corner,learn,done,chat}
+│   ├── components/{admin,bo,chat,corner,learn,landing,parent,teacher,ui}/
 │   ├── lib/                         # api, schemas (zod/mini), sse, audio, recorder, mood, learn-store, sw…
-│   ├── copy/{vi,chat,parent,admin,lessons}.ts   # toàn bộ chữ hiển thị
+│   ├── copy/{vi,pick,chat,corner,parent,admin,lessons}.ts   # toàn bộ chữ hiển thị
 │   ├── design/tokens.css            # nguồn duy nhất cho màu, chữ, khoảng cách
 │   ├── stories/ · .storybook/ · tests/ · e2e/
 │   ├── scripts/                     # build-sw · check-bundle · serve · make-icons
@@ -4050,7 +4118,7 @@ AI_Compass/
 | Biểu tượng | Một bộ icon **vẽ riêng** (cùng nét với Bơ) cho cả phía bé và phía phụ huynh | Phía bé cần nhận ra không cần chữ; phía phụ huynh chỉ cần vài hình nên không đáng thêm thư viện | Lucide |
 | Form phụ huynh | React Hook Form + Zod | Consent nhiều scope cần validate chặt | — |
 | Kiểm dữ liệu API | `zod/mini` cho mọi response (`lib/schemas.ts`) | Phát hiện sớm khi API và web lệch nhau; bản `mini` để `/learn` không vượt ngân sách | — |
-| Nội dung chữ | Toàn bộ chuỗi giao diện trong `web/copy/` (`vi.ts` cho bé, `parent.ts` cho người lớn, `site.ts` cho trang giới thiệu và tiêu đề trang, `shared.ts`, `crash.ts`), giáo viên cố vấn duyệt cùng `stock_lines.yaml`. ESLint chặn chữ tiếng Việt viết thẳng trong component | Văn phong là một phần của thiết kế | Viết chữ rải trong component |
+| Nội dung chữ | Toàn bộ chuỗi giao diện trong `web/copy/` (`vi.ts`, `pick.ts`, `chat.ts`, `corner.ts` cho bé, `parent.ts` cho người lớn, `site.ts` cho trang giới thiệu và tiêu đề trang, `shared.ts`, `crash.ts`), giáo viên cố vấn duyệt cùng `stock_lines.yaml`. ESLint chặn chữ tiếng Việt viết thẳng trong component | Văn phong là một phần của thiết kế | Viết chữ rải trong component |
 | Công cụ | **Storybook** (mọi component × mọi trạng thái), Playwright (E2E + visual regression), Lighthouse CI | §14.9 | — |
 | Mobile (GĐ2) | Capacitor 8: `@capacitor/app`, `@capacitor/haptics`, plugin status bar, plugin ghi âm native (chọn và đánh giá khi vào GĐ2) | — | — |
 
@@ -4250,14 +4318,15 @@ Lý do: H1 (trẻ thích dạy Bơ) cần được kiểm ở Wizard-of-Oz **tr�
 | Mã | Màn | Ai dùng | Hành động chính | Trạng thái đặc biệt |
 |---|---|---|---|---|
 | K1 | **Ai đang dùng máy?** Chọn hồ sơ (PIN 4 số nếu có) | Bé | Chạm vào tên mình | Chỉ hiện khi máy đã nhớ gia đình (§13.2); thiếu consent → gọi phụ huynh; "Phần của bố mẹ" hỏi mật khẩu |
-| K2 | **Chọn bài** | Bé | Chạm thẻ bài: bài giáo viên giao đứng đầu, rồi tới bài giáo viên soạn cho lớp (GĐ1) / "Tuần này con học bài gì?" (GĐ2) | Không có bài được giao → danh sách thường, không tiêu đề phụ; bài chưa tới hiển thị mờ (GĐ2, §1.5.3); có phiên `PAUSED` → "Dạy tiếp Bơ nhé?" |
+| K2 | **Chọn bài** | Bé | Chạm thẻ bài: bài giáo viên giao đứng đầu, rồi tới bài giáo viên soạn cho lớp (GĐ1) / "Tuần này con học bài gì?" (GĐ2) | Không có bài được giao → danh sách thường, không tiêu đề phụ; bài chưa tới hiển thị mờ (GĐ2, §1.5.3); có phiên `PAUSED` → "Dạy tiếp Bơ nhé?"; ô **Góc của Bơ** ghi cấp hiện tại |
 | K3 | **Màn học** (WARMUP → TEACHING → CHALLENGE → QUIZ) | Bé | PTT / gõ / tô Widget / Lắp thẻ; "Cho Bơ đi thi" | 7 trạng thái PTT; chế độ Thám tử với vở để khoanh; hai cách để chọn (`TWO_CHOICES`); Não của Bơ và Bí kíp khóa trong CHALLENGE/QUIZ; bài ngoài phân số không có nút Tô hình |
 | K3b | **Bí kíp mật** (tờ kéo lên trên K3) | Bé | Chạm vết mực, rồi "Đi dạy Bơ thôi!" | Chỉ ở WARMUP, TEACHING; bài không có thẻ thì ẩn nút |
 | K7 | **Trò chuyện với Bơ** | Bé | Nhắn, chạm micro để nói, **Gọi cho Bơ**, hoặc bấm Đố một điều | Có dòng Bơ thuộc bao nhiêu điều, lâu nhất bao nhiêu ngày chưa ôn; Bơ giữ ý thì có gợi ý mở đầu câu giải thích; thoát lúc Bơ còn nói sai → thẻ hiện trước; hết lượt → Bơ xin nghỉ; chưa dạy gì → mời kể một điều |
+| K8 | **Góc của Bơ** (§11.4.9) | Bé | Chạm món đồ: đã có thì mặc hoặc cởi, chưa có thì Bơ mặc thử rồi "Đổi N sao" | Bơ đứng yên trên đầu lúc kéo tủ đồ; thiếu sao → nói còn thiếu bao nhiêu, không có nút đổi; chưa dạy gì → mời dạy bài đầu |
 | K7b | **Vở của Bơ** (tờ kéo lên trên K7) | Bé | Đố Bơ; gạch điều mình kể | Điều gần quên đứng đầu; ngày học, số ngày chưa ôn, nhãn "Chưa ai kiểm lại" |
 | K4 | **Thẻ Sự Thật** (lớp phủ trên K3) | Bé | Nói lại / tô Widget | Nút "Bỏ qua" chỉ hiện sau lần thử 1 |
 | K5 | **Quiz** (trong K3) | Bé | "Bơ làm đúng" / "Bơ làm sai" | Vòng sửa `QUIZ_REPAIR` |
-| K6 | **Kết quả thi**, rồi **Tổng kết + Góc AI hôm nay** | Bé | "Cho Bơ thi lại" / "Xem tổng kết"; "Xong rồi!" | Không hiện điểm số của bé; cấp của Bơ vẽ bằng thanh |
+| K6 | **Kết quả thi**, rồi **Tổng kết + Góc AI hôm nay** | Bé | "Cho Bơ thi lại" / "Xem tổng kết"; "Xong rồi!" | Không hiện điểm số của bé; cấp của Bơ vẽ bằng thanh; buổi có sao thì hiện số sao và lối vào Góc của Bơ |
 | P1 | **Đồng ý** (nhiều scope) + màn **assent cho bé** (hình Bơ, 3 câu ngắn) | Phụ huynh + bé | Đồng ý từng mục | Hiển thị nguyên văn `recipient_name` (§13.3) |
 | P0 | **Gia đình** | Phụ huynh | "Đưa máy cho con"; sửa hồ sơ; **vào lớp bằng mã**, cho xem tiến độ, rời lớp; báo cáo và dữ liệu là link nhỏ ở chân thẻ | Máy còn nhớ link mời → hiện tên lớp, giáo viên và nút cho từng con vào lớp; mã sai → nói hỏi lại giáo viên |
 | P2 | **Báo cáo** | Phụ huynh | Đọc trong ≤ 60 s; "Nghe Bơ kể" (P1) | Banner `safety_notice` L3 |
@@ -4266,6 +4335,8 @@ Lý do: H1 (trẻ thích dạy Bơ) cần được kiểm ở Wizard-of-Oz **tr�
 | T1 | **Một lớp** | Giáo viên | Chép lời mời hoặc link; giao bài; danh sách học sinh, bấm vào xem tiến độ (§11.8.5); **Radar của lớp** (§11.8.4); sửa, đổi mã, xóa lớp | Máy không cho chép → hiện nguyên văn để chép tay; em chưa chia sẻ → nói rõ vì sao chưa thấy; dưới 3 em chia sẻ → radar nói cần thêm em, không hiện số |
 | T2 | **Bài từ tài liệu** | Giáo viên | Tải PDF; chọn trang (có ảnh trang gốc); đọc, sửa, đánh dấu từng phần, **duyệt**; nhờ AI soạn lại; **báo lỗi** từng phần; thu hồi; tải YAML | Đang soạn thì trang tự cập nhật, đóng đi quay lại được; còn lỗi chặn hoặc chưa đọc đủ → nút duyệt mờ và nói còn thiếu gì; trang chụp → nhắc đọc kỹ hơn; AI từ chối → nói lý do và cách đi tiếp; chỗ AI soát nghi sai nằm ngay trong phần đó; đang chạy AI giả lập → báo ở đầu trang |
 | A1 | **Chi phí AI** (`/admin`) | Quản trị viên | Xem chi phí theo ngày, việc, model; đổi trần, bật tắt trò chuyện | Không có lời bé, không có tên; chưa có khóa → nói Bơ đang dùng câu giả lập |
+| A2 | **Giáo viên** (`/admin/teachers`) | Quản trị viên | Tìm; xem lớp và số bài; khóa, mở tài khoản | Khóa phải bấm hai lần; tài khoản đang khóa có nhãn; quá 100 người → nhắc tìm theo tên |
+| A3 | **Gia đình** (`/admin/families`) | Quản trị viên | Tìm; xem từng bé học tới đâu; khóa, mở tài khoản | Bé chỉ có số thứ tự; còn thiếu đồng ý hoặc đang chờ xóa dữ liệu → nói rõ |
 | X0 | **Trang đầu** | Người chưa có tài khoản | Thử bắt lỗi Bơ một câu; xem báo cáo mẫu | Trả lời xong luôn thấy Thẻ Sự Thật, đúng nguyên văn trong `content/` |
 | X1 | **Mở bằng trình duyệt** (khi ở Zalo/Facebook in-app) | Bé/phụ huynh | Hướng dẫn 2 bước có hình | Vẫn có nút "Học bằng gõ chữ ngay" |
 | X2 | **Xin quyền mic** | Bé | Hình minh họa nút "Cho phép" của trình duyệt | Từ chối → text/Widget, không chặn |
@@ -4490,7 +4561,8 @@ Khuyến nghị: tuyển designer, vì Bơ là tài sản cảm xúc của sản
 | Widget `{parts, shaded}`, N = 1..12, không hình tròn/kéo thả | §11.6.5 |
 | Báo cáo text P0 (tổng hợp SQL tất định), Voice Note 60s P1 không lưu file, CLI CSV ZIP có mật khẩu (GĐ2 mới mở route) | §11.8, §13.13 |
 | Trò chuyện với Bơ: kho tri thức `pgvector`, quên theo ngày, giữ ý tới khi bé chỉ ra chỗ sai, trần chi phí và `/admin` | §11.10, Phụ lục B3c |
-| 24 bảng DB MVP (Khối A) + 4 bảng trò chuyện + 4 bảng hoãn GĐ2–3 (Khối B gồm `practice_signals`, `analytics_events`, `turn_evaluations`, `subjects`) | §12.2 |
+| Góc của Bơ: sao từ việc học đã kiểm được, tủ đồ, tổng kiến thức và cấp | §11.4.9 |
+| 24 bảng DB MVP (Khối A) + 4 bảng trò chuyện + 2 bảng Góc của Bơ + 4 bảng hoãn GĐ2–3 (Khối B gồm `practice_signals`, `analytics_events`, `turn_evaluations`, `subjects`) | §12.2 |
 | Các endpoint chuẩn (thêm `POST /event`; `voice-note` P1; `export.csv` GĐ2) và nhóm tài khoản/bé/lớp/tải lại phiên của v2.3 | §13, §13.14 |
 | Luật 91/2025/QH15, NĐ 356/2025, NĐ 330/2026, Luật AI 134/2025/QH15 — rà văn bản gốc trước W0 | §15.1 |
 
@@ -4515,7 +4587,7 @@ Trong Giai đoạn 1, giáo viên **chọn bài có sẵn trong thư viện tĩn
 | **P0** | Lõi `turn(text) → reply`; phiên 5 pha; **6 event SSE trên `/turn`**, **JSON thuần trên `/quiz`**, `POST /sessions/{id}/event`; Não của Bơ (`action=forget` ở MVP); Mastery Gate và `gate_timeout`; thử thách Bắt lỗi AI tối đa 1 `FAKE_FACT` tĩnh mỗi phiên; Thẻ Sự Thật tĩnh và nghi thức sửa lỗi 2 bước (kèm `HINT_REVIEW` fallback); Quiz MCQ tất định từ `student_memory_items` (không bật LLM Quiz Phrasing ở MVP); Local Safety & PII Redactor trước mọi LLM; TTS đầu ra của Bơ; báo cáo văn bản phụ huynh tất định từ SQL (không Grader LLM async); Consent; `scripts/export_champion_csv.py` (CSV ZIP có mật khẩu cho champion); `llm_usage`; cờ `DEMO_MODE` phục vụ demo; đủ 3 khái niệm đã duyệt. **(v2.2)** Design system §14.6 (tokens, chữ, kích thước chạm, tương phản); **Bơ 9 biểu cảm SVG tĩnh** + miệng theo âm lượng; 6 màn bé + 3 màn phụ huynh §14.8; thẻ "Góc AI hôm nay"; phát hiện trình duyệt trong app Zalo/Facebook + fallback mic iOS standalone (§14.4.3). | Thư viện YAML/DB gắn `content_version`; quiz và phép toán được kiểm tra bằng code. Không có Teacher Dashboard UI và chưa mở HTTP CSV API ở MVP. |
 | **P0 có cổng chặn cuối Tuần 2** | STT đầu vào bằng Push-to-Talk. | Chỉ giữ làm đầu vào chính nếu trên 30–50 câu trẻ lớp 4–5 thật đạt **≥ 85% cụm phân số đúng sau chuẩn hóa** và **p90 end-to-end ≤ 4,5 giây**. Nếu trượt một trong hai ngưỡng, chuyển đầu vào chính sang Widget thanh phân số + gõ phím; TTS vẫn là P0. |
 | **P1** | Widget thanh phân số nếu STT đạt cổng; Voice Note 60 giây render on-demand từ template (`POST /reports/{id}/voice-note`); mở rộng stock TTS cache; `PATCH /memory` `reteach`; **(v2.2)** Bơ bằng **Rive** (§14.7.3); âm thanh hiệu ứng §14.6.7; bố cục tablet ngang 2 cột riêng. | Widget được nâng thành P0 ngay khi STT trượt cổng. Không để P1 làm trễ P0 và không đưa Voice Note vào phần bắt buộc của demo. |
-| **Cắt khỏi MVP** | Vision đọc chữ viết tay/camera; telephony; WebRTC; Redis; S3; ba ứng dụng riêng; Teacher Dashboard đầy đủ; LMS; đấu trường lớp; trang phục, cửa hàng đồ cho Bơ (chỉ có lên cấp, §11.4.8); nhận diện cảm xúc; AI tự sinh và phát hành bài chưa được giáo viên duyệt; 5 bảng GĐ2–3 (`subjects`, `content_drafts`, `turn_evaluations`, `practice_signals`, `analytics_events`). | Các mục này không được đưa vào nhánh demo/MVP. |
+| **Cắt khỏi MVP** | Vision đọc chữ viết tay/camera; telephony; WebRTC; Redis; S3; ba ứng dụng riêng; Teacher Dashboard đầy đủ; LMS; đấu trường lớp; trang phục, cửa hàng đồ cho Bơ (đã thêm sau MVP dưới dạng Góc của Bơ, không bán bằng tiền, §11.4.9); nhận diện cảm xúc; AI tự sinh và phát hành bài chưa được giáo viên duyệt; 5 bảng GĐ2–3 (`subjects`, `content_drafts`, `turn_evaluations`, `practice_signals`, `analytics_events`). | Các mục này không được đưa vào nhánh demo/MVP. |
 
 **Quy tắc kích hoạt Cut List:** Kích hoạt ngay khi lịch thi được thông báo sớm đến mức đe dọa mốc Feature Freeze, hoặc khi STT trượt cổng cuối Tuần 2. Cắt theo thứ tự: Voice Note và tối ưu TTS P1 → UI báo cáo lớp tùy chọn → các phần giao diện không thiết yếu (theo thứ tự cắt giao diện ở §14.10: Rive → âm thanh hiệu ứng → tablet ngang riêng → hoạt ảnh chuyển cảnh). Nếu STT trượt, bỏ STT khỏi luồng chính và chuyển sang Widget + gõ phím. Giữ cứng lõi text, 3 khái niệm, Quiz tất định, an toàn, TTS đầu ra, báo cáo text, Consent và CSV. Không cắt kiểm thử an toàn hoặc duyệt nội dung để giữ lịch.
 

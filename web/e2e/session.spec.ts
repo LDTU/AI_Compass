@@ -38,7 +38,22 @@ test("gia đình mới: đăng ký, đồng ý, học trọn buổi, đọc báo
   }
   await expect(page.getByRole("heading", { name: "Cảm ơn bạn nhỏ đã dạy Bơ!" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Góc AI hôm nay" })).toBeVisible();
-  await button(page, "Xong rồi!").click();
+
+  // Sao của buổi học đổi được đồ, và Bơ mặc đồ đó ở màn khác
+  await page.getByRole("link", { name: /Bạn nhỏ được \d+ sao/ }).click();
+  await expect(page.getByText(/^Bơ biết \d+ điều$/)).toBeVisible();
+  await button(page, /^Mũ cử nhân/).click();
+  await expect(page.getByRole("dialog").getByText(/Còn thiếu \d+ sao/)).toBeVisible();
+  await expect(button(page, /^Đổi/)).toHaveCount(0);
+  await button(page, "Để sau").click();
+  await button(page, /^Nơ/).click();
+  await button(page, "Đổi 15 sao").click();
+  await expect(button(page, /^Nơ/)).toHaveAttribute("aria-pressed", "true");
+  await button(page, "Về chọn bài").click();
+  const bow = page.locator('use[href="/bo.svg#co-no"]');
+  await expect(bow).toHaveCount(1);
+  await page.reload();
+  await expect(bow).toHaveCount(1);
   await button(page, "Thoát hồ sơ").click();
 
   // Bé không vào được trang của bố mẹ: phải đăng nhập lại

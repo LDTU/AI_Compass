@@ -6,6 +6,7 @@ from __future__ import annotations
 import hashlib
 import io
 import zipfile
+from collections.abc import Collection
 from datetime import datetime, timedelta
 from typing import Any
 from uuid import UUID
@@ -330,6 +331,15 @@ def _apply(draft: ContentDraft, written: Written) -> None:
 async def count_drafts(db: AsyncSession, since: datetime) -> int:
     """Số bài đã nhờ AI soạn, cho trang chi phí. Chỉ đếm, không đọc nội dung."""
     return await db.scalar(select(func.count()).select_from(ContentDraft).where(ContentDraft.created_at >= since)) or 0
+
+
+async def count_by_teacher(db: AsyncSession, teachers: Collection[UUID]) -> dict[UUID, dict[str, int]]:
+    """Mỗi giáo viên có bao nhiêu bài ở từng trạng thái, cho trang quản trị. Chỉ đếm, không đọc nội dung."""
+    query = select(ContentDraft.teacher_id, ContentDraft.status, func.count()).where(ContentDraft.teacher_id.in_(teachers))
+    out: dict[UUID, dict[str, int]] = {}
+    for teacher_id, status, n in await db.execute(query.group_by(ContentDraft.teacher_id, ContentDraft.status)):
+        out.setdefault(teacher_id, {})[status] = n
+    return out
 
 
 async def sweep(app: Container) -> None:

@@ -52,3 +52,21 @@ export function niceTop(max: number): number {
   const unit = 10 ** Math.floor(Math.log10(max));
   return [1, 2, 4, 5, 10].map((k) => k * unit).find((top) => top >= max)!;
 }
+
+const account = { user_id: z.string(), name: z.string(), contact: z.string(), joined_at: z.string(), locked: z.boolean() };
+const teacher = z.object({ ...account, classes: z.array(z.object({ name: z.string(), grade: z.number(), students: z.number() })), lessons: z.record(z.string(), z.number()) });
+const child = z.object({ sessions: z.number(), last_at: z.nullable(z.string()), classes: z.array(z.string()), agreed: z.boolean(), deletion_due_at: z.nullable(z.string()) });
+const parent = z.object({ ...account, code: z.string(), month_vnd: z.number(), children: z.array(child) });
+export const teachers = z.object({ total: z.number(), people: z.array(teacher) });
+export const parents = z.object({ total: z.number(), people: z.array(parent) });
+export const lockState = z.object({ locked: z.boolean() });
+export type Teacher = z.infer<typeof teacher>;
+export type Parent = z.infer<typeof parent>;
+export type Child = z.infer<typeof child>;
+
+/** Bài còn phải làm gì đó mới tới được lớp; bài đã thu hồi hoặc AI từ chối thì không kể. */
+const UNFINISHED = ["generating", "failed", "audit_failed", "pending_review", "approved"];
+export const lessonCounts = (lessons: Teacher["lessons"]) => ({
+  live: lessons.published ?? 0,
+  waiting: UNFINISHED.reduce((sum, status) => sum + (lessons[status] ?? 0), 0),
+});

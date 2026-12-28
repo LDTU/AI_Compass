@@ -32,7 +32,7 @@ async def test_models_match_database(api, database):
     )
     in_db = {(r[0], r[1]) for r in actual if r[0] != "alembic_version"}
     assert in_db == {(t.name, c.name) for t in Base.metadata.sorted_tables for c in t.columns}
-    assert len(Base.metadata.tables) == 28
+    assert len(Base.metadata.tables) == 30
 
 
 async def test_runtime_role_is_limited(database):

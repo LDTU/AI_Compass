@@ -1,10 +1,11 @@
-"""Tạo tài khoản quản trị (trang /admin: chi phí AI và mức trần), hoặc đặt lại mật khẩu cho tài khoản đã có.
+"""Tạo tài khoản quản trị (trang /admin: chi phí AI, mức trần, khóa tài khoản giáo viên và gia đình),
+hoặc đặt lại mật khẩu cho tài khoản đã có.
 
     uv run python ../scripts/create_admin.py quantri@example.com
 
 Trang đăng ký không tạo được vai này. Mật khẩu hỏi lúc chạy, không truyền qua dòng lệnh vì lệnh nằm lại trong lịch sử shell.
 Chạy trong Docker: docker compose run --rm migrate python ../scripts/create_admin.py <tên đăng nhập>
-`--mat-khau-ngan` bỏ mức 12 ký tự: ai đoán ra cũng xem được chi phí và đổi được mức trần,
+`--mat-khau-ngan` bỏ mức 12 ký tự: ai đoán ra cũng xem được chi phí, đổi được mức trần và khóa được tài khoản người khác,
 nên chỉ dùng lúc thử hoặc trình diễn.
 """
 

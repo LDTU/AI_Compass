@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 292">
+  <!-- Đồ của Bơ, vẽ theo khung 240 x 292 của components/bo/Bo.tsx. Gọi bằng <use>, màu lấy từ design/tokens.css của trang.
+       Mã giống CATALOG ở api/app/engine/rewards.py; đuôi "-sau" là lớp nằm sau lưng Bơ. -->
+  <defs>
+    <g id="mu-len" stroke="var(--color-ink)" stroke-width="4" stroke-linejoin="round">
+      <path d="M76 58C76 22 96 10 120 10s44 12 44 48Z" fill="var(--color-truth-600)"/>
+      <path d="M97 54c0-20 4-32 11-41M143 54c0-20-4-32-11-41" fill="none" stroke="var(--color-truth-700)"/>
+      <rect x="67" y="50" width="106" height="19" rx="9" fill="var(--color-fuzzy-bg)"/>
+      <path d="M88 53v13M104 53v13M120 53v13M136 53v13M152 53v13" stroke="var(--color-seed-300)" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="120" cy="8" r="11" fill="var(--color-fuzzy-bg)"/>
+    </g>
+    <g id="mu-non-la" stroke="var(--color-seed-800)" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M120-4 196 60c-20 14-132 14-152 0Z" fill="var(--color-fuzzy-bg)"/>
+      <path d="M103 11c10 5 24 5 34 0M84 27c18 8 54 8 72 0M64 44c28 11 84 11 112 0" fill="none" stroke="var(--color-seed-300)" stroke-width="3"/>
+      <path d="M44 60c20 14 132 14 152 0" fill="none" stroke="var(--color-seed-600)" stroke-width="5"/>
+    </g>
+    <g id="mu-hoa" stroke="var(--color-ink)" stroke-width="3">
+      <path d="M72 54q48 22 96 0" fill="none" stroke="var(--color-bo-600)" stroke-width="8" stroke-linecap="round"/>
+      <g fill="var(--color-white)">
+        <circle cx="120" cy="42" r="9"/><circle cx="133" cy="51" r="9"/><circle cx="128" cy="66" r="9"/><circle cx="112" cy="66" r="9"/><circle cx="107" cy="51" r="9"/>
+        <circle cx="120" cy="55" r="8" fill="var(--color-chart-3)"/>
+      </g>
+      <g fill="var(--color-detective-600)">
+        <circle cx="87" cy="42" r="7"/><circle cx="96" cy="50" r="7"/><circle cx="92" cy="61" r="7"/><circle cx="80" cy="60" r="7"/><circle cx="77" cy="49" r="7"/>
+        <circle cx="86" cy="52" r="6" fill="var(--color-fuzzy-bg)"/>
+      </g>
+      <g fill="var(--color-truth-600)">
+        <circle cx="154" cy="42" r="7"/><circle cx="163" cy="50" r="7"/><circle cx="159" cy="61" r="7"/><circle cx="147" cy="60" r="7"/><circle cx="144" cy="49" r="7"/>
+        <circle cx="153" cy="52" r="6" fill="var(--color-fuzzy-bg)"/>
+      </g>
+    </g>
+    <g id="mu-cu-nhan" stroke="var(--color-ink)" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M78 34v27q42 17 84 0V34Z" fill="var(--color-truth-700)"/>
+      <path d="M120 4 196 31 120 57 44 31Z" fill="var(--color-truth-600)"/>
+      <path d="M120 31 178 38v27" fill="none" stroke="var(--color-chart-3)" stroke-width="5"/>
+      <path d="M171 64h14l3 20h-20Z" fill="var(--color-chart-3)"/>
+    </g>
+
+    <g id="kinh-tron" fill="none" stroke="var(--color-detective-600)" stroke-width="6" stroke-linecap="round">
+      <circle cx="95" cy="112" r="21"/><circle cx="145" cy="112" r="21"/>
+      <path d="M116 109q4-4 8 0M74 108l-9-5M166 108l9-5"/>
+    </g>
+    <g id="kinh-ram" stroke="var(--color-ink)" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M72 99h45v12c0 14-10 21-22 21s-23-9-23-24ZM123 99h45v9c0 15-11 24-23 24s-22-7-22-21Z" fill="var(--color-ink)" fill-opacity=".62"/>
+      <path d="M117 101h6M72 101l-8-4M168 101l8-4" fill="none"/>
+      <path d="M81 107l9 0M132 107l9 0" fill="none" stroke="var(--color-white)" stroke-width="4"/>
+    </g>
+
+    <g id="co-no" stroke="var(--color-ink)" stroke-width="4" stroke-linejoin="round">
+      <path d="M120 170 88 156v28ZM120 170l32-14v28Z" fill="var(--color-detective-600)"/>
+      <circle cx="98" cy="170" r="2.500" fill="var(--color-white)" stroke="none"/><circle cx="142" cy="170" r="2.500" fill="var(--color-white)" stroke="none"/>
+      <rect x="112" y="161" width="16" height="18" rx="5" fill="var(--color-fuzzy-bg)"/>
+    </g>
+    <g id="co-khan" stroke="var(--color-ink)" stroke-width="4" stroke-linejoin="round">
+      <path d="M150 170h26l5 52h-26Z" fill="var(--color-truth-600)"/>
+      <path d="M154 208h25" stroke="var(--color-fuzzy-bg)" stroke-width="6"/>
+      <path d="M50 151q70 22 140 0l10 17q-80 26-160 0Z" fill="var(--color-truth-600)"/>
+      <path d="M77 160l-4 14M106 164l-2 15M136 164l2 15" stroke="var(--color-fuzzy-bg)" stroke-width="6"/>
+    </g>
+    <path id="co-ao-choang-sau" d="M60 146C28 176 4 222-2 268q30-10 46 2 18-10 38 0 38-8 76 0 20-10 38 0 16-12 46-2c-6-46-30-92-62-122Z" fill="var(--color-detective-600)" stroke="var(--color-ink)" stroke-width="4" stroke-linejoin="round"/>
+    <g id="co-ao-choang" stroke="var(--color-ink)" stroke-width="4" stroke-linejoin="round">
+      <path d="M53 148q67 24 134 0l8 12q-75 26-150 0Z" fill="var(--color-detective-600)"/>
+      <path d="M120 156l5 9 10 1.500-7.500 7 2 10-9.500-5-9.500 5 2-10-7.500-7 10-1.500Z" fill="var(--color-fuzzy-bg)" stroke-width="3"/>
+    </g>
+
+    <g id="choi-bong" stroke="var(--color-ink)" stroke-width="4" stroke-linejoin="round">
+      <circle cx="206" cy="256" r="23" fill="var(--color-white)"/>
+      <path d="M206 246l10 7-4 11h-12l-4-11Z" fill="var(--color-ink)"/>
+      <path d="M206 246v-12M216 253l12-4M212 264l7 10M200 264l-7 10M196 253l-12-4" fill="none" stroke-width="3.500"/>
+    </g>
+    <g id="choi-bong-bay-sau" stroke="var(--color-ink)" stroke-width="4" stroke-linejoin="round">
+      <path d="M32 84q-12 30 8 56t18 48" fill="none" stroke-width="3" stroke-linecap="round"/>
+      <path d="M26 88l6-10 6 10Z" fill="var(--color-chart-3)"/>
+      <path d="M32 80C10 68 4 52 4 40a28 28 0 0 1 56 0c0 12-6 28-28 40Z" fill="var(--color-chart-3)"/>
+      <path d="M17 38c1-8 5-13 12-15" fill="none" stroke="var(--color-white)" stroke-width="5" stroke-linecap="round"/>
+    </g>
+    <g id="choi-dieu-sau" stroke="var(--color-ink)" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M44 78q-22 24-4 46t10 60" fill="none" stroke-width="3"/>
+      <path d="M22 4 62 24 44 78 4 40Z" fill="var(--color-truth-600)"/>
+      <path d="M22 4 4 40l29-9Z" fill="var(--color-fuzzy-bg)"/>
+      <path d="M33 31 62 24 44 78Z" fill="var(--color-bo-600)"/>
+      <path d="M36 98l-14-5 3 13ZM36 98l13 4-9 10Z" fill="var(--color-detective-600)" stroke-width="3"/>
+    </g>
+  </defs>
+</svg>
