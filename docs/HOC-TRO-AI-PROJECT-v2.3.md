@@ -2475,6 +2475,8 @@ LLM chỉ đọc hiểu và đề xuất câu nói: `intent` (`ask`, `teach`, `r
 - LLM lỗi, quá 8 giây hoặc hết ngân sách: Bơ vẫn trả lời bằng `content/chat_lines.yaml`.
 - Bơ còn nợ thẻ mà bé đổi chuyện, rời trang, tắt máy hay hết lượt: thẻ hiện trước chuyện mới, ở màn thoát, hoặc ngay khi mở lại.
 - Gửi lại cùng `client_id` thì phát lại kết quả đã lưu; khóa lượt 30 giây như buổi học (§13.14).
+- **Nói một câu:** ô nhắn tin trống thì nút gửi thành nút micro. Chạm để nói, chạm Gửi để xong, đủ 15 giây thì tự gửi.
+- Nút micro và nút gọi **luôn hiện**. Chưa có `voice_stt` thì bấm vào hiện lý do và nút đưa máy cho bố mẹ; thẻ của con trên trang gia đình có link "Bật nói bằng giọng".
 - **Gọi cho Bơ:** client tự nhận ra bé bắt đầu nói (vượt tiếng ồn nền đo được) và nói xong (im 1,3 giây), gửi clip ≤ 15 giây, phát tiếng Bơ rồi mở micro lại sau 300ms. Nửa phút không ai nói thì tắt micro. Đây là các lượt HTTP nối tiếp, không phải WebRTC hay điện thoại.
 - **Model:** `deepseek/deepseek-v4.1-flash-1214` qua OpenRouter, đặt giá trần 0,08/0,40 USD một triệu token, `data_collection: deny`. Đo 28/12/2026 trên 27 lượt soạn sẵn: 27/27 đúng ý định và đúng cách xử lý, p50 1,2 giây, p90 1,7–1,9 giây, khoảng 1.850 token vào và 87 token ra, **khoảng 1,4–2đ mỗi lượt** (tùy nơi chạy OpenRouter chọn). Bộ câu do đội tự soạn, chưa phải lời trẻ thật.
 
@@ -2547,7 +2549,7 @@ Nét mặt đi theo kết quả (`stance`): giữ ý thì tự tin, nhận sai t
 | Cả hệ thống mỗi tháng (mọi khoản AI) | 90.000đ | Ngừng trò chuyện; **buổi học vẫn chạy** |
 | Mỗi gia đình mỗi tháng (gồm cả buổi học) | 36.000đ | Bơ dùng câu soạn sẵn |
 
-`/admin` (vai `admin`, chỉ tạo bằng `scripts/create_admin.py`, không đăng ký được) cho xem chi phí hôm nay, tháng này, theo ngày, theo việc và model; số token, số lần gọi, lỗi, độ trễ giữa; số dư khóa OpenRouter; 10 gia đình dùng nhiều nhất dưới dạng mã. Đổi được ba trần trên và công tắc trò chuyện, có hiệu lực ngay (`app_settings`). Chỉ có con số: quản trị viên không đọc được lời bé, không thấy tên.
+`/admin` (vai `admin`, chỉ tạo bằng `scripts/create_admin.py`, không đăng ký được; tên đăng nhập có thể là một tên thường) cho xem chi phí hôm nay, tháng này, theo ngày, theo việc và model; số token, số lần gọi, lỗi, độ trễ giữa; số dư khóa OpenRouter; 10 gia đình dùng nhiều nhất dưới dạng mã. Đổi được ba trần trên và công tắc trò chuyện, có hiệu lực ngay (`app_settings`). Chỉ có con số: quản trị viên không đọc được lời bé, không thấy tên.
 
 `llm_usage.cost_vnd` ghi theo số tiền OpenRouter báo cho từng lời gọi; nhà cung cấp không báo thì tính theo bảng giá trong `.env`.
 
@@ -3806,7 +3808,7 @@ v2.2 không nói tài khoản, hồ sơ bé và lớp được tạo ở đâu, 
 | `GET /drafts/{id}` · `PATCH` · `DELETE` | `PATCH {draft, updated_at}` | `{status, draft, findings: [{rule, part, message, blocking}], …}`. `409 DRAFT_CHANGED` khi `updated_at` đã cũ |
 | `POST /drafts/{id}/redraft` · `/approve` · `/withdraw` | `{note}` · `{updated_at, parts_checked: [1, 2, 3]}` · — | `409 DRAFT_HAS_ERRORS`, `400 PARTS_NOT_CHECKED` (§11.9.2) |
 | `GET /drafts/{id}/yaml` | — | ZIP bốn file YAML của bài đã qua kiểm toán |
-| `GET /chat` | — | `{messages, owed_card, memory}`: 40 tin gần nhất, thẻ còn nợ, vở của Bơ `{notes, total, sure, fuzzy, forgotten, longest_days, idle_days}` |
+| `GET /chat` | — | `{messages, owed_card, memory, voice}`: 40 tin gần nhất, thẻ còn nợ, vở của Bơ `{notes, total, sure, fuzzy, forgotten, longest_days, idle_days}` |
 | `POST /chat/turn` | `{client_id, text, note_id?}` hoặc multipart `client_id`, `audio`, `duration_ms` | `{heard, messages, stance, learned, memory, closed}`; `closed` là `limit`, `safety` hoặc `null`. Trả JSON, không SSE. 20 lần/phút |
 | `POST /chat/leave` | — | `{owed_card}` |
 | `GET /chat/voice/{id}` · `DELETE /chat/notes/{id}` | — | Tiếng của một câu Bơ vừa nói (`204` khi không có) · gạch điều bé tự kể, trả `{memory}` |
@@ -4202,7 +4204,7 @@ Lý do: H1 (trẻ thích dạy Bơ) cần được kiểm ở Wizard-of-Oz **tr�
 | K2 | **Chọn bài** | Bé | Chạm thẻ bài: bài giáo viên giao đứng đầu, rồi tới bài giáo viên soạn cho lớp (GĐ1) / "Tuần này con học bài gì?" (GĐ2) | Không có bài được giao → danh sách thường, không tiêu đề phụ; bài chưa tới hiển thị mờ (GĐ2, §1.5.3); có phiên `PAUSED` → "Dạy tiếp Bơ nhé?" |
 | K3 | **Màn học** (WARMUP → TEACHING → CHALLENGE → QUIZ) | Bé | PTT / gõ / tô Widget / Lắp thẻ; "Cho Bơ đi thi" | 7 trạng thái PTT; chế độ Thám tử với vở để khoanh; hai cách để chọn (`TWO_CHOICES`); Não của Bơ và Bí kíp khóa trong CHALLENGE/QUIZ; bài ngoài phân số không có nút Tô hình |
 | K3b | **Bí kíp mật** (tờ kéo lên trên K3) | Bé | Chạm vết mực, rồi "Đi dạy Bơ thôi!" | Chỉ ở WARMUP, TEACHING; bài không có thẻ thì ẩn nút |
-| K7 | **Trò chuyện với Bơ** | Bé | Nhắn, giữ micro, **Gọi cho Bơ**, hoặc bấm Đố một điều | Có dòng Bơ thuộc bao nhiêu điều, lâu nhất bao nhiêu ngày chưa ôn; Bơ giữ ý thì có gợi ý mở đầu câu giải thích; thoát lúc Bơ còn nói sai → thẻ hiện trước; hết lượt → Bơ xin nghỉ; chưa dạy gì → mời kể một điều |
+| K7 | **Trò chuyện với Bơ** | Bé | Nhắn, chạm micro để nói, **Gọi cho Bơ**, hoặc bấm Đố một điều | Có dòng Bơ thuộc bao nhiêu điều, lâu nhất bao nhiêu ngày chưa ôn; Bơ giữ ý thì có gợi ý mở đầu câu giải thích; thoát lúc Bơ còn nói sai → thẻ hiện trước; hết lượt → Bơ xin nghỉ; chưa dạy gì → mời kể một điều |
 | K7b | **Vở của Bơ** (tờ kéo lên trên K7) | Bé | Đố Bơ; gạch điều mình kể | Điều gần quên đứng đầu; ngày học, số ngày chưa ôn, nhãn "Chưa ai kiểm lại" |
 | K4 | **Thẻ Sự Thật** (lớp phủ trên K3) | Bé | Nói lại / tô Widget | Nút "Bỏ qua" chỉ hiện sau lần thử 1 |
 | K5 | **Quiz** (trong K3) | Bé | "Bơ làm đúng" / "Bơ làm sai" | Vòng sửa `QUIZ_REPAIR` |
@@ -4408,7 +4410,7 @@ Khuyến nghị: tuyển designer, vì Bơ là tài sản cảm xúc của sản
 | P19 | **Phản hồi sự cố** | Phát hiện, khoanh vùng, thông báo | `docs/incident-runbook.md`: thu hồi khóa, vô hiệu token, thông báo phụ huynh và cơ quan theo thời hạn văn bản gốc quy định | **Trước W0** | A + C |
 | P20 | **Minh bạch với phụ huynh** | Phụ huynh hiểu dữ liệu đi đâu | Trang "Dữ liệu của con" (`GET /consents`): liệt kê consent đang có, người nhận CSV, nút thu hồi/xóa | M5 | B |
 | P21 | **Log an toàn** | Log không thành nơi rò rỉ | Log chỉ chứa ID, mã luật, latency. Cấm log `masked_text`, audio, token. Kiểm bằng test grep log | M1 | A |
-| P22 | **Phiên bản điều khoản** | Đổi điều khoản thì xin lại đồng ý | `policy_version` mới → chặn `POST /sessions` (`403 CONSENT_REQUIRED`, `details.reason = policy_updated`) | M5 | A |
+| P22 | **Phiên bản điều khoản** | Đổi điều khoản thì xin lại đồng ý | `policy_version` mới → chặn `POST /sessions` và trò chuyện (`403 CONSENT_REQUIRED`, `details.reason = policy_updated`); `consents_active` chỉ tính bản hiện hành nên trang gia đình tự mời đồng ý lại | M5 | A |
 
 ### 15.3. Luồng dữ liệu cá nhân
 

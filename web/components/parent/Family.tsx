@@ -78,6 +78,7 @@ function ChildCard({ child }: { child: Child }) {
       {door.problem}
       {!child.deletion_due_at && <ChildClasses child={child} />}
       <p className="flex flex-wrap gap-x-5 border-t-2 border-line pt-1 text-base text-ink-soft">
+        {ready && !child.deletion_due_at && !child.consents_active.includes("voice_stt") && <Link href={`/consent/${q}`} className={FOOT}>{t.voice}</Link>}
         <Link href={`/report/${q}`} className={FOOT}>{t.report}</Link>
         <Link href={`/data/${q}`} className={FOOT}>{t.data}</Link>
       </p>

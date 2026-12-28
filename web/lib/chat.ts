@@ -33,7 +33,7 @@ const message = z.object({
 });
 export type Message = z.infer<typeof message>;
 
-const opened = z.object({ messages: z.array(message), owed_card: z.nullable(truthCard), memory });
+const opened = z.object({ messages: z.array(message), owed_card: z.nullable(truthCard), memory, voice: z.boolean() });
 const replied = z.object({
   heard: z.object({ id: z.string(), text: z.string() }),
   messages: z.array(message),
@@ -47,6 +47,7 @@ const left = z.object({ owed_card: z.nullable(truthCard) });
 type Saying = { text: string; note_id?: string } | { clip: Clip };
 type Chat = {
   ready: boolean;
+  voice: boolean; // bố mẹ và bé đã đồng ý dùng giọng nói chưa
   messages: Message[];
   memory: Memory;
   stance: string | null; // Bơ đang ở thế nào sau lượt vừa rồi: đổi nét mặt và nút gợi ý
@@ -54,21 +55,27 @@ type Chat = {
   owed: TruthCardData | null; // câu Bơ nói sai lần trước chưa có thẻ
   busy: boolean;
   closed: "limit" | "safety" | null;
-  problem: { text: string | null; retry?: () => void } | null; // text null: mất mạng
+  problem: { text: string | null; retry?: () => void; parent?: boolean } | null; // text null: mất mạng; parent: phải nhờ bố mẹ
 };
-const EMPTY: Chat = { ready: false, messages: [], memory: { notes: [], total: 0, sure: 0, longest_days: 0 }, stance: null, learned: null, owed: null, busy: false, closed: null, problem: null };
+const EMPTY: Chat = { ready: false, voice: false, messages: [], memory: { notes: [], total: 0, sure: 0, longest_days: 0 }, stance: null, learned: null, owed: null, busy: false, closed: null, problem: null };
 export const useChat = create<Chat>(() => EMPTY);
 const set = useChat.setState;
 
 const words = (error: unknown) => (error instanceof ApiError && error.code !== "OFFLINE" ? error.message : null);
 
+/** Thiếu đồng ý thì thử lại cũng vậy, phải nhờ bố mẹ. */
+function problem(error: unknown, retry: () => void): Chat["problem"] {
+  const parent = error instanceof ApiError && error.code === "CONSENT_REQUIRED";
+  return { text: words(error), parent, retry: parent ? undefined : retry };
+}
+
 export async function openChat(): Promise<void> {
   set(EMPTY);
   try {
-    const { messages, owed_card, memory } = await get(opened, "/chat");
-    set({ ready: true, messages, memory, owed: owed_card });
+    const { messages, owed_card, memory, voice } = await get(opened, "/chat");
+    set({ ready: true, voice, messages, memory, owed: owed_card });
   } catch (error) {
-    set({ problem: { text: words(error), retry: () => void openChat() } });
+    set({ problem: problem(error, () => void openChat()) });
   }
 }
 
@@ -87,7 +94,7 @@ export async function sayToBo(saying: Saying, client_id = crypto.randomUUID()): 
     for (const m of messages) if (m.speaker === "bo" && m.text) speakBlob(m.text, request(`/chat/voice/${m.id}`).then((r) => r.blob()));
     set({ busy: false, messages: [...before, ...(heard.text ? [mine(heard.id, heard.text)] : []), ...messages], ...rest });
   } catch (error) {
-    set({ busy: false, problem: { text: words(error), retry: () => void sayToBo(saying, client_id) } });
+    set({ busy: false, problem: problem(error, () => void sayToBo(saying, client_id)) });
   }
 }
 

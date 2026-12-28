@@ -56,10 +56,11 @@ class Saying:
 async def _student(db: AsyncSession, app: Container, student_id: UUID, *, voice: bool = False) -> User:
     if not (app.settings.chat_ready and (await limits.load(db, app.settings)).chat_enabled):
         raise ApiError("CHAT_CLOSED")
-    scopes = await active_scopes(db, student_id)
+    scopes = await active_scopes(db, student_id, app.settings.policy_version)
     for scope in ["app_use", *(["voice_stt"] if voice else [])]:
         if scope not in scopes:
-            raise ApiError("CONSENT_REQUIRED", {"scope": scope, "reason": "missing"})
+            reason = "policy_updated" if scope in await active_scopes(db, student_id) else "missing"
+            raise ApiError("CONSENT_REQUIRED", {"scope": scope, "reason": reason})
     if pending := await pending_deletion(db, student_id):
         raise ApiError("DELETION_PENDING", {"due_at": pending.due_at.isoformat()})
     return await db.get_one(User, student_id)
@@ -84,7 +85,9 @@ async def open_chat(app: Container, student_id: UUID) -> dict[str, Any]:
             select(ChatMessage).where(ChatMessage.chat_id == chat.id).order_by(ChatMessage.seq.desc()).limit(SHOWN)
         )
         messages = [await _message(app, db, m) for m in reversed(list(recent)) if m.masked_text or m.speaker == "card"]
-        return {"messages": messages, "owed_card": owed, "memory": await knowledge.memory_view(db, chat.ai_student_id)}
+        memory = await knowledge.memory_view(db, chat.ai_student_id)
+        voice = "voice_stt" in await active_scopes(db, student_id, app.settings.policy_version)
+        return {"messages": messages, "owed_card": owed, "memory": memory, "voice": voice}
 
 
 async def leave(app: Container, student_id: UUID) -> dict[str, Any]:

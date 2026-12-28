@@ -19,6 +19,8 @@ const form = z.object({
   nickname: z.string().trim().min(1, t.needNickname).max(40),
   remember: z.boolean(),
 });
+// Đăng nhập thì máy chủ tự đối chiếu: tài khoản quản trị dùng tên thường, không theo mẫu email hay số điện thoại
+const entry = form.extend({ login_id: z.string().trim().min(1, t.needLoginId), password: z.string().min(1, t.needPasswordLogin), nickname: z.string() });
 type Values = z.infer<typeof form>;
 
 /** Vào được thì `Door` tự chuyển sang trang chính của vai đó. */
@@ -27,7 +29,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
   const signup = mode === "register";
   const asked = useSearchParams().get("role"); // trang đầu có lối riêng cho giáo viên
   const { register, handleSubmit, control, formState } = useForm<Values>({
-    resolver: zodResolver(signup ? form : form.extend({ nickname: z.string() })),
+    resolver: zodResolver(signup ? form : entry),
     defaultValues: { role: asked === "teacher" ? "teacher" : "parent", login_id: "", password: "", nickname: "", remember: true },
   });
   const { errors, isSubmitting } = formState;

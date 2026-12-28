@@ -46,6 +46,20 @@ export const chat = {
     close: "Đóng",
   },
 
+  voice: {
+    start: "Nói cho Bơ nghe",
+    opening: "Chờ xíu…",
+    listening: "Đang nghe…",
+    send: "Gửi lời vừa nói",
+    cancel: "Thôi",
+    /** Hồ sơ chưa bật mục giọng nói: nói rõ vì sao, và ai bật được */
+    locked: "Bơ chưa được nghe tiếng bạn nhỏ",
+    lockedBody: "Bố mẹ cần bật “Nói chuyện bằng giọng” trước. Bạn nhỏ đưa máy cho bố mẹ, rồi bố mẹ bấm “Bật nói bằng giọng” trong thẻ của bạn nhỏ nha.",
+    toParent: "Đưa máy cho bố mẹ",
+    type: "Mình gõ chữ",
+    denied: "Trình duyệt đang chặn micro. Nhờ người lớn mở quyền micro cho trang này, hoặc bạn nhỏ gõ chữ nha.",
+  },
+
   call: {
     start: "Gọi cho Bơ",
     end: "Cúp máy",

@@ -3,7 +3,9 @@
     uv run python ../scripts/create_admin.py quantri@example.com
 
 Trang đăng ký không tạo được vai này. Mật khẩu hỏi lúc chạy, không truyền qua dòng lệnh vì lệnh nằm lại trong lịch sử shell.
-Chạy trong Docker: docker compose run --rm migrate python ../scripts/create_admin.py <email>
+Chạy trong Docker: docker compose run --rm migrate python ../scripts/create_admin.py <tên đăng nhập>
+`--mat-khau-ngan` bỏ mức 12 ký tự: ai đoán ra cũng xem được chi phí và đổi được mức trần,
+nên chỉ dùng lúc thử hoặc trình diễn.
 """
 
 from __future__ import annotations
@@ -43,10 +45,11 @@ async def main(login: str, password: str) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("login", help="email hoặc số điện thoại để đăng nhập")
+    parser.add_argument("login", help="email, số điện thoại hoặc một tên không có chữ số")
+    parser.add_argument("--mat-khau-ngan", action="store_true", help="cho phép mật khẩu dưới 12 ký tự")
     args = parser.parse_args()
     password = getpass("Mật khẩu (ít nhất 12 ký tự): ")
-    if len(password) < 12:
+    if not password or (len(password) < 12 and not args.mat_khau_ngan):
         raise SystemExit("Mật khẩu cần ít nhất 12 ký tự.")
     if password != getpass("Gõ lại mật khẩu: "):
         raise SystemExit("Hai lần gõ không khớp.")

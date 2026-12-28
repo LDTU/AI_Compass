@@ -67,6 +67,7 @@ export const adult = {
     noAccount: "Chưa có tài khoản?",
     needNickname: "Nhập tên muốn hiển thị.",
     needLoginId: "Nhập email hoặc số điện thoại.",
+    needPasswordLogin: "Nhập mật khẩu.",
     needPassword: "Mật khẩu cần ít nhất 8 ký tự.",
   },
 
@@ -87,6 +88,7 @@ export const adult = {
     handOver: (name: string) => `Đưa máy cho ${name}`,
     needConsent: "Để con vào học, bố mẹ và con cần đồng ý.",
     seeConsent: "Xem và đồng ý",
+    voice: "Bật nói bằng giọng",
     report: "Báo cáo",
     data: "Dữ liệu và đồng ý",
   },

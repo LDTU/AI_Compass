@@ -18,8 +18,9 @@ async def active_consents(db: AsyncSession, student_id: UUID) -> list[Consent]:
     return list(await db.scalars(query.order_by(Consent.scope, Consent.created_at)))
 
 
-async def active_scopes(db: AsyncSession, student_id: UUID) -> set[str]:
-    return {c.scope for c in await active_consents(db, student_id)}
+async def active_scopes(db: AsyncSession, student_id: UUID, version: str | None = None) -> set[str]:
+    """`version`: chỉ tính mục đã đồng ý theo bản điều khoản này. Đổi điều khoản thì phải hỏi lại (P22)."""
+    return {c.scope for c in await active_consents(db, student_id) if version in (None, c.policy_version)}
 
 
 async def require_consent(db: AsyncSession, student_id: UUID, scope: str = "app_use") -> None:

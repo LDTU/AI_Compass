@@ -42,10 +42,10 @@ CHAT_MODEL=deepseek/deepseek-v4.1-flash-1214
 
 Đo ngày 28/12/2026: khoảng 1,4–2đ một lượt, Bơ đáp sau 1–2 giây. Đổi model thì sửa cả `CHAT_PRICE_*`. Nên đặt thêm hạn mức ngay trên trang khóa của OpenRouter.
 
-**Quản trị viên** xem token, chi phí và đổi mức trần ở `/admin`. Trang đăng ký không tạo được tài khoản này; tạo bằng lệnh (hỏi mật khẩu lúc chạy, chạy lại để đổi mật khẩu):
+**Quản trị viên** xem token, chi phí và đổi mức trần ở `/admin`. Trang đăng ký không tạo được tài khoản này; tạo bằng lệnh (hỏi mật khẩu lúc chạy, chạy lại để đổi mật khẩu; thêm `--mat-khau-ngan` nếu muốn mật khẩu dưới 12 ký tự):
 
 ```bash
-docker compose run --rm migrate python ../scripts/create_admin.py <email>
+docker compose run --rm migrate python ../scripts/create_admin.py <tên đăng nhập>
 ```
 
 ## Dùng LLM thật

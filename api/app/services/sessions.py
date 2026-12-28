@@ -92,7 +92,8 @@ async def create(
             raise ApiError("CONSENT_REQUIRED", {"scope": "app_use", "reason": "missing"})
         if consents["app_use"].policy_version != app.settings.policy_version:
             raise ApiError("CONSENT_REQUIRED", {"scope": "app_use", "reason": "policy_updated"})
-        if input_mode == "voice_ptt" and "voice_stt" not in consents:
+        voice = consents.get("voice_stt")
+        if input_mode == "voice_ptt" and (voice is None or voice.policy_version != app.settings.policy_version):
             input_mode = "text"
             warnings.append("VOICE_CONSENT_MISSING")
         concept = await app.content.by_code(concept_code, await lesson_owners(db, student_id, "student"))

@@ -97,9 +97,11 @@ class Security:
 
 
 def normalize_login(login_id: str) -> str:
-    """Email về chữ thường; số điện thoại Việt Nam về dạng 0xxxxxxxxx."""
+    """Email về chữ thường; số điện thoại Việt Nam về dạng 0xxxxxxxxx; tên quản trị viên (không có số) giữ nguyên chữ."""
     value = login_id.strip().lower()
     if "@" in value:
         return value
     digits = re.sub(r"\D", "", value)
+    if not digits:
+        return value
     return "0" + digits[2:] if digits.startswith("84") else digits

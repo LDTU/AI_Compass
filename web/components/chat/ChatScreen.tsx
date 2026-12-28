@@ -7,6 +7,7 @@ import { chat } from "@/copy/chat";
 import { vi } from "@/copy/vi";
 import { setMuted, stopSpeaking, unlockAudio, useTalk } from "@/lib/audio";
 import { dayOf, forget, leaveChat, openChat, sayToBo, useChat, type MemoryNote, type Message } from "@/lib/chat";
+import { setAuth } from "@/lib/auth";
 import { checkMic, micDenied, useMic } from "@/lib/mic";
 import type { TruthCardData } from "@/lib/schemas";
 import { useRole } from "@/lib/use-auth";
@@ -16,18 +17,21 @@ import { CardPage, TruthCard } from "../learn/TruthCard";
 import { Button, IconButton, MathText, Notice, Sheet } from "../ui/ui";
 import { ChatBo } from "./ChatBo";
 import { MemoryBook } from "./MemoryBook";
+import { VoiceNote } from "./VoiceNote";
 
 const CallScreen = dynamic(() => import("./CallScreen").then((m) => m.CallScreen), { ssr: false });
 const QUIZZES = 3;
+type Voice = "note" | "call"; // nói một câu, hay gọi rảnh tay
 
 export function ChatScreen() {
   const auth = useRole("student");
   const router = useRouter();
   const s = useChat();
   const mic = useMic();
-  const [calling, setCalling] = useState(false);
-  const [asking, setAsking] = useState(false); // vừa bấm gọi, máy còn phải hỏi quyền micro
-  const [parting, setParting] = useState<TruthCardData | null>(null);
+  const [talking, setTalking] = useState<Voice | null>(null);
+  const [asking, setAsking] = useState<Voice | null>(null); // vừa bấm nói hay gọi, máy còn phải hỏi quyền micro
+  const [locked, setLocked] = useState(false); // chưa đồng ý dùng giọng nói
+  const [parting, setParting] = useState<{ card: TruthCardData; go: () => void } | null>(null);
   const me = auth?.profile.user_id;
   useEffect(() => {
     if (!me) return;
@@ -37,36 +41,49 @@ export function ChatScreen() {
   if (!auth) return null;
 
   const home = () => router.push("/pick/");
-  async function leave() {
+  async function leave(go = home) {
     const card = await leaveChat();
-    if (card) setParting(card);
-    else home();
+    if (card) setParting({ card, go });
+    else go();
   }
-  async function call() {
+  const toParent = () => void leave(() => setAuth(null)); // về màn chọn người dùng, như nút đưa máy ở màn chọn bài
+  async function speak(how: Voice) {
     unlockAudio(); // đang ở trong cú chạm của bé
     stopSpeaking();
+    if (!s.voice) return setLocked(true);
+    if (useMic.getState().status === "off") useMic.setState({ status: "unknown", denied: false }); // bé bấm là muốn nói: lần trước từ chối thì hỏi lại
     await checkMic();
-    if (useMic.getState().status === "ok") setCalling(true);
-    else setAsking(true);
+    const { status } = useMic.getState();
+    if (status === "ok") setTalking(how);
+    else if (status === "ask") setAsking(how);
   }
+  const denied = () => { micDenied(); setAsking(null); setTalking(null); };
 
-  if (parting) return <CardPage card={parting} onAck={home} />;
+  if (parting) return <CardPage card={parting.card} onAck={parting.go} />;
   if (s.owed) return <CardPage card={s.owed} onAck={() => useChat.setState({ owed: null })} />;
   if (s.closed === "safety") return <SafetyScreen said={s.messages.slice(-1).flatMap((m) => (m.speaker === "bo" && m.text ? [m.text] : []))} onDone={home} />;
-  if (calling) return <CallScreen onHangUp={() => { stopSpeaking(); setCalling(false); }} onDenied={() => { micDenied(); setCalling(false); }} />;
+  if (talking === "call") return <CallScreen onHangUp={() => { stopSpeaking(); setTalking(null); }} onDenied={denied} />;
   return (
     <>
-      <Talk name={auth.profile.nickname} canCall={(auth.consents_active?.includes("voice_stt") ?? false) && mic.status !== "off"} onCall={() => void call()} onLeave={() => void leave()} />
+      <Talk name={auth.profile.nickname} onSpeak={(how) => void speak(how)} onLeave={() => void leave()} onParent={toParent}>
+        {talking === "note" && <VoiceNote onCancel={() => setTalking(null)} onDenied={denied} onClip={(clip) => { setTalking(null); void sayToBo({ clip }); }} />}
+      </Talk>
       <MicSheet
-        open={asking && mic.status === "ask"}
-        onClose={(ok) => { useMic.setState({ status: ok ? "ok" : "off" }); setAsking(false); setCalling(ok); }}
-        onDenied={() => { micDenied(); setAsking(false); }}
+        open={!!asking && mic.status === "ask"}
+        onClose={(ok) => { useMic.setState({ status: ok ? "ok" : "off" }); setTalking(ok ? asking : null); setAsking(null); }}
+        onDenied={denied}
       />
+      <Sheet title={chat.voice.locked} open={locked} onClose={() => setLocked(false)}>
+        <p className="text-kid">{chat.voice.lockedBody}</p>
+        <Button icon="lock" onPress={toParent}>{chat.voice.toParent}</Button>
+        <Button tone="quiet" onPress={() => setLocked(false)}>{chat.voice.type}</Button>
+      </Sheet>
     </>
   );
 }
 
-function Talk({ name, canCall, onCall, onLeave }: { name: string; canCall: boolean; onCall: () => void; onLeave: () => void }) {
+/** `children`: thanh thu âm, thay cho ô gõ khi bé đang nói. */
+function Talk({ name, onSpeak, onLeave, onParent, children }: { name: string; onSpeak: (how: Voice) => void; onLeave: () => void; onParent: () => void; children: ReactNode }) {
   const s = useChat();
   const muted = useTalk((x) => x.muted);
   const denied = useMic((x) => x.denied);
@@ -132,12 +149,13 @@ function Talk({ name, canCall, onCall, onLeave }: { name: string; canCall: boole
             {s.problem && (
               <Notice tone="warn">
                 {s.problem.text ?? vi.problem.offline} {s.problem.retry && <Button tone="quiet" size="flush" onPress={s.problem.retry}>{vi.problem.retry}</Button>}
+                {s.problem.parent && <Button tone="quiet" size="flush" onPress={onParent}>{chat.voice.toParent}</Button>}
               </Notice>
             )}
-            {denied && <Notice>{vi.mic.denied}</Notice>}
+            {denied && <Notice>{chat.voice.denied}</Notice>}
             {shut ? <Notice>{chat.limit}</Notice> : s.ready && (
               <>
-                {claimed ? (
+                {children ? null : claimed ? (
                   <div className="flex justify-center gap-3 typing:hidden">
                     <Button tone="paper" size="sm" onPress={() => send(chat.right)}>{chat.sayRight}</Button>
                     <Button tone="paper" size="sm" onPress={explain}>{chat.sayWrong}</Button>
@@ -151,8 +169,8 @@ function Talk({ name, canCall, onCall, onLeave }: { name: string; canCall: boole
                     ))}
                   </div>
                 )}
-                <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); submit(); }}>
-                  {canCall && <Button tone="paper" size="icon" icon="phone" aria-label={chat.call.start} isDisabled={s.busy} onPress={onCall} />}
+                {children || <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+                  <Button tone="paper" size="icon" icon="phone" aria-label={chat.call.start} isDisabled={s.busy} onPress={() => onSpeak("call")} />
                   <textarea
                     ref={input}
                     value={text}
@@ -165,8 +183,10 @@ function Talk({ name, canCall, onCall, onLeave }: { name: string; canCall: boole
                     onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } }}
                     className="min-h-14 min-w-0 flex-1 resize-none rounded-card border-2 border-line-strong bg-white px-4 py-3 text-kid placeholder:text-ink-soft"
                   />
-                  <Button type="submit" size="icon" icon="send" aria-label={chat.send} isDisabled={s.busy || !text.trim()} />
-                </form>
+                  {text.trim()
+                    ? <Button key="send" type="submit" size="icon" icon="send" aria-label={chat.send} isDisabled={s.busy} />
+                    : <Button key="mic" size="icon" icon="mic" aria-label={chat.voice.start} isDisabled={s.busy} onPress={() => onSpeak("note")} />}
+                </form>}
               </>
             )}
           </div>
@@ -175,10 +195,10 @@ function Talk({ name, canCall, onCall, onLeave }: { name: string; canCall: boole
 
       <aside aria-label={chat.memory.title} className="hidden flex-col gap-3 overflow-y-auto border-l-[3px] border-ink bg-paper p-6 lg:flex">
         <h2 className="text-3xl">{chat.memory.title}</h2>
-        {s.ready && <MemoryBook memory={s.memory} busy={s.busy || shut} onQuiz={quiz} />}
+        {s.ready && <MemoryBook memory={s.memory} busy={s.busy || shut || !!children} onQuiz={quiz} />}
       </aside>
       <Sheet title={chat.memory.title} open={book} onClose={() => setBook(false)}>
-        <MemoryBook memory={s.memory} busy={s.busy || shut} onQuiz={quiz} />
+        <MemoryBook memory={s.memory} busy={s.busy || shut || !!children} onQuiz={quiz} />
         <Button tone="paper" onPress={() => setBook(false)}>{chat.memory.close}</Button>
       </Sheet>
     </main>

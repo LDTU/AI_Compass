@@ -37,7 +37,6 @@ test("bé kể một điều, Bơ ghi vào vở, hỏi lại thì Bơ trả lờ
   await page.setViewportSize({ width: 390, height: 844 });
   await openChat(page);
   await expect(page.getByText(/Vở của Bơ còn trống trơn/)).toBeVisible();
-  await expect(button(page, "Gọi cho Bơ")).toHaveCount(0); // chưa đồng ý dùng giọng nói
 
   await tell(page, "Con bạch tuộc có ba trái tim");
   await expect(page.getByText("Bơ vừa ghi vào vở:")).toBeVisible();
@@ -81,6 +80,53 @@ test("gọi cho Bơ: không phải giữ nút, nói xong là tự gửi, Bơ nó
   await expect(box(page)).toBeVisible();
 });
 
+test("nói một câu bằng nút micro: chạm để nói, chạm để gửi, Bơ nghe ra chữ", async ({ page, context }) => {
+  test.skip(!existsSync(path.join(API, ".models/stt")), "chưa tải model: scripts/fetch_voice_models.py");
+  await context.grantPermissions(["microphone"]);
+  await page.setViewportSize({ width: 360, height: 800 });
+  await openChat(page, ["app_use", "voice_stt"]);
+  await button(page, "Nói cho Bơ nghe").click();
+  await expect(page.getByText("Đang nghe…")).toBeVisible();
+  expect(await page.getByText("Đang nghe…").evaluate((p) => p.scrollWidth - p.clientWidth)).toBe(0); // máy 360 px vẫn đủ chữ
+  await sound(page);
+  await button(page, "Thôi").click();
+  await expect(box(page)).toBeVisible();
+  await expect(page.getByText(/phần bảy/)).toHaveCount(0); // thôi thì không gửi gì
+
+  await button(page, "Nói cho Bơ nghe").click();
+  await expect(page.getByText("Đang nghe…")).toBeVisible();
+  await page.waitForTimeout(7000); // đoạn giả lặp mỗi 6 giây: đủ một vòng là chắc có lời
+  const sent = page.waitForRequest("**/chat/turn");
+  await button(page, "Gửi lời vừa nói").click();
+  expect((await sent).headers()["content-type"]).toContain("multipart/form-data");
+  await expect(page.getByRole("log").getByText(/ba phần bảy|3\/7/i).first()).toBeVisible({ timeout: 15_000 });
+
+  await box(page).fill("chào Bơ"); // có chữ thì micro nhường chỗ cho nút gửi
+  await expect(button(page, "Nói cho Bơ nghe")).toHaveCount(0);
+  await expect(button(page, "Gửi cho Bơ")).toBeEnabled();
+});
+
+test("chưa bật giọng nói: nút vẫn ở đó, bấm vào thì biết phải nhờ bố mẹ, và bố mẹ có chỗ bật", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  const home = await family();
+  await enter(page, home.kid);
+  await page.getByRole("link", { name: /Trò chuyện với Bơ/ }).click();
+  for (const name of ["Gọi cho Bơ", "Nói cho Bơ nghe"]) {
+    await button(page, name).click();
+    await expect(page.getByRole("dialog").getByText(/Bố mẹ cần bật/)).toBeVisible();
+    await sound(page);
+    if (name === "Gọi cho Bơ") await button(page, "Mình gõ chữ").click();
+  }
+  await button(page, "Đưa máy cho bố mẹ").click();
+  await page.waitForURL("**/login/");
+  await page.getByLabel("Email hoặc số điện thoại").fill(home.login); // không tải lại trang: enter() sẽ đưa hồ sơ bé trở lại
+  await page.getByLabel("Mật khẩu").fill("mat-khau-1");
+  await button(page, "Đăng nhập").click();
+  await page.getByRole("link", { name: "Bật nói bằng giọng" }).click();
+  await page.waitForURL("**/consent/**");
+  await expect(page.getByText("Nói chuyện bằng giọng").first()).toBeVisible();
+});
+
 test("kể điều đáng lo: màn yên tĩnh có số 111", async ({ page }) => {
   await openChat(page);
   await tell(page, "tớ không muốn sống nữa");
@@ -107,7 +153,7 @@ const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers
 
 async function still(page: Page, opened: object) {
   await page.route("**/v1/topics*", (r) => r.fulfill({ json: { bo_level: 1, assigned: [], topics: [] }, headers: CORS }));
-  await page.route("**/v1/chat", (r) => r.fulfill({ json: { messages, memory, owed_card: null, ...opened }, headers: CORS }));
+  await page.route("**/v1/chat", (r) => r.fulfill({ json: { messages, memory, owed_card: null, voice: true, ...opened }, headers: CORS }));
   await page.route("**/v1/chat/voice/*", (r) => r.fulfill({ status: 204, headers: CORS })); // mã đăng nhập ở đây là giả, tới API thật sẽ bị 401
   await page.route("**/v1/chat/leave", (r) => r.fulfill({ json: { owed_card: card }, headers: CORS }));
   await page.emulateMedia({ reducedMotion: "reduce" });

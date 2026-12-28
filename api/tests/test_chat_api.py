@@ -175,6 +175,25 @@ async def test_consent_and_role_are_required(api):
     assert refused.status_code == 403 and refused.json()["error"]["details"]["scope"] == "voice_stt"
 
 
+async def test_new_policy_asks_the_family_again(api, database):
+    """P22: đồng ý theo bản điều khoản cũ thì trang gia đình phải mời lại, bé chưa trò chuyện hay nói được."""
+    kid = await api.kid(scopes=("app_use", "voice_stt"))
+    assert (await kid.call("GET", "/chat"))["voice"] is True
+    await run(api, database, "UPDATE consents SET policy_version = 'privacy-2026-01'")
+    refused = await kid.call("GET", "/chat", status=403)
+    assert refused["error"]["details"] == {"scope": "app_use", "reason": "policy_updated"}
+    assert (await kid.start(status=403))["error"]["details"]["reason"] == "policy_updated"
+    children = await api.call("GET", "/students", None, kid.parent)
+    assert (children.get("students") or children["items"])[0]["consents_active"] == []
+
+    await api.grant(kid.parent, kid.student_id, "app_use")
+    assert (await kid.call("GET", "/chat"))["voice"] is False
+    started = await kid.start(input_mode="voice_ptt")
+    assert (started["input_mode"], started["warnings"]) == ("text", ["VOICE_CONSENT_MISSING"])
+    await api.grant(kid.parent, kid.student_id, "voice_stt")
+    assert (await kid.call("GET", "/chat"))["voice"] is True
+
+
 async def test_child_can_speak(api, database):
     kid = await api.kid(scopes=("app_use", "voice_stt"))
     form = {"client_id": str(uuid4()), "duration_ms": "1500"}
@@ -215,6 +234,18 @@ async def test_admin_sees_costs_without_names(api, database):
     for other in (kid.headers, kid.parent, await api.register("teacher", "Cô Hoa")):
         await api.call("GET", "/admin/costs", None, other, 403)
         await api.call("PATCH", "/admin/limits", {"chat_enabled": False}, other, 403)
+
+
+async def test_admin_signs_in_with_a_plain_name(api, database):
+    who = await admin(api, database)
+    user_id = str(api.app.security.read_token(who["Authorization"].split()[1]).user_id)
+    name = "admin" + "".join(ch for ch in uuid4().hex if ch.isalpha())
+    key, hashed = api.app.security.login_hmac(name), await api.app.security.hash_password("mot-mat-khau")
+    query = "UPDATE users SET login_hmac = $1, password_hash = $2 WHERE id = $3::text::uuid"
+    await run(api, database, query, key, hashed, user_id)
+    body = {"grant_type": "password", "login_id": f" {name.title()} ", "password": "mot-mat-khau"}
+    assert (await api.call("POST", "/auth/login", body))["role"] == "admin"
+    await api.call("POST", "/auth/login", body | {"login_id": "nguoikhac"}, status=401)  # tên khác là tài khoản khác
 
 
 async def test_nobody_can_sign_up_as_admin(api):

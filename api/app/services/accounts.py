@@ -99,7 +99,7 @@ async def child_login(app: Container, parent_id: UUID, student_id: UUID, pin: st
         child = await require_guardian(db, parent_id, student_id)
         if child.status != "active":
             raise ApiError("NOT_FOUND")
-        scopes = await active_scopes(db, student_id)
+        scopes = await active_scopes(db, student_id, app.settings.policy_version)
         grade = await _grade(db, student_id)
     if child.pin_hash and not await app.security.verify_password(pin or "", child.pin_hash):
         raise ApiError("INVALID_CREDENTIALS", {"field": "pin"})
@@ -156,7 +156,7 @@ async def edit_child(app: Container, parent_id: UUID, student_id: UUID, changes:
         family = await db.get_one(Family, (parent_id, student_id))
         family.relationship = changes.get("relationship", family.relationship)
         await db.flush()
-        return await _full_child(db, child, family.relationship)
+        return await _full_child(app, db, child, family.relationship)
 
 
 async def list_children(app: Container, parent_id: UUID) -> list[dict[str, Any]]:
@@ -165,11 +165,12 @@ async def list_children(app: Container, parent_id: UUID) -> list[dict[str, Any]]
         rows = await db.execute(
             query.where(Family.parent_id == parent_id, User.status == "active").order_by(User.created_at)
         )
-        return [await _full_child(db, child, relationship) for child, relationship in rows.all()]
+        return [await _full_child(app, db, child, relationship) for child, relationship in rows.all()]
 
 
-async def _full_child(db: AsyncSession, child: User, relationship: str) -> dict[str, Any]:
-    scopes, deletion = await active_scopes(db, child.id), await pending_deletion(db, child.id)
+async def _full_child(app: Container, db: AsyncSession, child: User, relationship: str) -> dict[str, Any]:
+    scopes = await active_scopes(db, child.id, app.settings.policy_version)
+    deletion = await pending_deletion(db, child.id)
     joined = await classes.of_child(db, child.id)
     return _child_view(child, relationship, scopes, joined, deletion, await _chat_notice(db, child.id))
 
