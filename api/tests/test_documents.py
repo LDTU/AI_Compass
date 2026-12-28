@@ -14,9 +14,10 @@ from content.schema import load_bundle
 from PIL import Image
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
-from app.authoring import author, pdf
-from app.authoring.draft import LessonDraft, Origin, audit, report, tidy, to_bundle
+from app.authoring import author, pdf, review
+from app.authoring.draft import ASK_AGAIN, LessonDraft, Origin, audit, report, tidy, to_bundle
 from app.authoring.publisher import publish_once
+from app.authoring.shape import lettered, unlettered
 from app.core.llm_client import LLMError, LLMResult, LLMUsage
 from app.core.mock_llm import SAMPLE_LESSON
 from app.core.security import Security
@@ -109,6 +110,53 @@ def test_wrong_maths_is_blocked(changes, rule):
     assert rule in blocking(changed(part, *path, value=value))
 
 
+@pytest.mark.parametrize(
+    ("part", "changes", "expected"),
+    [
+        # Bơ nói đúng mất rồi: 15 × 2 = 30 đúng là chu vi
+        (1, {"says": "Mảnh vườn có chu vi 30 m!", "steps": ["9 + 6 = 15", "15 × 2 = 30 (m)"]}, "ra đúng kết quả"),
+        (1, {"says": "Mảnh vườn có chu vi 18 m!", "steps": ["9 + 6 = 15", "Chu vi là 15 m"]}, "không ra kết quả"),
+        (1, {"right": "(9 + 6) × 2 = 32 (m)"}, "tính sai"),
+        # Khác kết quả, hoặc cùng số nhưng sai đơn vị: đúng là câu sai
+        (1, {"says": "Mảnh vườn có chu vi 15 m!", "steps": ["9 + 6 = 15", "Chu vi là 15 m"]}, None),
+        (1, {"says": "Chu vi là 30 m²!", "steps": ["(9 + 6) × 2 = 30", "Chu vi là 30 m²"]}, None),
+    ],
+)
+def test_what_bo_says_must_really_be_wrong(part, changes, expected):
+    data = json.loads(SAMPLE_LESSON)
+    data["parts"][part]["lie"] |= changes
+    found = [f.message for f in audit(LessonDraft.model_validate(data), ORIGIN) if f.rule == "A24"]
+    assert (expected is None) == (not found)
+    assert expected is None or expected in found[0]
+
+
+def test_right_and_wrong_must_be_the_same_exercise():
+    d = changed(1, "mistake", "wrong", value="7 + 4 = 12")
+    d.parts[1].mistake.right = "(5 + 3) × 2 = 16"
+    assert "cùng một bài" in " ".join(f.message for f in audit(d, ORIGIN) if f.rule == "A24")
+
+
+def test_a_true_sum_that_answers_the_wrong_question_is_allowed():
+    """ "9 + 6 = 15" tính đúng nhưng không phải chu vi: có lời giải đúng thì code biết đó là câu sai."""
+    d = changed(1, "lie", "says", value="Chu vi mảnh vườn là 9 + 6 = 15 (m)!")
+    d.parts[1].lie.steps = ["Bơ cộng hai cạnh", "9 + 6 = 15 (m)"]
+    assert "A7" not in blocking(d)
+    d.parts[1].lie.right = None  # bản soạn trước khi có trường này: giữ luật cũ
+    assert "A7" in blocking(d)
+
+
+def test_parts_that_ignore_the_chosen_pages_are_flagged():
+    page = (
+        "Chu vi hình chữ nhật là tổng độ dài các cạnh. Muốn tính chu vi ta lấy chiều dài cộng chiều rộng rồi nhân với 2. "
+        * 3
+    )
+    off = "Tàu ngầm lặn xuống biển sâu gặp bạch tuộc khổng lồ đang ngủ say trong hang đá tối om và lạnh giá. " * 3
+    flagged = lambda text: [f.blocking for f in audit(lesson(), ORIGIN, text) if f.rule == "A25"]  # noqa: E731
+    assert flagged(page) == []
+    assert flagged(off) == [False] * 3
+    assert flagged("") == flagged("Trang chụp") == []
+
+
 def test_right_sum_of_the_wrong_thing_is_a_mistake_too():
     """Chu vi tam giác mà chỉ cộng hai cạnh: "3 + 4 = 7" tính đúng nhưng không phải chu vi."""
     d = changed(0, "mistake", "wrong", value="3 + 4 = 7")
@@ -149,6 +197,60 @@ def test_tidy_drops_what_code_can_fix():
 # ---------- Vòng soạn ----------
 
 
+def as_ai(d: LessonDraft, kind="lesson", about="Chu vi") -> dict:
+    """Bài viết theo khuôn AI trả về."""
+    data = author.as_reply(d)
+    data["parts"] = [p | {"page": 3} for p in data["parts"]]
+    return {"about": about, "kind": kind, "lesson": data}
+
+
+def test_the_ai_writes_keys_in_the_order_we_think():
+    """Nhà cung cấp xếp khóa theo bảng chữ cái: câu hỏi vẫn phải viết trước lời giải, lời giải trước đáp án."""
+    for schema in (author.SCHEMA, review.SCHEMA):
+        for name, node in schema["$defs"].items():
+            assert sorted(node["properties"]) == list(node["properties"]), name
+    question = author.SCHEMA["$defs"]["_Question"]["properties"]
+    assert [k[2:] for k in question] == ["text", "solve", "correct", "wrong"]
+    data = as_ai(lesson())
+    sent = lettered(data, author.SCHEMA)
+    assert list(sent) == ["a_about", "b_kind", "c_lesson"]
+    assert unlettered(sent) == data
+
+
+def test_the_example_in_the_prompt_fits_the_shape():
+    prompt = (Path(author.__file__).parents[1] / "prompts" / "author_v1.txt").read_text(encoding="utf-8")
+    block = prompt[prompt.index('{"a_page"') :]
+    part = unlettered(json.loads(block[: block.index("\n\n")]))
+    assert (
+        lettered(part, author.SCHEMA, {"$ref": "#/$defs/_Part"}).keys()
+        == author.SCHEMA["$defs"]["_Part"]["properties"].keys()
+    )
+    taught = lesson()
+    stored = author._stored(
+        author._Lesson.model_validate({"title": "Đổi mét", "opening": "Bơ đo dây.", "parts": [part] * 3})
+    )
+    found = audit(taught.model_copy(update={"parts": stored.parts[:1] + taught.parts[1:]}), ORIGIN)
+    assert not [f for f in found if f.blocking or f.rule in ASK_AGAIN]
+
+
+@pytest.mark.parametrize(
+    ("changes", "blocks"),
+    [
+        ({"text": "Ba số 8, 9, 10. Trung bình cộng là số nào?", "solve": "(8 + 9 + 10) : 3 = 9", "correct": "4", "wrong": "9"}, True),
+        ({"text": "Ba số 8, 9, 10. Trung bình cộng là số nào?", "solve": "(8 + 9 + 10) : 3 = 8", "correct": "8", "wrong": "9"}, True),
+        ({"text": "Chu vi là bao nhiêu? (9 + 6) × 2 = ?", "solve": None, "correct": "50", "wrong": "15"}, True),
+        ({"text": "Ba số 8, 9, 10. Trung bình cộng là số nào?", "solve": "(8 + 9 + 10) : 3 = 9", "correct": "9", "wrong": "27"}, False),
+        ({"text": "17 : 5 = ? (dư ?)", "solve": "17 : 5 = 3 dư 2", "correct": "3 dư 2", "wrong": "2 dư 7"}, False),
+    ],
+)  # fmt: skip
+def test_answer_keys_are_checked_against_the_worked_solution(changes, blocks):
+    data = json.loads(SAMPLE_LESSON)
+    data["parts"][1]["quiz"][0] = changes
+    found = audit(LessonDraft.model_validate(data), ORIGIN)
+    assert bool([f for f in found if f.blocking]) == blocks
+    assert blocks or found == []  # có lời giải tính đúng thì khỏi nhờ giáo viên đọc lại câu này
+
+
 class Script:
     """LLM trả lần lượt từng câu trong kịch bản."""
 
@@ -163,7 +265,7 @@ class Script:
         reply = self.replies.pop(0)
         if isinstance(reply, Exception):
             raise reply
-        text = reply if isinstance(reply, str) else json.dumps(reply.model_dump(), ensure_ascii=False)
+        text = reply if isinstance(reply, str) else json.dumps(as_ai(reply), ensure_ascii=False)
         return LLMResult(text, LLMUsage("mock-author"))
 
 
@@ -186,7 +288,8 @@ async def test_gives_up_after_three_rounds_and_keeps_the_best():
     worse.parts[2].example = "2 × 2 = 5"
     done = await write(Script(worse, bad, worse))
     assert not done.passed
-    assert done.draft == bad
+    assert done.draft.parts[1].example == "1 + 1 = 3"
+    assert "2 × 2 = 5" not in done.draft.model_dump_json()
 
 
 async def test_broken_json_then_network_error():
@@ -200,7 +303,147 @@ async def test_broken_json_then_network_error():
 def test_schema_uses_only_common_keywords():
     text = json.dumps(author.SCHEMA)
     assert not [k for k in ("minLength", "maxLength", "minItems", "maxItems", "minimum") if f'"{k}"' in text]
-    assert "title" in author.SCHEMA["properties"]
+    for name, node in author.SCHEMA["$defs"].items():
+        assert node["required"] == list(node["properties"]), name  # khuôn chặt: không trường nào được bỏ trống ngầm
+
+
+@pytest.mark.parametrize(
+    ("says", "right", "steps"),
+    [
+        ("2 tấn bằng 200 kg.", "2 × 1000 = 2000 (kg)", ["Đổi 2 tấn", "2 × 100 = 200 (kg)."]),
+        ("1/2 + 1/3 = 2/5.", "1/2 + 1/3 = 5/6", ["Cộng tử: 1 + 1 = 2", "Cộng mẫu: 2 + 3 = 5", "Kết quả là 2/5"]),
+        ("Bơ điền 52 < 49 nhé.", "52 > 49", ["So hàng đơn vị: 2 < 9", "Vậy 52 < 49"]),
+        ("Bơ đọc số 67 là bảy mươi sáu.", "Số 67 đọc là sáu mươi bảy", ["Xem số 67", "Đọc 7 trước, được bảy mươi sáu"]),
+    ],
+)
+def test_real_mistakes_are_not_reported_as_broken(says, right, steps):
+    """Bốn câu sai AI thật đã viết đúng ý, từng bị máy kiểm báo nhầm."""
+    d = lesson()
+    d.parts[1].lie = d.parts[1].lie.model_copy(
+        update={"problem": "Bài của Bơ", "says": says, "right": right, "steps": steps, "wrong_step": len(steps) - 1}
+    )
+    found = audit(d, ORIGIN)
+    assert [f for f in found if f.where.endswith("_2_bo") and f.rule != "A12"] == []
+
+
+async def test_a_game_with_a_spare_tile_or_a_broken_frame_does_not_sink_the_lesson():
+    data = as_ai(lesson())
+    i, part = next((i, p) for i, p in enumerate(data["lesson"]["parts"]) if p["builder"])
+    part["builder"] |= {"tile_2": {"right": "thừa", "wrong": "dư"}, "frame": part["builder"]["frame"].replace("{2}", "đó")}
+    done = await write(Script(*[json.dumps(data)] * 3))
+    assert done.draft.parts[i].builder is None or len(done.draft.parts[i].builder.slots) == 1
+
+    part["builder"]["frame"] = "Khung không có chỗ trống"
+    done = await write(Script(*[json.dumps(data)] * 3))
+    assert done.passed and done.draft.parts[i].builder is None
+
+
+async def test_ai_tiles_become_stored_tiles_in_mixed_order():
+    done = await write(Script(lesson()))
+    kept, picks = done.draft.parts, []
+    assert [p.page for p in kept] == [3, 3, 3]
+    for new, old in zip(kept, lesson().parts, strict=True):
+        assert (new.builder is None) == (old.builder is None)
+        if new.builder:
+            right, was = (
+                [slot[n - 1] for slot, n in zip(b.slots, b.right, strict=True)] for b in (new.builder, old.builder)
+            )
+            assert right == was
+            assert all(r != m for r, m in zip(new.builder.right, new.builder.mistake, strict=True))
+            picks += new.builder.right
+    assert len(set(picks)) == 2  # thẻ đúng không nằm mãi một chỗ
+
+
+async def test_pages_that_are_not_primary_maths_are_refused():
+    llm = Script(json.dumps({"about": "Truyện về bạn thỏ, gọi 0987654321", "kind": "not_math", "lesson": None}))
+    done = await write(llm)
+    assert (done.draft, done.refusal, done.passed, len(llm.asked)) == (None, "not_math", False, 1)
+    assert "truyện" in done.about.lower() and "0987654321" not in done.about
+
+
+async def test_a_lesson_in_use_is_not_thrown_away_by_a_refusal():
+    refusal = json.dumps({"about": "x", "kind": "no_lesson", "lesson": None})
+    done = await write(Script(refusal, refusal, refusal), previous=lesson(), note="ngắn hơn")
+    assert (done.refusal, done.draft) == (None, lesson())
+
+
+async def test_small_format_slips_do_not_cost_the_lesson():
+    """Câu dài quá, bước sai đánh số từ 0, trò Lắp thẻ hỏng: gỡ chỗ đó, giữ cả bài, và nhờ AI viết lại."""
+    broken = as_ai(lesson())
+    long = "Bơ cộng hai cạnh. " * 20
+    broken["lesson"]["parts"][0]["lie"]["problem"] = long
+    broken["lesson"]["parts"][1]["lie"]["wrong_step"] = 0
+    broken["lesson"]["parts"][2]["builder"] = {"frame": "Lấy {1}", "slots": [], "right_sum": None, "mistake_sum": None}
+    llm = Script(json.dumps(broken), lesson())
+    done = await write(llm)
+    assert done.passed
+    asked = llm.asked[1].split("Cần sửa:")[1]
+    assert "lie.problem dài quá 120 ký tự" in asked and "wrong_step" in asked and "Lắp thẻ" in asked
+    only = await write(Script(json.dumps(broken), LLMError("error")))
+    assert only.draft.parts[0].lie.problem.endswith("cạnh.") and len(only.draft.parts[0].lie.problem) <= 120
+
+
+async def test_format_errors_are_explained_in_vietnamese():
+    short = as_ai(lesson())
+    del short["lesson"]["parts"][2]
+    llm = Script(json.dumps(short), lesson())
+    assert (await write(llm)).passed
+    assert "cần ít nhất 3 mục, đang có 2" in llm.asked[1].split("Cần sửa:")[1]
+
+
+async def test_doubts_are_sent_back_only_once():
+    """Chỗ chỉ nghi ngờ thì nhờ sửa một lần rồi để giáo viên xem, không hỏi mãi."""
+    doubtful = changed(1, "lie", "says", value="Chu vi mảnh vườn là 30 m!")
+    doubtful.parts[1].lie.steps = ["9 + 6 = 15", "15 × 2 = 30 (m)"]
+    llm = Script(doubtful, doubtful)
+    done = await write(llm)
+    assert len(llm.asked) == 2
+    assert done.passed and "A24" in {f.rule for f in done.findings}
+
+
+# ---------- Lượt AI đọc soát ----------
+
+
+def checks(**wrong) -> str:
+    fine = {"check": "đúng", "ok": True, "note": None}
+    part = {k: fine for k in ("rule", "example", "words", "source")} | {"quiz": [fine, fine, fine | {"ok": False}]}
+    part["mistake"] = {"check": "", "right_is_right": True, "wrong_is_wrong": True, "note": "Sai: đếm thiếu cạnh"}
+    part["lie"] = {"answer": "18 cm", "right_is_right": True, "bo_says": "12", "same": True, "note": "Bơ nói sai"}
+    data = {"parts": [{"part": 1} | part | wrong, {"part": 9} | part | {"rule": fine | {"ok": False}}]}
+    return json.dumps(lettered(data, review.SCHEMA))
+
+
+async def look(reply, draft=None):
+    source, used = author.Source({3: "Chu vi"}), []
+    notes = await review.review(Script(reply), "s", source, ORIGIN, draft or lesson(), timeout_s=1, on_usage=used.append)
+    return notes, used
+
+
+async def test_reviewer_notes_only_real_doubts():
+    # Câu cố ý sai không phải là lỗi, 12 với 18 thì code biết là khác nhau; câu hỏi thứ ba và phần 9 không có thật
+    assert (await look(checks()))[0] == []
+    bad = {"check": "1/4 + 2/9 = 17/36", "ok": False, "note": "Đáp án phải là 17/36"}
+    lie = {"answer": "12", "right_is_right": True, "bo_says": "12", "same": True, "note": None}
+    notes, _ = await look(checks(quiz=[{"check": "", "ok": True, "note": None}, bad], lie=lie))
+    assert notes == [
+        {"part": 1, "field": "lie", "message": "Câu Bơ nói có thể lại đúng. AI soát tính ra: 12"},
+        {"part": 1, "field": "quiz.2", "message": "Đáp án phải là 17/36"},
+    ]
+
+
+@pytest.mark.parametrize(
+    "reply", ["không phải json", LLMError("error", LLMUsage("mock-author", status="error")), TimeoutError()]
+)
+async def test_a_failed_review_says_so(reply):
+    notes, used = await look(reply)
+    assert notes is None
+    assert len(used) == 1
+
+
+def test_notes_of_edited_parts_are_dropped():
+    kept = [{"part": 1, "field": "rule", "message": "a"}, {"part": 2, "field": "rule", "message": "b"}]
+    assert review.keep_unchanged(lesson(), changed(1, "rule", value="Khác"), kept) == kept[:1]
+    assert review.keep_unchanged(lesson(), lesson(), None) is None
 
 
 # ---------- Cả luồng qua API ----------
@@ -354,9 +597,97 @@ async def test_send_back_needs_a_reason_and_reaches_the_ai(api):
     await api.call("POST", f"/drafts/{d['draft_id']}/redraft", {}, who, 400)
     await api.call("POST", f"/drafts/{d['draft_id']}/redraft", {"note": "Phần 2 dùng số nhỏ hơn"}, who, 202)
     await api.app.drain()
-    assert "Phần 2 dùng số nhỏ hơn" in api.app.llm.calls[-1][1]
+    asked = dict(api.app.llm.calls[-2:])
+    assert "Phần 2 dùng số nhỏ hơn" in asked["content_authoring"]
+    assert "content_review" in asked
     again = await api.call("GET", f"/drafts/{d['draft_id']}", None, who)
     assert (again["status"], again["request_note"]) == ("pending_review", None)
+
+
+def replies(monkeypatch, api, **by_component):
+    async def compose(*, component, **_):
+        reply = by_component[component]
+        if isinstance(reply, Exception):
+            raise reply
+        return LLMResult(reply, LLMUsage(f"that-{component}", tokens_in=1000, tokens_out=100))
+
+    monkeypatch.setattr(api.app.llm, "compose_json", compose, raising=False)
+
+
+async def test_review_notes_are_shown_but_never_block(api, monkeypatch):
+    who = await teacher(api)
+    bad = {"check": "thử 0", "ok": False, "note": "Quy tắc thiếu điều kiện cùng đơn vị đo"}
+    replies(monkeypatch, api, content_authoring=json.dumps(as_ai(lesson())), content_review=checks(rule=bad))
+    d = await make_draft(api, who)
+    assert d["review"] == [{"part": 1, "field": "rule", "message": "Quy tắc thiếu điều kiện cùng đơn vị đo"}]
+    assert (d["status"], [f for f in d["findings"] if f["blocking"]]) == ("pending_review", [])
+    body = json.loads(json.dumps(d["draft"]))
+    body["parts"][0]["rule"] = "Chu vi là tổng độ dài các cạnh, cùng đơn vị đo."
+    body["parts"][0]["secret_words"] = ["tổng độ dài"]
+    d = await api.call("PATCH", f"/drafts/{d['draft_id']}", {"draft": body, "updated_at": d["updated_at"]}, who)
+    assert d["review"] == []
+    assert (await approve(api, who, d))["status"] == "approved"
+
+
+async def test_a_failed_review_keeps_the_lesson(api, monkeypatch):
+    who = await teacher(api)
+    replies(monkeypatch, api, content_authoring=json.dumps(as_ai(lesson())), content_review=TimeoutError())
+    d = await make_draft(api, who)
+    assert (d["status"], d["review"]) == ("pending_review", None)
+
+
+async def test_refused_pages_say_why_and_can_be_argued(api, monkeypatch):
+    who = await teacher(api)
+    refusal = json.dumps({"about": "Truyện Thỏ và Rùa", "kind": "not_math", "lesson": None})
+    replies(monkeypatch, api, content_authoring=refusal)
+    d = await make_draft(api, who)
+    assert (d["status"], d["draft"]) == ("refused", None)
+    assert d["refusal"] == {"code": "not_math", "note": "Truyện Thỏ và Rùa"}
+    await approve(api, who, d, 409)
+    monkeypatch.undo()
+    path = f"/drafts/{d['draft_id']}"
+    await api.call("POST", f"{path}/redraft", {}, who, 400)
+    await api.call("POST", f"{path}/redraft", {"note": "Cuối trang dạy chu vi"}, who, 202)
+    await api.app.drain()
+    again = await api.call("GET", path, None, who)
+    assert (again["status"], again["refusal"]) == ("pending_review", None)
+
+
+async def test_mock_ai_is_announced(api, monkeypatch):
+    who = await teacher(api)
+    d = await make_draft(api, who)
+    assert d["mock"] is True
+    assert (await api.call("GET", "/documents", None, who))["ai_mock"] is True
+    assert (await api.call("GET", f"/documents/{d['document_id']}", None, who))["ai_mock"] is True
+    monkeypatch.setattr(api.app.llm, "model_for", lambda component: "that-model", raising=False)
+    assert (await api.call("GET", "/documents", None, who))["ai_mock"] is False
+    assert (await make_draft(api, who))["mock"] is False
+
+
+async def test_teachers_report_problems_and_the_team_lists_them(api, database, monkeypatch):
+    monkeypatch.syspath_prepend(str(Path(__file__).parents[2] / "scripts"))
+    import lesson_reports
+
+    who, stranger = await teacher(api), await teacher(api)
+    d = await make_draft(api, who)
+    path = f"/drafts/{d['draft_id']}/reports"
+    report_ = {"part": 2, "kind": "wrong_math", "note": "Em Nguyễn Văn An gọi 0987654321: quy tắc sai"}
+    await api.call("POST", path, report_, stranger, 404)
+    await api.call("POST", path, report_ | {"kind": "khác"}, who, 400)
+    await api.call("POST", path, report_ | {"part": 4}, who, 400)
+    assert await api.call("POST", path, report_, who, 201) == {"received": True}
+    await api.call("DELETE", f"/drafts/{d['draft_id']}", None, who, 204)  # bản nháp mất thì lời báo vẫn đủ để sửa
+    engine = create_async_engine(database.owner_url)
+    try:
+        async with AsyncSession(engine) as db, db.begin():
+            (row,) = [r for r in await lesson_reports.pending(db) if r["snapshot_json"]["text"] == d["draft"]["parts"][1]]
+            assert "0987654321" not in row["note"] and "quy tắc sai" in row["note"]
+            text = lesson_reports.show([row])
+            assert "Sai Toán: 1" in text and d["draft"]["parts"][1]["rule"] in text and "mock-" in text
+            assert await lesson_reports.resolve(db, [str(row["id"])[:8]]) == 1
+            assert row["id"] not in {r["id"] for r in await lesson_reports.pending(db)}
+    finally:
+        await engine.dispose()
 
 
 async def test_yaml_download(api):
@@ -431,7 +762,7 @@ def test_uploaded_lessons_convert_to_the_library_format():
 def test_lessons_never_read_drafts():
     """§11.9.2: mã của buổi học không đụng tới tài liệu hay bản nháp, chỉ màn của giáo viên và tiến trình phát hành."""
     app = Path(__file__).parents[1] / "app"
-    names = ("ContentDraft", "SourceDocument", "content_drafts", "source_documents")
+    names = ("ContentDraft", "SourceDocument", "DraftReport", "content_drafts", "source_documents", "draft_reports")
     users = {str(f.relative_to(app)) for f in app.rglob("*.py") if any(n in f.read_text(encoding="utf-8") for n in names)}
     assert users <= {"services/documents.py", "authoring/publisher.py", "models/authoring.py", "models/__init__.py"}
 

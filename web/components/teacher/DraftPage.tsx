@@ -6,11 +6,12 @@ import { useState } from "react";
 import { lessons as copy } from "@/copy/lessons";
 import { get, patch, post, request } from "@/lib/api";
 import { draftInfo, type DraftInfo, type Lesson } from "@/lib/lessons";
-import { Button, Notice } from "../ui/ui";
+import { Button, ButtonLink, Notice } from "../ui/ui";
 import { Card, Dock, Empty, Field, goTo, Page, Problem, Sure } from "../parent/ui";
 import { GiveToClass } from "./GiveToClass";
 import { Status } from "./LessonsPage";
 import { LessonHead, PartCard } from "./PartCard";
+import { ReportProblem } from "./ReportProblem";
 import { SourcePages } from "./SourcePages";
 
 const t = copy.draft;
@@ -54,6 +55,7 @@ export function DraftPage({ id }: { id: string }) {
     <Page title={draft?.title ?? copy.untitled} back={back}>
       <div className="flex flex-wrap items-center gap-3"><Status status={status} /><p className="break-words text-ink-soft">{data.source_label}</p></div>
       <Problem error={error ?? failure} />
+      {data.mock && status !== "generating" && <Notice tone="warn">{copy.mock.draft}</Notice>}
       {status === "generating" && <Empty mood="thinking" status>{t.generating}</Empty>}
       {status === "failed" && (
         <>
@@ -61,6 +63,7 @@ export function DraftPage({ id }: { id: string }) {
           {data.document_id ? <Button isBusy={busy === "redraft"} onPress={() => void act("redraft", {})}>{t.again}</Button> : <p>{t.sourceGone}</p>}
         </>
       )}
+      {status === "refused" && data.refusal && <Refused data={data} refusal={data.refusal} busy={busy} act={act} />}
       {status === "approved" && <Notice tone="done">{t.approved}</Notice>}
       {status === "published" && <Notice tone="done">{t.published}</Notice>}
       {status === "published" && data.concept_code && <GiveToClass lesson={data.concept_code} />}
@@ -75,7 +78,7 @@ export function DraftPage({ id }: { id: string }) {
       )}
       {draft && data.findings.every((f) => !f.blocking) && !["generating", "failed"].includes(status) && <Yaml id={id} title={draft.title} />}
       {["approved", "published"].includes(status) && <Sure label={t.withdraw} sure={t.withdrawSure} onPress={() => void act("withdraw")} />}
-      {["failed", "audit_failed", "pending_review", "withdrawn"].includes(status) && <Sure label={copy.removeDraft} sure={copy.removeSure} onPress={() => void remove()} />}
+      {["failed", "refused", "audit_failed", "pending_review", "withdrawn"].includes(status) && <Sure label={copy.removeDraft} sure={copy.removeSure} onPress={() => void remove()} />}
     </Page>
   );
 }
@@ -89,20 +92,11 @@ function Review({ data, lesson, editable, busy, save, act }: ReviewProps) {
   const [read, setRead] = useState<number[]>([]);
   const [editing, setEditing] = useState<number | null>(null); // 0 là phần mở bài
   const [source, setSource] = useState(false);
-  const [why, setWhy] = useState<string | null>(null);
-  const [whyProblem, setWhyProblem] = useState("");
   const errors = data.findings.filter((f) => f.blocking);
   const blocking = errors.length;
   const left = lesson.parts.length - read.length;
   const edit = (n: number) => (editable && editing === null ? () => setEditing(n) : undefined);
 
-  function sendBack() {
-    if ((why ?? "").trim().length < 3) {
-      setWhyProblem(t.sendBackNeed);
-      return goTo("why");
-    }
-    void act("redraft", { note: why!.trim() });
-  }
   return (
     <>
       {blocking > 0 && <Notice tone="warn">{t.blocked(blocking, [...new Set(errors.flatMap((f) => f.part ?? []))].sort())}</Notice>}
@@ -111,10 +105,12 @@ function Review({ data, lesson, editable, busy, save, act }: ReviewProps) {
         {data.document_id ? <Button tone="paper" onPress={() => setSource(!source)}>{source ? t.hideSource : t.showSource}</Button> : <p>{t.sourceGone}</p>}
         {source && data.document_id && <SourcePages document={data.document_id} from={data.page_from} to={data.page_to} />}
       </section>
-      <LessonHead lesson={lesson} findings={data.findings.filter((f) => !f.part)} editing={editing === 0} busy={busy === "save"} onEdit={edit(0)} onCancel={() => setEditing(null)} onSave={(head) => void save({ ...lesson, ...head })} />
+      <ReviewSummary notes={data.review} />
+      <LessonHead draft={data.draft_id} lesson={lesson} findings={data.findings.filter((f) => !f.part)} editing={editing === 0} busy={busy === "save"} onEdit={edit(0)} onCancel={() => setEditing(null)} onSave={(head) => void save({ ...lesson, ...head })} />
       {lesson.parts.map((part, i) => (
         <PartCard
-          key={i} n={i + 1} part={part} findings={data.findings.filter((f) => f.part === i + 1)}
+          key={i} draft={data.draft_id} n={i + 1} part={part}
+          findings={data.findings.filter((f) => f.part === i + 1)} notes={(data.review ?? []).filter((n) => n.part === i + 1)}
           editing={editing === i + 1} busy={busy === "save"} onEdit={edit(i + 1)} onCancel={() => setEditing(null)}
           onSave={(next) => void save({ ...lesson, parts: lesson.parts.map((p, k) => (k === i ? next : p)) })}
           read={editable && editing === null ? read.includes(i + 1) : undefined}
@@ -126,13 +122,7 @@ function Review({ data, lesson, editable, busy, save, act }: ReviewProps) {
           <Card className="flex flex-col gap-3">
             <h2 className="text-2xl">{t.decide}</h2>
             <p>{t.responsible}</p>
-            {data.document_id && why === null && <Button tone="paper" onPress={() => { setWhy(""); requestAnimationFrame(() => goTo("why")); }}>{t.sendBack}</Button>}
-            {data.document_id && why !== null && (
-              <form noValidate className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); sendBack(); }}>
-                <Field id="why" label={t.sendBackWhy} hint={t.sendBackHint} error={whyProblem} maxLength={500} value={why} onChange={(e) => { setWhy(e.target.value); setWhyProblem(""); }} />
-                <Button tone="paper" type="submit" isBusy={busy === "redraft"}>{t.sendBackGo}</Button>
-              </form>
-            )}
+            {data.document_id && <SendBack open={t.sendBack} label={t.sendBackWhy} hint={t.sendBackHint} busy={busy} act={act} />}
           </Card>
           <Dock>
             {(blocking > 0 || left > 0) && <p id="not-yet">{blocking ? t.needFix : t.needParts(left)}</p>}
@@ -142,6 +132,49 @@ function Review({ data, lesson, editable, busy, save, act }: ReviewProps) {
       )}
     </>
   );
+}
+
+/** Nhờ AI soạn lại, bắt buộc nói vài chữ để AI biết cần đổi gì. */
+function SendBack({ open, label, hint, busy, act }: { open: string; label: string; hint: string } & Pick<ReviewProps, "busy" | "act">) {
+  const [why, setWhy] = useState<string | null>(null);
+  const [problem, setProblem] = useState("");
+  if (why === null) return <Button tone="paper" onPress={() => { setWhy(""); requestAnimationFrame(() => goTo("why")); }}>{open}</Button>;
+  function send(note: string) {
+    if (note.length >= 3) return void act("redraft", { note });
+    setProblem(t.sendBackNeed);
+    goTo("why");
+  }
+  return (
+    <form noValidate className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); send(why.trim()); }}>
+      <Field id="why" label={label} hint={hint} error={problem} maxLength={500} value={why} onChange={(e) => { setWhy(e.target.value); setProblem(""); }} />
+      <Button tone="paper" type="submit" isBusy={busy === "redraft"}>{t.sendBackGo}</Button>
+    </form>
+  );
+}
+
+/** Trang không dạy Toán tiểu học: nói lý do, mời chọn trang khác. AI đọc nhầm thì giáo viên chỉ chỗ cho nó. */
+function Refused({ data, refusal, busy, act }: { data: DraftInfo; refusal: NonNullable<DraftInfo["refusal"]> } & Pick<ReviewProps, "busy" | "act">) {
+  const r = copy.refused;
+  return (
+    <>
+      <Notice tone="warn">{r[refusal.code]}</Notice>
+      {refusal.note && <p className="break-words">{r.saw} {refusal.note}</p>}
+      {data.document_id ? (
+        <>
+          <ButtonLink href={`/teacher/lessons/?document=${data.document_id}`}>{r.other}</ButtonLink>
+          <SourcePages document={data.document_id} from={data.page_from} to={data.page_to} />
+          <SendBack open={r.insist} label={r.insistWhy} hint={r.insistHint} busy={busy} act={act} />
+        </>
+      ) : <p>{t.sourceGone}</p>}
+      <ReportProblem draft={data.draft_id} part={0} />
+    </>
+  );
+}
+
+function ReviewSummary({ notes }: { notes: DraftInfo["review"] }) {
+  const r = copy.review;
+  if (!notes) return <Notice>{r.missing}</Notice>;
+  return <Notice>{notes.length ? r.summary(notes.length, [...new Set(notes.map((n) => n.part))].sort()) : r.clean}</Notice>;
 }
 
 function Yaml({ id, title }: { id: string; title: string }) {

@@ -31,6 +31,7 @@ class Settings(BaseSettings):
     # Soạn nháp bài học từ tài liệu giáo viên tải lên (§11.9). Trống = claude-opus-5-6, hoặc LLM_ANALYZER_MODEL khi dùng
     # openai_compatible
     llm_authoring_model: str = ""
+    llm_review_model: str = ""  # AI đọc soát bài vừa soạn; trống thì dùng cùng model với phần soạn
     # Trang nào gửi kèm ảnh (model phải xem được ảnh). auto: mọi trang với Claude, chỉ trang chụp với nhà cung cấp khác
     llm_authoring_images: Literal["auto", "all", "scanned", "none"] = "auto"
     llm_authoring_price_in_usd_per_mtok: float = 4
@@ -77,6 +78,10 @@ class Settings(BaseSettings):
     def authoring_model(self) -> str:
         default = self.llm_analyzer_model if self.llm_provider == "openai_compatible" else "claude-opus-5-6"
         return self.llm_authoring_model or default
+
+    @property
+    def review_model(self) -> str:
+        return self.llm_review_model or self.authoring_model
 
     @property
     def author_images(self) -> str:

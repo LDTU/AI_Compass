@@ -51,6 +51,7 @@ class Container:
     _tasks: set[asyncio.Task] = field(default_factory=set)
     analyzer_prompt: str = (PROMPTS / "analyzer_v2.txt").read_text(encoding="utf-8")
     author_prompt: str = (PROMPTS / "author_v1.txt").read_text(encoding="utf-8")
+    reviewer_prompt: str = (PROMPTS / "reviewer_v1.txt").read_text(encoding="utf-8")
     speaker_prompt: str = (PROMPTS / "bo_speaker_v1.txt").read_text(encoding="utf-8")
 
     def spawn(self, coro: Coroutine, name: str) -> asyncio.Task:
@@ -82,6 +83,7 @@ def make_client(settings: Settings) -> LLMClient:
             "analyzer": settings.llm_analyzer_model,
             "bo_speaker": settings.llm_speaker_model,
             "content_authoring": settings.authoring_model,
+            "content_review": settings.review_model,
         },
         disable_thinking=settings.llm_disable_thinking,
         base_url=settings.llm_base_url,

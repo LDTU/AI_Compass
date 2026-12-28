@@ -17,7 +17,10 @@ from app.models import LlmUsage
 VN_TIME = timezone(timedelta(hours=7))  # trần tháng tính theo lịch Việt Nam
 
 # Ước lượng trần cho call kế tiếp: dự trữ trước khi gọi, không phải trừ sau
-_RESERVE_TOKENS = {"analyzer": (2_000, 200), "bo_speaker": (1_500, 120), "content_authoring": (20_000, 12_000)}
+_RESERVE_TOKENS = {
+    "analyzer": (2_000, 200), "bo_speaker": (1_500, 120), "content_authoring": (20_000, 12_000),
+    "content_review": (20_000, 4_000),
+}  # fmt: skip
 
 
 @dataclass
@@ -62,7 +65,7 @@ def llm_row(s: Settings, component: str, mode: str, usage: LLMUsage) -> LlmUsage
         tokens = _RESERVE_TOKENS[component]
     if usage.model.startswith("mock-"):
         cost = 0.0
-    elif component == "content_authoring":  # model lớn hơn, giá khác
+    elif component in ("content_authoring", "content_review"):  # model lớn hơn, giá khác
         usd = tokens[0] * s.llm_authoring_price_in_usd_per_mtok + tokens[1] * s.llm_authoring_price_out_usd_per_mtok
         cost = usd / 1_000_000 * s.usd_vnd
     else:

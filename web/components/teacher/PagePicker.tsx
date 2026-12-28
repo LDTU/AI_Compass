@@ -37,6 +37,7 @@ export function PagePicker({ id }: { id: string }) {
       {data && (
         <>
           <p className="break-words">{data.file_name}</p>
+          {data.ai_mock && <Notice tone="warn">{copy.mock.ahead}</Notice>}
           {data.lessons.length ? (
             <section className="flex flex-col gap-3">
               <h2 className="text-2xl">{t.found}</h2>

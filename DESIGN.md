@@ -123,6 +123,7 @@ Hai phông không cài sẵn trên máy; ai vẽ trong Figma thì lấy từ Goo
 | `Sure` | Việc không lấy lại được (rời lớp, xóa) | `Button` | Bấm lần một thì chữ trên nút đổi thành câu hỏi lại; bấm ra ngoài là thôi |
 | `ChildClasses`, `Invitation` | Lớp của con và lời mời vào lớp ở trang gia đình | `Card`, `Field`, `Sheet` | Luôn hiện tên giáo viên và họ đang thấy gì của con |
 | `PagePicker`, `SourcePages` | Chọn trang của tài liệu, xem ảnh trang gốc | `Field`, `Button` | Ảnh trang vuốt ngang trên điện thoại |
+| `ReportProblem` | Giáo viên báo lỗi ở một phần, ở cả bài hoặc màn AI từ chối | `Field`, `Area` | Đóng thì chỉ là chữ gạch chân; mở ra là biểu mẫu ngắn ngay tại chỗ, không dùng hộp thoại. Gửi xong thì nói rõ bài chưa được sửa |
 | `DraftPage`, `PartCard` | Giáo viên đọc, sửa, duyệt từng phần bài AI soạn | `Card`, `Field`, `Notice`, `Dock` | Lỗi nằm ngay trong phần có lỗi. Nút duyệt mờ tới khi hết lỗi và đã đánh dấu đọc đủ; bên cạnh ghi còn thiếu gì |
 | `Steps`, `StepArt` | Năm phần của buổi học ở trang giới thiệu | – | Hình nói về việc bé làm, không vẽ nội dung của môn học |
 

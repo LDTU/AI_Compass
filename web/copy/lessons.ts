@@ -1,5 +1,5 @@
 /** Chữ của các màn "Bài từ tài liệu của bạn" (§11.9). Để riêng: chỉ trang của giáo viên tải. */
-import type { DraftStatus } from "@/lib/lessons";
+import type { DraftStatus, ReportKind } from "@/lib/lessons";
 
 export const lessons = {
   title: "Bài từ tài liệu của bạn",
@@ -35,12 +35,57 @@ export const lessons = {
   status: {
     generating: "AI đang soạn",
     failed: "Chưa soạn được",
+    refused: "Trang không soạn được",
     audit_failed: "Còn chỗ cần sửa",
     pending_review: "Chờ bạn duyệt",
     approved: "Đang đưa vào lớp",
     published: "Lớp đang học được",
     withdrawn: "Đã thu hồi",
   } satisfies Record<DraftStatus, string>,
+
+  mock: {
+    ahead: "Chương trình đang chạy với AI giả lập. Bài soạn ra luôn là một bài mẫu có sẵn, không lấy từ tài liệu của bạn. Muốn soạn thật, người cài đặt cần nối AI thật (xem README).",
+    draft: "Đây là bài mẫu do AI giả lập trả về, không lấy từ các trang bạn chọn. Chỉ dùng để xem thử màn hình.",
+  },
+
+  refused: {
+    not_math: "AI không soạn bài vì các trang này không dạy Toán.",
+    above_primary: "AI không soạn bài vì các trang này dạy Toán từ lớp 6 trở lên. Chương trình mới có Toán lớp 1 đến lớp 5.",
+    no_lesson: "AI không soạn bài vì các trang này không có phần kiến thức để dạy, ví dụ bìa, mục lục, hoặc ảnh chụp không đọc được.",
+    saw: "AI đọc thấy:",
+    other: "Chọn trang khác",
+    insist: "Trang có dạy Toán, nhờ AI đọc lại",
+    insistWhy: "Phần Toán nằm ở đâu, dạy điều gì?",
+    insistHint: "Ví dụ “Nửa dưới trang 12 dạy phép chia có dư”.",
+  },
+
+  review: {
+    notes: "Một AI khác đọc soát và nghi mấy chỗ này. AI cũng có thể nhầm, bạn xem rồi quyết định:",
+    summary: (n: number, parts: number[]) => `AI đọc soát nghi ${n} chỗ, ở phần ${parts.join(", ")}. Bạn xem ghi chú trong từng phần.`,
+    clean: "AI đọc soát không thấy chỗ nào nghi sai. Bạn vẫn cần đọc hết bài.",
+    missing: "Bài này chưa có lượt AI đọc soát. Bạn đọc quy tắc và câu hỏi kỹ hơn.",
+    field: { rule: "Quy tắc", example: "Ví dụ", mistake: "Chỗ hay nhầm", lie: "Bài Bơ làm sai", words: "Câu chữ", source: "Nguồn" } as Record<string, string>,
+    quiz: (n: string) => `Câu hỏi ${n}`,
+  },
+
+  report: {
+    open: "Báo lỗi",
+    openAt: (part: number) => (part ? `Báo lỗi ở phần ${part}` : "Báo lỗi của cả bài"),
+    kind: "Lỗi gì?",
+    kinds: {
+      wrong_math: "Sai Toán",
+      unclear: "Câu khó hiểu hoặc vô nghĩa",
+      off_page: "Không có trong trang tôi chọn",
+      false_alarm: "Chương trình báo nhầm, chỗ này vốn đúng",
+      too_hard: "Không hợp với lớp tôi",
+      other: "Lỗi khác",
+    } satisfies Record<ReportKind, string>,
+    note: "Nói thêm (không bắt buộc)",
+    hint: "Đội làm chương trình sẽ đọc phần này để sửa AI. Đừng ghi tên học sinh.",
+    send: "Gửi báo lỗi",
+    close: "Thôi",
+    sent: "Đã gửi, cảm ơn bạn. Báo lỗi không tự sửa bài này, bạn vẫn cần sửa trước khi duyệt.",
+  },
 
   pages: {
     title: "Chọn trang để soạn bài",
@@ -76,6 +121,7 @@ export const lessons = {
     lesson: "Mở bài",
     name: "Tên bài",
     opening: "Câu Bơ mở đầu",
+    fromPage: (n: number) => `Lấy từ trang ${n}`,
     part: (n: number, title: string) => `Phần ${n}. ${title}`,
     knowledge: "Kiến thức đúng",
     wrongs: "Chỗ dễ sai",
@@ -84,6 +130,7 @@ export const lessons = {
     builderRight: "Lắp đúng:",
     builderWrong: "Lắp nhầm:",
     builderDrop: "Bỏ trò này khỏi phần",
+    solve: "Lời giải:",
     correct: "Đúng:",
     wrong: "Sai:",
     wrongStep: (n: number) => `Bơ làm sai từ bước ${n}.`,
@@ -127,11 +174,13 @@ export const lessons = {
     "mistake.wrong": "Cách làm nhầm",
     "lie.says": "Bơ nói sai để bé bắt lỗi",
     "lie.problem": "Đề bài trong vở Bơ",
+    "lie.right": "Lời giải đúng của bài đó",
     "lie.steps": "Các bước Bơ viết",
     "lie.wrong_step": "Bước sai đầu tiên",
     text: "Câu hỏi",
+    solve: "Lời giải để máy đối chiếu đáp án (bỏ trống được)",
     correct: "Đáp án đúng",
     wrong: "Đáp án sai",
   },
-  quizField: (n: number, name: string) => `Câu ${n}: ${name.toLowerCase()}`,
+  quizField: (n: number, name: string) => `Câu ${n}: ${name.charAt(0).toLowerCase()}${name.slice(1)}`,
 };

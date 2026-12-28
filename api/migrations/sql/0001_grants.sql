@@ -12,3 +12,4 @@ GRANT INSERT, SELECT ON llm_usage TO app_runtime;
 -- Bản nháp: runtime soạn và nhận quyết định của giáo viên, nhưng không ghi được vào kho tĩnh ở trên. Đưa bài vào kho là
 -- việc của tiến trình phát hành (scripts/publish_lessons.py, role app_owner), sau khi kiểm toán lại.
 GRANT SELECT, INSERT, UPDATE, DELETE ON source_documents, content_drafts TO app_runtime;
+GRANT SELECT, INSERT ON draft_reports TO app_runtime;

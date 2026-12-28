@@ -438,7 +438,7 @@ CREATE TABLE llm_usage (
   session_id        UUID REFERENCES sessions(id) ON DELETE SET NULL,
   turn_id           UUID REFERENCES turns(id) ON DELETE SET NULL,
   component         TEXT NOT NULL CHECK (component IN ('analyzer','bo_speaker','quiz_phrasing',
-                                                       'stt','tts','content_authoring')),
+                                                       'stt','tts','content_authoring','content_review')),
   call_mode         TEXT NOT NULL CHECK (call_mode IN ('sync','async','batch')),
   model_or_provider TEXT NOT NULL,
   tokens_in         INTEGER NOT NULL DEFAULT 0 CHECK (tokens_in >= 0),
@@ -484,11 +484,15 @@ CREATE TABLE content_drafts (
   page_from         SMALLINT NOT NULL CHECK (page_from >= 1),
   page_to           SMALLINT NOT NULL,
   status            TEXT NOT NULL DEFAULT 'generating'
-                    CHECK (status IN ('generating','failed','audit_failed','pending_review',
+                    CHECK (status IN ('generating','failed','refused','audit_failed','pending_review',
                                       'approved','published','withdrawn')),
   audit_status      TEXT CHECK (audit_status IN ('passed','failed')),
   draft_json        JSONB,                                       -- LessonDraft: phần AI soạn và giáo viên sửa
   audit_report_json JSONB NOT NULL DEFAULT '[]' CHECK (jsonb_typeof(audit_report_json) = 'array'),
+  review_json       JSONB CHECK (jsonb_typeof(review_json) = 'array'),   -- ghi chú của lượt AI soát; NULL là chưa soát được
+  refusal_code      TEXT CHECK (refusal_code IN ('not_math','above_primary','no_lesson')),   -- trang không soạn được
+  refusal_note      TEXT CHECK (char_length(refusal_note) <= 300),   -- AI thấy các trang đó viết về cái gì
+  ai_version        TEXT CHECK (char_length(ai_version) <= 200),     -- model và mã lời dặn; `mock-` là AI giả lập
   request_note      TEXT CHECK (char_length(request_note) <= 500),   -- lý do trả lại, gửi cho AI soạn lại
   reviewed_by       UUID REFERENCES users(id) ON DELETE RESTRICT,
   reviewed_at       TIMESTAMPTZ,
@@ -501,3 +505,17 @@ CREATE TABLE content_drafts (
 );
 CREATE INDEX idx_content_drafts_teacher ON content_drafts (teacher_id, created_at DESC);
 CREATE INDEX idx_content_drafts_queue ON content_drafts (updated_at) WHERE status = 'approved';
+
+CREATE TABLE draft_reports (                                     -- giáo viên bấm "Báo lỗi" ở một phần của bản nháp
+  id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  draft_id          UUID REFERENCES content_drafts(id) ON DELETE SET NULL,
+  teacher_id        UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  part              SMALLINT NOT NULL CHECK (part BETWEEN 0 AND 4),   -- 0 là cả bài
+  kind              TEXT NOT NULL CHECK (kind IN ('wrong_math','unclear','off_page','false_alarm','too_hard','other')),
+  note              TEXT CHECK (char_length(note) <= 500),
+  snapshot_json     JSONB NOT NULL CHECK (jsonb_typeof(snapshot_json) = 'object'),   -- nội dung phần đó lúc báo, để sửa theo đợt
+  created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+  resolved_at       TIMESTAMPTZ
+);
+CREATE INDEX idx_draft_reports_open ON draft_reports (created_at) WHERE resolved_at IS NULL;
+CREATE INDEX idx_draft_reports_draft ON draft_reports (draft_id);

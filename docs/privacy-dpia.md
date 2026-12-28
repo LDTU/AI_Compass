@@ -20,7 +20,8 @@
 | Giọng nói | Chuyển thành chữ | **Không lưu**, chỉ ở RAM vài giây | — | Không. Nghe ngay trên máy chủ (`VOICE_PROVIDER=local`), chỉ khi có `voice_stt` |
 | Lời bé (đã che thông tin riêng) | Bơ trả lời, trích trong Não của Bơ và báo cáo của phụ huynh (kể cả câu dạy sai mà code tự kiểm được; giáo viên không bao giờ thấy) | Bản rõ trong DB | 12 tháng, hoặc kết thúc pilot + 3 tháng nếu sớm hơn; buổi có tín hiệu nguy cấp thì giữ tới khi người phụ trách đóng mục | LLM |
 | Tín hiệu luyện tập, báo cáo | Cho phụ huynh, giáo viên | Bản rõ | Tới khi xóa | CSV, trang lớp (tiến độ từng bài của em có đồng ý) và radar cho đúng giáo viên được đồng ý; rời lớp là hết; radar chỉ có số đếm, nhóm dưới 3 em thì giấu |
-| Tài liệu PDF giáo viên tải lên, bản nháp bài học | Soạn bài cho lớp | Bản rõ trong DB; chỉ người tải mở được | File gốc 30 ngày; bản nháp tới khi giáo viên xóa | Các trang được chọn gửi cho LLM. SĐT, email trong phần chữ được che; **ảnh trang thì không che được** |
+| Tài liệu PDF giáo viên tải lên, bản nháp bài học | Soạn bài cho lớp | Bản rõ trong DB; chỉ người tải mở được | File gốc 30 ngày; bản nháp tới khi giáo viên xóa | Các trang được chọn gửi cho LLM soạn bài và LLM đọc soát. SĐT, email trong phần chữ được che; **ảnh trang thì không che được** |
+| Báo lỗi của giáo viên ở bài AI soạn (loại lỗi, lời ghi, bản chụp phần bị báo) | Sửa phần soạn bài | Bản rõ trong DB; chỉ đội đọc được bằng role quản trị | Tới khi giáo viên xóa tài khoản | Không gửi ra ngoài. Màn hình nhắc không ghi tên học sinh |
 | Sự kiện an toàn | Bảo vệ trẻ | Chỉ mã luật | Tới khi xóa | Không |
 
 Không thu ảnh, vị trí, danh bạ, định danh quảng cáo. Không có SDK phân tích bên thứ ba.
@@ -30,7 +31,7 @@ Không thu ảnh, vị trí, danh bạ, định danh quảng cáo. Không có SD
 | Bên | Nhận gì | Cần xác nhận trước khi dùng |
 |---|---|---|
 | Nhà cung cấp LLM (cấu hình sẵn: Anthropic; đã thử bằng câu mẫu: Agnes AI) | Biệt danh, lời bé đã che, tên bài | Điều khoản về **sản phẩm cho trẻ em**, thời gian lưu, có dùng để huấn luyện không, nơi xử lý. Đây là chuyển dữ liệu ra nước ngoài |
-| Nhà cung cấp LLM soạn bài | Chữ và ảnh của các trang giáo viên chọn. Không có dữ liệu của bé | Quyền gửi tài liệu có bản quyền; thời gian lưu; có dùng để huấn luyện không |
+| Nhà cung cấp LLM soạn bài và đọc soát | Chữ và ảnh của các trang giáo viên chọn. Không có dữ liệu của bé | Quyền gửi tài liệu có bản quyền; thời gian lưu; có dùng để huấn luyện không |
 | Nhà cung cấp giọng nói (hiện không có; nghe và nói đều chạy trên máy chủ của mình) | Nếu sau này chọn bên ngoài: đoạn ghi âm, lời Bơ | Như trên; thêm: có lưu giọng trẻ không. Phải sửa chữ xin đồng ý và tăng `POLICY_VERSION` trước khi bật |
 | Máy chủ/DB (chưa chọn) | Toàn bộ dữ liệu ở bảng trên | Nơi đặt, mã hóa đĩa, ai có quyền vào |
 | Giáo viên champion | CSV theo biệt danh, ZIP có mật khẩu | Cam kết không chuyển tiếp |

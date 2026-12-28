@@ -1,4 +1,4 @@
-from app.models.authoring import ContentDraft, SourceDocument
+from app.models.authoring import ContentDraft, DraftReport, SourceDocument
 from app.models.base import Base
 from app.models.content import ConceptRow, KnowledgeCardRow, KnowledgeUnitRow, MisconceptionRow, QuizItemRow, Topic
 from app.models.learning import AiStudent, Challenge, LearningSession, MemoryRow, QuizAttempt, Turn
@@ -14,6 +14,7 @@ __all__ = [
     "Consent",
     "ContentDraft",
     "DeletionRequest",
+    "DraftReport",
     "Family",
     "KnowledgeCardRow",
     "KnowledgeUnitRow",

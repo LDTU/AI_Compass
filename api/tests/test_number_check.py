@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.engine.math_check import Stance, child_is_right, extract_claims
+from app.engine.math_check import Stance, child_is_right, extract_claims, verify
 from app.engine.number_check import statements
 
 
@@ -70,3 +70,32 @@ def test_fractions_keep_their_own_reader():
 def test_a_length_in_the_question_is_not_the_left_side():
     assert not statements("Chu vi tam giác có các cạnh 4 cm, 5 cm, 8 cm là 17 cm")
     assert [s.truth for s in statements("1 m là 100 cm")] == [True]
+
+
+@pytest.mark.parametrize(
+    ("text", "truth"),
+    [
+        ("Tách số 3507: 3507 = 3000 + 500 + 7", True),
+        ("Tách số 3507: 3507 = 3000 + 50 + 7", False),
+        ("Đổi 3 m: 3 m = 300 cm", True),
+        ("Bài 2: 14 : 4 = 3 (dư 2)", True),
+        ("72: 8 = 9", True),  # dấu chia viết dính số vẫn là dấu chia
+        ("72: 8 = 8", False),
+        ("Đổi 7 m = 700 cm", True),
+        ("Đổi 7 m = 70 cm", False),
+    ],
+)
+def test_a_colon_after_a_label_is_not_a_division(text, truth):
+    assert [verify(c) for c in extract_claims(text)] == [truth]
+
+
+@pytest.mark.parametrize(
+    ("text", "truth"), [("60 km/giờ = 1 km/phút", True), ("5 m/giây = 300 m/phút", True), ("60 km/giờ = 6 km/phút", False)]
+)
+def test_speed_units(text, truth):
+    assert [verify(c) for c in extract_claims(text)] == [truth]
+
+
+@pytest.mark.parametrize("text", ["Một yến nặng hơn một ki-lô-gam bao nhiêu lần?", "Hãy tính 4 x (2 + 3) bằng hai cách."])
+def test_questions_and_ways_are_not_claims(text):
+    assert extract_claims(text) == []

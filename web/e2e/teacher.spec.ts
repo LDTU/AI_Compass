@@ -20,6 +20,7 @@ test("PDF → chọn trang → sửa → duyệt → bé trong lớp học đư�
 
   await page.goto("/teacher/");
   await page.getByRole("link", { name: "Tải tài liệu" }).click();
+  await expect(page.getByText(/đang chạy với AI giả lập/)).toBeVisible();
   await button(page, "Tải lên").click();
   await expect(page.getByText("Chọn một file PDF.")).toBeVisible();
   await page.getByLabel("File PDF").setInputFiles(PDF);
@@ -34,6 +35,15 @@ test("PDF → chọn trang → sửa → duyệt → bé trong lớp học đư�
   await page.getByLabel("Đến trang").fill("4");
   await button(page, "Soạn bài từ 2 trang này").click();
   await expect(page.getByRole("heading", { name: LESSON })).toBeVisible({ timeout: 20_000 });
+
+  await expect(page.getByText("Đây là bài mẫu do AI giả lập trả về", { exact: false })).toBeVisible();
+
+  // Báo lỗi một phần: ghi lại để đội sửa, không đổi trạng thái bài
+  await button(page, "Báo lỗi ở phần 1").click();
+  await page.getByLabel("Lỗi gì?").selectOption("unclear");
+  await page.getByLabel("Nói thêm (không bắt buộc)").fill("Câu gợi ý khó hiểu");
+  await button(page, "Gửi báo lỗi").click();
+  await expect(page.getByText("Đã gửi, cảm ơn bạn.")).toBeVisible();
 
   // Sửa thành phép tính sai: máy báo lỗi, không cho duyệt
   const approve = button(page, "Duyệt, đưa vào lớp của tôi");

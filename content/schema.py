@@ -104,8 +104,8 @@ class Ladder(_Strict):
 class Work(_Strict):
     """Bài Bơ làm trong vở. `error_step` là bước sai ĐẦU TIÊN, đếm từ 1; không bao giờ gửi xuống máy của bé."""
 
-    problem: Text = Field(max_length=80)
-    steps: list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=90)]] = Field(
+    problem: Text = Field(max_length=120)
+    steps: list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]] = Field(
         min_length=2, max_length=5
     )
     error_step: int = Field(ge=1)

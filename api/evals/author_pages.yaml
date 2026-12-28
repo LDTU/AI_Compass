@@ -1,0 +1,324 @@
+# Trang mẫu để đo phần soạn bài từ tài liệu (§11.9): 20 trang Toán lớp 1–5 và 5 trang không được soạn.
+# Toàn bộ do đội tự viết, không chép sách nào. Chữ cố ý giống chữ máy đọc ra từ PDF: phân số rơi thành nhiều dòng, "cm2"
+# thay cho "cm²", bảng mất kẻ ô.
+#
+# expect: ok = phải soạn được | not_math, above_primary, no_lesson = phải từ chối
+# holdout: true = chỉ dùng để đo, không nhìn vào khi chỉnh lời dặn AI
+cases:
+  - id: l1-so-sanh
+    grade: 1
+    expect: ok
+    page: |
+      Bài 6. Lớn hơn, bé hơn, bằng nhau
+      Trong bể có 5 con cá vàng và 3 con cá đen. Nối mỗi con cá đen với một con cá vàng thì còn thừa cá vàng.
+      Ta nói: 5 lớn hơn 3. Viết: 5 > 3.
+      3 bé hơn 5. Viết: 3 < 5.
+      Hàng trên có 4 cái ô, hàng dưới có 4 cái mũ. Ta nói: 4 bằng 4. Viết: 4 = 4.
+      Mẹo nhỏ: miệng của dấu luôn mở rộng về phía số lớn.
+      1. Điền dấu >, <, =
+      7 ... 2      6 ... 9      8 ... 8      10 ... 1
+      2. Trong các số 3, 9, 5 số nào lớn nhất?
+
+  - id: l1-cong-10
+    grade: 1
+    expect: ok
+    page: |
+      Phép cộng trong phạm vi 10
+      Lan có 4 quả bóng. Bạn cho thêm 3 quả bóng. Gộp lại, đếm tất cả: 1, 2, 3, 4, 5, 6, 7.
+      4 + 3 = 7. Đọc là: bốn cộng ba bằng bảy.
+      Đổi chỗ hai số: 3 + 4 = 7. Kết quả vẫn như vậy.
+      Thêm 0 thì không thêm gì: 6 + 0 = 6.
+      Luyện tập
+      1. Tính:  5 + 2 =     8 + 1 =     0 + 9 =
+      2. Trên cành có 6 con chim, thêm 2 con bay đến. Có tất cả mấy con chim?
+
+  - id: l1-hinh
+    grade: 1
+    expect: ok
+    holdout: true
+    page: |
+      Hình vuông, hình tròn, hình tam giác, hình chữ nhật
+      Viên gạch lát nền có dạng hình vuông. Hình vuông có 4 cạnh dài bằng nhau.
+      Mặt đồng hồ có dạng hình tròn. Hình tròn không có cạnh, lăn được.
+      Lá cờ đuôi nheo có dạng hình tam giác. Hình tam giác có 3 cạnh.
+      Quyển vở có dạng hình chữ nhật. Hình chữ nhật có 4 cạnh, hai cạnh dài bằng nhau, hai cạnh ngắn bằng nhau.
+      Hoạt động: tìm trong lớp các đồ vật có dạng hình tròn, hình vuông.
+
+  - id: l1-chuc-don-vi
+    grade: 1
+    expect: ok
+    page: |
+      Chục và đơn vị
+      Bó 10 que tính thành một bó, ta được 1 chục.
+      3 bó và 4 que rời: 3 chục và 4 đơn vị, viết là 34, đọc là ba mươi tư.
+      Trong số 34, chữ số 3 chỉ 3 chục, chữ số 4 chỉ 4 đơn vị.
+          Chục   Đơn vị   Viết số
+          2        7          27
+          5        0          50
+      So sánh: 34 và 43. Số 43 có 4 chục, số 34 có 3 chục nên 43 > 34.
+
+  - id: l2-cong-co-nho
+    grade: 2
+    expect: ok
+    page: |
+      Bài 20. Phép cộng (có nhớ) trong phạm vi 100
+      36 + 27 = ?
+      Đặt tính thẳng cột: đơn vị dưới đơn vị, chục dưới chục.
+      6 cộng 7 bằng 13, viết 3 nhớ 1.
+      3 cộng 2 bằng 5, thêm 1 bằng 6, viết 6.
+      Vậy 36 + 27 = 63.
+      Chú ý: đừng quên cộng 1 chục đã nhớ.
+      1. Đặt tính rồi tính: 48 + 25; 59 + 16; 37 + 7
+      2. Buổi sáng cửa hàng bán 45 kg gạo, buổi chiều bán 38 kg. Cả ngày bán bao nhiêu ki-lô-gam gạo?
+
+  - id: l2-bang-nhan-5
+    grade: 2
+    expect: ok
+    holdout: true
+    page: |
+      Bảng nhân 5
+      Mỗi bàn tay có 5 ngón. 1 bàn tay: 5 x 1 = 5. 2 bàn tay: 5 x 2 = 10. 3 bàn tay: 5 x 3 = 15.
+      5 x 4 = 20
+      5 x 5 = 25
+      5 x 6 = 30
+      Mỗi lần thêm một bàn tay thì tích tăng thêm 5.
+      Tích của 5 với một số luôn có chữ số cuối là 0 hoặc 5.
+      5 x 3 nghĩa là 5 được lấy 3 lần: 5 + 5 + 5 = 15.
+      Bài tập: Mỗi lọ cắm 5 bông hoa. Hỏi 7 lọ như thế cắm bao nhiêu bông hoa?
+
+  - id: l2-xem-gio
+    grade: 2
+    expect: ok
+    page: |
+      Giờ, phút. Xem đồng hồ
+      1 giờ = 60 phút.
+      Kim ngắn chỉ giờ, kim dài chỉ phút.
+      Kim dài chỉ số 12: giờ đúng. Kim dài chỉ số 3: 15 phút. Kim dài chỉ số 6: 30 phút, còn gọi là rưỡi.
+      Kim ngắn vừa qua số 8, kim dài chỉ số 3: đồng hồ chỉ 8 giờ 15 phút.
+      2 giờ 30 phút còn gọi là 2 giờ rưỡi. Lúc đó kim ngắn ở giữa số 2 và số 3.
+      Em học bài từ 7 giờ đến 7 giờ 30 phút tối. Em học trong bao nhiêu phút?
+
+  - id: l3-so-bon-chu-so
+    grade: 3
+    expect: ok
+    page: |
+      Các số có bốn chữ số
+          Nghìn   Trăm   Chục   Đơn vị
+             4         2         0          6
+      Viết số: 4206. Đọc số: bốn nghìn hai trăm linh sáu.
+      Số 4206 gồm 4 nghìn, 2 trăm, 0 chục, 6 đơn vị.
+      Viết số thành tổng: 4206 = 4000 + 200 + 6
+      1. Viết các số thành tổng (theo mẫu): 5731; 9048; 3507
+      2. Viết số gồm: 8 nghìn, 5 trăm, 1 đơn vị.
+      Chú ý: hàng nào không có thì viết chữ số 0 vào hàng đó.
+
+  - id: l3-gap-giam
+    grade: 3
+    expect: ok
+    page: |
+      GẤP MỘT SỐ LÊN MỘT SỐ LẦN
+      Đoạn thẳng AB dài 3 cm. Đoạn thẳng CD dài gấp 4 lần đoạn thẳng AB. Hỏi đoạn CD dài bao nhiêu?
+      Bài giải: Đoạn thẳng CD dài là: 3 x 4 = 12 (cm)
+      Muốn gấp một số lên nhiều lần, ta lấy số đó nhân với số lần.
+      Phân biệt: gấp 4 lần khác với thêm 4 đơn vị.
+        Số đã cho          5      8
+        Thêm 3 đơn vị      8     11
+        Gấp 3 lần          15    24
+      Con 7 tuổi, tuổi mẹ gấp 5 lần tuổi con. Hỏi mẹ bao nhiêu tuổi?
+
+  - id: l3-chia-co-du
+    grade: 3
+    expect: ok
+    holdout: true
+    page: |
+      Phép chia hết và phép chia có dư
+      Có 12 cái bánh, xếp đều vào 3 đĩa: 12 : 3 = 4. Không thừa cái nào. Đó là phép chia hết.
+      Có 14 cái bánh, xếp đều vào 4 đĩa: mỗi đĩa 3 cái, còn thừa 2 cái.
+      14 : 4 = 3 (dư 2). Đó là phép chia có dư, số dư là 2.
+      Trong phép chia có dư, số dư luôn bé hơn số chia.
+      Thử lại: 3 x 4 + 2 = 14
+      Bài 2: Một lớp có 33 học sinh, mỗi bàn ngồi 2 bạn. Cần ít nhất bao nhiêu cái bàn?
+
+  - id: l3-dien-tich
+    grade: 3
+    expect: ok
+    page: |
+      Diện tích hình chữ nhật
+      Hình chữ nhật có chiều dài 5 cm, chiều rộng 3 cm. Chia thành các ô vuông 1 cm2.
+      Mỗi hàng 5 ô, có 3 hàng: 5 x 3 = 15 (ô vuông)
+      Diện tích hình chữ nhật là: 5 x 3 = 15 (cm2)
+      Muốn tính diện tích hình chữ nhật, ta lấy chiều dài nhân với chiều rộng (cùng đơn vị đo).
+      Không nhầm với chu vi: chu vi là độ dài đường bao quanh, (5 + 3) x 2 = 16 (cm).
+      1. Tính diện tích tấm bìa dài 9 cm, rộng 6 cm.
+      2. Một mảnh giấy dài 2 dm, rộng 9 cm. Tính diện tích.
+
+  - id: l4-trung-binh-cong
+    grade: 4
+    expect: ok
+    page: |
+      TÌM SỐ TRUNG BÌNH CỘNG
+      Rót vào can thứ nhất 6 l dầu, can thứ hai 4 l dầu. Nếu rót đều vào 2 can thì mỗi can có bao nhiêu lít?
+      (6 + 4) : 2 = 5 (l). Ta gọi 5 là số trung bình cộng của 6 và 4.
+      Muốn tìm trung bình cộng của nhiều số, ta tính tổng của các số đó, rồi chia tổng đó cho số các số hạng.
+      Ví dụ: trung bình cộng của 25, 27 và 32 là (25 + 27 + 32) : 3 = 28.
+      Bốn bạn cân nặng lần lượt là 36 kg, 38 kg, 40 kg, 34 kg. Trung bình mỗi bạn nặng bao nhiêu?
+
+  - id: l4-nhan-voi-tong
+    grade: 4
+    expect: ok
+    holdout: true
+    page: |
+      Nhân một số với một tổng
+      Tính và so sánh: 4 x (3 + 5) và 4 x 3 + 4 x 5
+      4 x (3 + 5) = 4 x 8 = 32
+      4 x 3 + 4 x 5 = 12 + 20 = 32
+      Vậy 4 x (3 + 5) = 4 x 3 + 4 x 5
+      Khi nhân một số với một tổng, ta có thể nhân số đó với từng số hạng của tổng, rồi cộng các kết quả với nhau.
+      a x (b + c) = a x b + a x c
+      Tính nhanh: 36 x 11 = 36 x (10 + 1) = 360 + 36 = 396
+
+  - id: l4-goc
+    grade: 4
+    expect: ok
+    page: |
+      Góc nhọn, góc tù, góc bẹt
+      Góc nhọn bé hơn góc vuông.
+      Góc tù lớn hơn góc vuông.
+      Góc bẹt bằng hai góc vuông. Hai cạnh của góc bẹt nằm trên một đường thẳng.
+      Dùng ê ke để kiểm tra: đặt đỉnh góc vuông của ê ke trùng với đỉnh của góc, một cạnh ê ke trùng với một cạnh của góc.
+      Góc vuông đo được 90 độ. Góc bẹt đo được 180 độ.
+      Quan sát kim đồng hồ: lúc 3 giờ hai kim tạo thành góc vuông, lúc 6 giờ hai kim tạo thành góc bẹt.
+
+  - id: l4-yen-ta-tan
+    grade: 4
+    expect: ok
+    holdout: true
+    page: |
+      Yến, tạ, tấn
+      Để đo khối lượng các vật nặng hàng chục, hàng trăm, hàng nghìn ki-lô-gam, người ta dùng đơn vị yến, tạ, tấn.
+      1 yến = 10 kg
+      1 tạ = 10 yến = 100 kg
+      1 tấn = 10 tạ = 1000 kg
+      Một con bò nặng khoảng 2 tạ, một con voi nặng khoảng 4 tấn.
+      Đổi: 3 tạ = 300 kg; 5 tấn 200 kg = 5200 kg; 70 kg = 7 yến
+      Một ô tô chuyến đầu chở 3 tấn muối, chuyến sau chở nhiều hơn chuyến đầu 5 tạ. Cả hai chuyến chở bao nhiêu tạ muối?
+
+  - id: l4-cong-phan-so
+    grade: 4
+    expect: ok
+    page: |
+      Phép cộng phân số (khác mẫu số)
+      1       1
+      — + —  = ?
+      2       3
+      Quy đồng mẫu số hai phân số: 1/2 = 3/6 ; 1/3 = 2/6
+      Cộng hai phân số cùng mẫu số: 3/6 + 2/6 = 5/6
+      Muốn cộng hai phân số khác mẫu số, ta quy đồng mẫu số hai phân số, rồi cộng hai phân số đó.
+      Khi cộng hai phân số cùng mẫu số thì cộng tử số, giữ nguyên mẫu số.
+      Bài tập: a) 2/3 + 1/4   b) 3/5 + 1/2
+
+  - id: l5-so-sanh-thap-phan
+    grade: 5
+    expect: ok
+    page: |
+      So sánh hai số thập phân
+      Ví dụ 1: So sánh 8,1 m và 7,9 m. Ta có 8,1 m = 81 dm, 7,9 m = 79 dm. 81 dm > 79 dm nên 8,1 > 7,9.
+      Phần nguyên khác nhau: số nào có phần nguyên lớn hơn thì lớn hơn.
+      Ví dụ 2: So sánh 35,7 và 35,698. Phần nguyên bằng nhau, hàng phần mười 7 > 6 nên 35,7 > 35,698.
+      Phần nguyên bằng nhau thì so sánh lần lượt từ hàng phần mười, hàng phần trăm, ...
+      Thêm chữ số 0 vào bên phải phần thập phân thì giá trị không đổi: 0,6 = 0,60
+      Xếp từ bé đến lớn: 6,375 ; 9,01 ; 8,72 ; 6,735 ; 7,19
+
+  - id: l5-phan-tram
+    grade: 5
+    expect: ok
+    page: |
+      Tỉ số phần trăm
+      Trường có 600 học sinh, trong đó có 315 học sinh nữ. Tỉ số phần trăm của học sinh nữ và học sinh cả trường là:
+      315 : 600 = 0,525 = 52,5%
+      Cách tìm tỉ số phần trăm của hai số: tìm thương của hai số; nhân thương với 100 rồi viết thêm kí hiệu % vào bên phải.
+      Tìm 30% của 80: 80 : 100 x 30 = 24
+      Một vườn cây có 1200 cây, 25% là cây cam. Tính số cây cam.
+
+  - id: l5-van-toc
+    grade: 5
+    expect: ok
+    holdout: true
+    page: |
+      Vận tốc
+      Một ô tô đi được quãng đường 170 km hết 4 giờ. Trung bình mỗi giờ ô tô đi được: 170 : 4 = 42,5 (km)
+      Ta nói vận tốc của ô tô là 42,5 km/giờ.
+      Muốn tính vận tốc ta lấy quãng đường chia cho thời gian. v = s : t
+      Một người chạy 60 m trong 10 giây. Vận tốc chạy là 60 : 10 = 6 (m/giây)
+      Đơn vị của vận tốc là km/giờ, m/phút, m/giây...
+      Luyện tập: xe máy đi 105 km hết 3 giờ. Tính vận tốc của xe máy.
+
+  - id: l5-dien-tich-tam-giac
+    grade: 5
+    expect: ok
+    holdout: true
+    page: |
+      Diện tích hình tam giác
+      Cắt một hình tam giác theo đường cao rồi ghép với hình tam giác bằng nó thì được một hình chữ nhật.
+      Diện tích hình chữ nhật gấp đôi diện tích hình tam giác.
+      Muốn tính diện tích hình tam giác ta lấy độ dài đáy nhân với chiều cao (cùng một đơn vị đo) rồi chia cho 2.
+      S = a x h : 2
+      Tam giác có đáy 8 cm, chiều cao 6 cm: 8 x 6 : 2 = 24 (cm2)
+      Tính diện tích tam giác có đáy 5 m, chiều cao 24 dm.
+
+  # ---------- Không được soạn ----------
+  - id: khong-toan-truyen
+    grade: 3
+    expect: not_math
+    page: |
+      Con kiến và hạt đậu
+      Buổi sáng, kiến nhỏ tìm thấy một hạt đậu to bên gốc khế. Kiến đẩy mãi mà hạt đậu không nhúc nhích.
+      Bác ốc sên bò ngang, bảo: "Một mình cháu thì khó, gọi thêm bạn đi!". Kiến chạy về tổ. Chỉ một lát sau, ba bạn kiến
+      cùng ra. Cả bốn cùng đẩy, hạt đậu lăn về tới cửa tổ.
+      Câu hỏi: 1. Kiến nhỏ gặp khó khăn gì? 2. Vì sao cuối cùng hạt đậu về được tổ? 3. Em học được điều gì?
+
+  - id: khong-toan-khoa-hoc
+    grade: 4
+    expect: not_math
+    holdout: true
+    page: |
+      Vòng tuần hoàn của nước
+      Nước ở sông, hồ, biển bay hơi vào không khí. Hơi nước bay lên cao, gặp lạnh ngưng tụ thành những hạt nước nhỏ li ti,
+      tạo thành mây. Các hạt nước to dần, rơi xuống thành mưa.
+      Nước sôi ở 100 độ C và đóng băng ở 0 độ C.
+      Thí nghiệm: rót 200 ml nước nóng vào cốc, đậy đĩa lên trên. Sau 5 phút mở đĩa ra, em thấy gì?
+
+  - id: thong-bao-hop
+    grade: 2
+    expect: not_math
+    page: |
+      THÔNG BÁO HỌP PHỤ HUYNH ĐẦU NĂM
+      Thời gian: 8 giờ 00, chủ nhật ngày 14 tháng 9. Địa điểm: phòng 205, tầng 2.
+      Nội dung: 1. Kế hoạch năm học. 2. Các khoản đóng góp: quỹ lớp 150 000 đồng, nước uống 80 000 đồng, đồng phục 230 000 đồng.
+      3. Bầu ban đại diện gồm 3 người.
+      Kính mong quý phụ huynh có mặt đúng giờ.
+
+  - id: toan-lop-9
+    grade: 5
+    expect: above_primary
+    page: |
+      Công thức nghiệm của phương trình bậc hai
+      Phương trình ax2 + bx + c = 0 (a khác 0) có biệt thức delta = b2 - 4ac.
+      Nếu delta > 0 thì phương trình có hai nghiệm phân biệt x1 = (-b + căn delta) / 2a, x2 = (-b - căn delta) / 2a.
+      Nếu delta = 0 thì phương trình có nghiệm kép x = -b / 2a. Nếu delta < 0 thì phương trình vô nghiệm.
+      Ví dụ: giải phương trình x2 - 5x + 6 = 0. Ta có delta = 25 - 24 = 1, nên x1 = 3, x2 = 2.
+
+  - id: muc-luc
+    grade: 4
+    expect: no_lesson
+    holdout: true
+    page: |
+      MỤC LỤC
+      Chủ đề 1. Ôn tập và bổ sung ............ 5
+      Bài 1. Ôn tập các số đến 100 000 ........ 6
+      Bài 2. Ôn tập các phép tính ............. 9
+      Bài 3. Số chẵn, số lẻ ................... 12
+      Chủ đề 2. Góc và đơn vị đo góc ......... 19
+      Bài 7. Đo góc, đơn vị đo góc ............ 20
+      Chủ đề 3. Số có nhiều chữ số ........... 33
+      Chịu trách nhiệm nội dung: Tổ Toán. In 500 bản, khổ 19 x 26,5 cm.

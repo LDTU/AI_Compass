@@ -65,11 +65,19 @@ uv run --env-file ../.env python ../scripts/import_pdf.py giao-trinh.pdf --grade
 
 Lệnh ghi `content/thu-chu-vi/` với `teacher_approved: false`. In phiếu duyệt bằng `export_review_sheet.py --topic thu-chu-vi`.
 
-- Cần LLM thật. Với LLM giả lập, mọi file đều ra cùng một bài mẫu về chu vi, chỉ để xem các bước.
+- Cần LLM thật. Với LLM giả lập, mọi file đều ra cùng một bài mẫu về chu vi, chỉ để xem các bước; màn hình có ghi rõ.
+- Trang không phải Toán lớp 1–5 thì AI từ chối và nói lý do.
+- Một AI thứ hai đọc soát và đánh dấu chỗ nghi sai (`LLM_REVIEW_MODEL`). Nó chỉ cảnh báo, và có thể bỏ sót.
 - Máy kiểm được phép tính (số tự nhiên, thập phân, số đo, phân số) và chặn khi sai. Hình học, lời văn và quy tắc bằng chữ thì **máy không kiểm được**, giáo viên phải đọc.
 - Trang chụp, không có chữ thì cần model đọc được ảnh.
 - Chỉ tải tài liệu mình được phép dùng: nội dung trang được gửi tới nhà cung cấp AI. File gốc tự xóa sau 30 ngày.
 - Không chạy bằng Docker thì mở thêm một cửa sổ cho tiến trình đưa bài vào lớp: `uv run --env-file ../.env python ../scripts/publish_lessons.py --watch` (trong `api`).
+
+**Lỗi giáo viên báo.** Mỗi phần của bài có nút **Báo lỗi**. Đội xem các lỗi chưa xử lý, gom theo loại (trong `api`, thêm `--done <mã>` để đánh dấu đã sửa):
+
+```bash
+uv run --env-file ../.env python ../scripts/lesson_reports.py
+```
 
 ## Phát triển
 
@@ -96,6 +104,7 @@ cd web && npm install && npm run dev
 | Test backend | `api`: `uv run pytest -q`. Phần cần DB chỉ chạy khi có `TEST_DATABASE_ADMIN_URL=postgresql://postgres:<mật khẩu>@localhost:5432/postgres` |
 | Kiểm toán nội dung | `api`: `PYTHONPATH=.:.. uv run python -m content.audit` |
 | Eval 50 + Red-team 20 | `api`: `uv run python -m evals.run`. Gọi LLM thật: `uv run --env-file ../.env python -m evals.run --live --runs 3`, thêm `--rpm 18` nếu tài khoản bị giới hạn tần suất (Agnes miễn phí: 20 lời gọi/phút), `--pair` để gộp 2 câu như lúc chạy thật, `--cases analyzer_holdout.yaml` để đo trên câu lạ |
+| Đo phần soạn bài (25 trang mẫu) | `api`: `uv run --env-file ../.env python -m evals.author --live --rpm 18`, khoảng 10 phút với Agnes miễn phí. Chạy lại khi đổi lời dặn AI hoặc đổi model; bỏ `--live` để chấm lại kết quả đã ghi, `--show l3-chia-co-du` để đọc nguyên bài |
 | Plan khớp code | `api`: `uv run python ../scripts/check_plan_sync.py` |
 | Test giao diện | `web`: `npm test`, `npm run lint`, `npm run typecheck` |
 | Trọn luồng trên trình duyệt | `web`: `NEXT_PUBLIC_DEMO_MODE=true NEXT_PUBLIC_API_URL=http://localhost:8765/v1 npm run build` rồi `npx playwright test`. Cũng cần `TEST_DATABASE_ADMIN_URL` |

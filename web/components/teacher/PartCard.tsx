@@ -2,10 +2,12 @@
 
 import { useState, type ReactNode } from "react";
 import { lessons as copy } from "@/copy/lessons";
-import { PART_FIELDS, partProblems, placed, readField, writeField, type Finding, type Lesson, type Part, type PartField } from "@/lib/lessons";
+import { PART_FIELDS, partProblems, placed, QUIZ_FIELDS, readField, writeField, type Finding, type Lesson, type Note, type Part, type PartField } from "@/lib/lessons";
 import { Button, cx, MathText } from "../ui/ui";
 import { Card, Field, goTo } from "../parent/ui";
+import { Area } from "./Area";
 import { Tick } from "./LessonsPage";
+import { ReportProblem } from "./ReportProblem";
 
 const t = copy.draft;
 type Editing = { editing: boolean; busy: boolean; onEdit?: () => void; onCancel: () => void };
@@ -26,6 +28,19 @@ function Findings({ list }: { list: Finding[] }) {
   );
 }
 
+/** Ghi chú của lượt AI đọc soát: chỉ để xem, không chặn duyệt. */
+function Notes({ list }: { list: Note[] }) {
+  if (!list.length) return null;
+  const r = copy.review;
+  const name = (field: string) => (field.startsWith("quiz.") ? r.quiz(field.slice(5)) : (r.field[field] ?? field));
+  return (
+    <div className="rounded-field border-l-4 border-bo-600 bg-bo-100 px-4 py-3">
+      <p>{r.notes}</p>
+      <ul className="list-disc pl-5">{list.map((n, i) => <li key={i} className="break-words"><strong>{name(n.field)}:</strong> <MathText inline>{n.message}</MathText></li>)}</ul>
+    </div>
+  );
+}
+
 const Row = ({ label, children, strong }: { label: string; children: ReactNode; strong?: boolean }) => (
   <div>
     <dt className="text-ink-soft">{label}</dt>
@@ -33,7 +48,7 @@ const Row = ({ label, children, strong }: { label: string; children: ReactNode; 
   </div>
 );
 
-export function LessonHead({ lesson, findings, editing, busy, onEdit, onCancel, onSave }: Editing & { lesson: Lesson; findings: Finding[]; onSave: (head: Pick<Lesson, "title" | "opening">) => void }) {
+export function LessonHead({ draft, lesson, findings, editing, busy, onEdit, onCancel, onSave }: Editing & { draft: string; lesson: Lesson; findings: Finding[]; onSave: (head: Pick<Lesson, "title" | "opening">) => void }) {
   const [head, setHead] = useState({ title: lesson.title, opening: lesson.opening });
   const [tried, setTried] = useState(false);
   const field = (key: "title" | "opening", label: string, max: number) => (
@@ -53,6 +68,7 @@ export function LessonHead({ lesson, findings, editing, busy, onEdit, onCancel, 
         <>
           <dl><Row label={t.opening}><MathText>{lesson.opening}</MathText></Row></dl>
           {onEdit && <Button tone="quiet" size="flush" className="self-start" onPress={onEdit}>{t.editLesson}</Button>}
+          <ReportProblem draft={draft} part={0} />
         </>
       )}
     </Card>
@@ -66,14 +82,19 @@ const SaveRow = ({ busy, onCancel }: { busy: boolean; onCancel: () => void }) =>
   </div>
 );
 
-export function PartCard({ n, part, findings, editing, busy, onEdit, onCancel, onSave, read, onRead }: Editing & { n: number; part: Part; findings: Finding[]; onSave: (part: Part) => void; read?: boolean; onRead: (on: boolean) => void }) {
+export function PartCard({ draft, n, part, findings, notes, editing, busy, onEdit, onCancel, onSave, read, onRead }: Editing & { draft: string; n: number; part: Part; findings: Finding[]; notes: Note[]; onSave: (part: Part) => void; read?: boolean; onRead: (on: boolean) => void }) {
   return (
     <Card chosen={read} className="flex flex-col gap-4">
-      <h2 className="text-2xl break-words">{t.part(n, part.title)}</h2>
+      <div>
+        <h2 className="text-2xl break-words">{t.part(n, part.title)}</h2>
+        {part.page && <p className="text-ink-soft">{t.fromPage(part.page)}</p>}
+      </div>
       <Findings list={findings} />
+      <Notes list={notes} />
       {editing ? <PartForm n={n} part={part} busy={busy} onCancel={onCancel} onSave={onSave} /> : <PartText part={part} />}
       {!editing && onEdit && <Button tone="paper" size="sm" className="self-start" onPress={onEdit}>{t.edit}</Button>}
       {read !== undefined && !findings.some((f) => f.blocking) && <Tick id={`read-${n}`} checked={read} onChange={onRead}>{t.checked}</Tick>}
+      {!editing && <ReportProblem draft={draft} part={n} />}
     </Card>
   );
 }
@@ -101,17 +122,20 @@ function PartText({ part }: { part: Part }) {
         {text(f["mistake.try_it"], mistake.try_it)}
         {text(f["mistake.right"], mistake.right)}
         {text(f["mistake.wrong"], mistake.wrong)}
-        {text(f["lie.says"], lie.says)}
-        <Row label={lie.problem}>
+        {text(f["lie.problem"], lie.problem)}
+        {lie.right && text(f["lie.right"], lie.right)}
+        <Row label={f["lie.steps"]}>
           <ol className="list-decimal pl-6">{lie.steps.map((s, i) => <li key={i} className={cx(i + 1 === lie.wrong_step && "font-bold")}><MathText>{s}</MathText></li>)}</ol>
           {t.wrongStep(lie.wrong_step)}
         </Row>
+        {text(f["lie.says"], lie.says)}
       </dl>
       <h3 className="border-t-2 border-line pt-3 text-xl">{t.quiz}</h3>
       <ol className="flex list-decimal flex-col gap-3 pl-6">
         {part.quiz.map((q, i) => (
           <li key={i}>
             <MathText>{q.text}</MathText>
+            {q.solve && <p><strong>{t.solve}</strong> <MathText>{q.solve}</MathText></p>}
             <p><strong>{t.correct}</strong> <MathText>{q.correct}</MathText></p>
             <p><strong>{t.wrong}</strong> <MathText>{q.wrong}</MathText></p>
           </li>
@@ -166,8 +190,8 @@ function PartForm({ n, part, busy, onCancel, onSave }: { n: number; part: Part; 
       <h3 className="text-xl">{t.wrongs}</h3>
       {PART_FIELDS.wrongs.map(field)}
       <h3 className="text-xl">{t.quiz}</h3>
-      {next.quiz.map((q, i) => (["text", "correct", "wrong"] as const).map((k) => (
-        <Area key={`${i}-${k}`} id={id(`quiz.${i}.${k}`)} label={copy.quizField(i + 1, copy.fields[k])} error={error(`quiz.${i}.${k}`)} max={k === "text" ? 200 : 120} rows={k === "text" ? 2 : 1} value={q[k]} onChange={(value) => setNext({ ...next, quiz: next.quiz.map((x, j) => (j === i ? { ...x, [k]: value } : x)) })} />
+      {next.quiz.map((q, i) => QUIZ_FIELDS.map(([k, max, rows]) => (
+        <Area key={`${i}-${k}`} id={id(`quiz.${i}.${k}`)} label={copy.quizField(i + 1, copy.fields[k])} error={error(`quiz.${i}.${k}`)} max={max} rows={rows} value={q[k] ?? ""} onChange={(value) => setNext({ ...next, quiz: next.quiz.map((x, j) => (j === i ? { ...x, [k]: k === "solve" ? value || null : value } : x)) })} />
       )))}
       {next.builder && (
         <>
@@ -178,17 +202,5 @@ function PartForm({ n, part, busy, onCancel, onSave }: { n: number; part: Part; 
       )}
       <SaveRow busy={busy} onCancel={onCancel} />
     </form>
-  );
-}
-
-function Area({ id, label, hint, error, value, max, rows, onChange }: { id: string; label: string; hint?: string; error?: string; value: string; max: number; rows: number; onChange: (value: string) => void }) {
-  const described = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ") || undefined;
-  return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="font-bold">{label}</label>
-      {hint && <p id={`${id}-hint`} className="text-ink-soft">{hint}</p>}
-      <textarea id={id} rows={rows} maxLength={max} value={value} aria-invalid={!!error} aria-describedby={described} onChange={(e) => onChange(e.target.value)} className={cx("field-sizing-content w-full rounded-field border-2 bg-white px-3 py-2", error ? "border-fix-700" : "border-line-strong")} />
-      {error && <p id={`${id}-error`} className="font-semibold text-fix-700">{error}</p>}
-    </div>
   );
 }

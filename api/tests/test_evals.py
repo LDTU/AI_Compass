@@ -1,7 +1,15 @@
 import json
+from collections import Counter
 
+from app.core.mock_llm import SAMPLE_LESSON, MockLLMClient
+from evals import author
 from evals.run import concepts, load, plan_calls, rescore, results_path, run_offline, score_llm
 from tests.test_analyzer import out
+
+CALL = {
+    "component": "content_authoring", "system": "", "user": '{"page": 1}', "images": [], "schema": {},
+    "max_tokens": 1, "timeout_s": 1,
+}  # fmt: skip
 
 
 def test_sizes_match_the_plan():
@@ -58,3 +66,24 @@ def test_pairs_cover_every_case_once_within_a_concept():
         calls = plan_calls(cases, pair=True)
         assert sorted(c["id"] for call in calls for c in call) == [c["id"] for c in cases]
         assert all(len(call) <= 2 and len({c["concept"] for c in call}) == 1 for call in calls)
+
+
+def test_sample_pages_cover_every_grade_and_a_few_that_must_be_refused():
+    lessons = Counter(c["grade"] for c in author.CASES if c["expect"] == "ok")
+    assert sum(lessons.values()) == 20 and all(lessons[grade] >= 3 for grade in range(1, 6))
+    assert {c["expect"] for c in author.CASES} == {"ok", "not_math", "above_primary", "no_lesson"}
+    assert len({c["id"] for c in author.CASES}) == len(author.CASES) == 25
+    held = [c for c in author.CASES if c.get("holdout")]
+    assert len(held) == 9 and {c["expect"] == "ok" for c in held} == {True, False}
+
+
+async def test_a_measured_page_is_scored_again_without_calling_ai():
+    lesson = json.loads(SAMPLE_LESSON)
+    text = (await MockLLMClient().compose_json(**CALL)).text
+    case = {"id": "thu", "grade": 3, "expect": "ok", "page": "Chu vi hình chữ nhật: lấy dài cộng rộng rồi nhân 2. " * 9}
+    r = await author.draft(case, author.Tape(None, [text]))
+    assert (r["rounds"], r["review"], r["draft"]["title"]) == (1, None, lesson["title"])
+
+    refused = json.dumps({"about": "Bài thơ", "kind": "not_math", "lesson": None})
+    said_no = await author.draft(case, author.Tape(None, [refused]))
+    assert (said_no["status"], said_no["refusal"]) == ("refused", "not_math")
