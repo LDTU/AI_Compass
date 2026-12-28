@@ -241,7 +241,7 @@ async def make_draft(api, who, doc=None) -> dict:
 
 
 async def teacher(api) -> dict[str, str]:
-    return await api.register("teacher", "Cô Hoa", teacher_invite_code="GIAOVIEN")
+    return await api.register("teacher", "Cô Hoa")
 
 
 async def approve(api, who, d, status=200, parts=(1, 2, 3)):

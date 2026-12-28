@@ -45,7 +45,7 @@ test("nói thật: Bơ nghe ra đúng phân số", async ({ page, context }) => 
 });
 
 test("Bơ nói bằng tiếng dựng sẵn", async ({ page }) => {
-  const opening = page.waitForResponse(/\/audio\/anchor\/bo_v1\/.*\.mp3/);
+  const opening = page.waitForResponse(/\/audio\/anchor\/bo_v2\/.*\.mp3/);
   await open(page);
   const file = await opening;
   expect(file.headers()["content-type"]).toBe("audio/mpeg");

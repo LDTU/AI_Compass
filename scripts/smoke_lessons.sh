@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Thử cả đường đi của một tài liệu trên hệ thống đang chạy: tải PDF, soạn (LLM giả lập), duyệt, phát hành, ghi YAML.
-#   TEACHER_INVITE_CODE=... bash scripts/smoke_lessons.sh http://localhost:3000/v1
+#   bash scripts/smoke_lessons.sh http://localhost:3000/v1
 set -euo pipefail
 cd "$(dirname "$0")/.."
-api=$1; code=${TEACHER_INVITE_CODE:-THU}
+api=$1
 json() { curl -fsS -H "Content-Type: application/json" -H "Authorization: Bearer ${token:-}" "$@"; }
-token=$(json "$api/auth/register" -d "{\"role\":\"teacher\",\"login_id\":\"thu-$RANDOM$RANDOM@example.com\",\"password\":\"mat-khau-1\",\"nickname\":\"Thử\",\"teacher_invite_code\":\"$code\"}" | jq -r .access_token)
+token=$(json "$api/auth/register" -d "{\"role\":\"teacher\",\"login_id\":\"thu-$RANDOM$RANDOM@example.com\",\"password\":\"mat-khau-1\",\"nickname\":\"Thử\"}" | jq -r .access_token)
 doc=$(curl -fsS -H "Authorization: Bearer $token" "$api/documents" -F file=@api/tests/fixtures/giao-trinh-mau.pdf \
   -F grade=3 -F textbook_series=khac -F rights_confirmed=true | jq -r .document_id)
 draft=$(json "$api/documents/$doc/drafts" -d '{"page_from":3,"page_to":4}' | jq -r .draft_id)

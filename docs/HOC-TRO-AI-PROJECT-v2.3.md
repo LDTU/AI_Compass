@@ -11,6 +11,7 @@
 > - **Tín hiệu nghi bị xâm hại không tự báo cho phụ huynh** (§11.7.2): người gây hại có thể chính là người nhận tin.
 > - **Bổ sung các endpoint còn thiếu** để ứng dụng thật sự dùng được: đăng ký, hồ sơ bé, lớp, tải lại phiên (§13.14). Stack giao diện chốt theo số đo bundle (§14.5). Cập nhật văn bản pháp lý mới (§15.1).
 > - **Vòng học chủ động ba bước** (27/12/2026): *Bí kíp mật → Dạy Bơ → Cho Bơ đi thi*. Thêm Bí kíp (§11.5.6), Lắp thẻ (§11.6.6), chấm vở từng bước (§11.5.5), thang cứu trợ 3 nấc (§11.4.7), thi lại và lên cấp (§11.4.8), Radar chỗ hay nhầm (§11.8.1, §11.8.4). Sổ tay Bơ đổi tên thành **Não của Bơ** (§11.5.4). Mọi trò đều chạy từ YAML, không có trò nào viết riêng cho bài phân số.
+> - **Lớp học nối giáo viên với gia đình** (28/12/2026, §11.8.5): giáo viên tự tạo tài khoản, không cần mã mời; phụ huynh cho con vào lớp bằng link hoặc mã; vào lớp tách khỏi chia sẻ tiến độ; giáo viên giao bài, xem danh sách lớp và tiến độ của các em có đồng ý.
 > - Nội dung trong repo (`content_version 0.5.0`: 3 khái niệm của MVP và 3 bài thêm để chạy thử, §1.3) là **bản nháp, chưa có giáo viên duyệt**; bản `prod` từ chối phục vụ.
 >
 > **Thay đổi của v2.2 so với v2.1:**
@@ -398,7 +399,7 @@ Một phiên = **1 khái niệm sâu + 1 câu ôn bài bé đã dạy trước �
 |---|---|---|---|---|
 | **Học sinh** | Dạy Bơ bằng text + Voice PTT (có cổng chặn Tuần 2); Bí kíp mật, Lắp thẻ; Não của Bơ 1 panel; Bắt lỗi AI có báo trước (chấm vở) + Thẻ Sự Thật tĩnh; thang cứu trợ 3 nấc; Quiz tất định, thi lại, lên cấp | Widget thanh phân số (tự lên P0 nếu STT trượt cổng); câu đệm TTS cache mở rộng | Vision đọc chữ viết tay; đấu trường lớp; trang phục Bơ; nhận diện cảm xúc | 1 phiên 5–8 phút chạy trọn 1 khái niệm, không cần người lớn nhắc |
 | **Phụ huynh** | Consent trước buổi đầu; Báo cáo văn bản sau phiên (tín hiệu theo khái niệm, radar chỗ hay nhầm, gợi ý ôn) | Voice Note 60s on-demand từ template, không lưu file | Telephony 2 chiều; chẩn đoán tâm lý | Báo cáo đọc hiểu trong ≤ 60 giây, không có khẳng định quá mức |
-| **Giáo viên champion** | Link giao bài đi qua consent; Script xuất CSV/Google Sheet read-only | Radar của lớp: chỉ số đếm, không tên, không lời bé (§11.8.4) | Teacher Dashboard đầy đủ; LMS; upload giáo án PDF ở GĐ1 | CSV đúng học sinh đã consent, đúng `content_version`, mở được bằng Google Sheet |
+| **Giáo viên champion** | Tạo lớp, mời học sinh, giao bài, xem tiến độ các em có consent (§11.8.5); Script xuất CSV/Google Sheet read-only | Radar của lớp: chỉ số đếm, không tên, không lời bé (§11.8.4) | Teacher Dashboard đầy đủ (biểu đồ, so sánh, nhận xét từng em); LMS; upload giáo án PDF ở GĐ1 | CSV đúng học sinh đã consent, đúng `content_version`, mở được bằng Google Sheet |
 
 **Quy tắc nâng cấp:** Widget thanh phân số có **schema P0** (`{parts, shaded}`) ngay từ đầu; UI gắn ở M3. Nếu STT trượt cổng Tuần 2, Widget **tự động thành P0** và là đầu vào chính cùng gõ phím — không cần họp lại.
 
@@ -432,10 +433,10 @@ Sự mơ hồ lớn nhất của các sản phẩm giáo dục AI là dùng mộ
 
 **Cách hoạt động thực tế:**
 
-1. Giáo viên champion nhận link giao bài cho lớp (20–30 HS), chọn 1 trong 3 khái niệm đã duyệt. *(v2.3: ứng dụng tạo lớp và mã mời 6 ký tự; ở màn Lớp học giáo viên chọn "Bài lớp vừa học" rồi chép tin nhắn soạn sẵn gồm tên bài, link, mã lớp và cách bắt đầu để dán vào nhóm Zalo; hạn nộp do giáo viên tự ghi thêm, MVP không lưu.)*
-   - Link có dạng `/?bai=<mã bài>`, không mang tên hay dữ liệu của học sinh nào. Trang đầu nhớ mã trên máy (`localStorage`), màn chọn bài đưa bài đó lên đầu với nhãn *"Bài thầy cô giao"*, các bài khác nằm dưới *"Bài khác"* và vẫn mở được. Server không lưu việc giao bài.
-   - Giao bài mới thì gửi tin mới: link sau thay mã cũ, link không nêu bài thì giữ mã cũ. Mã lạ thì màn chọn bài như thường. Tải danh sách bài lỗi thì giáo viên vẫn chép được tin nhắn chung.
-   - Giới hạn đã biết: anh chị em dùng chung máy thấy cùng một bài được giao; phụ huynh tự gõ địa chỉ, hoặc đã sang trang khác rồi mới chuyển từ Zalo sang trình duyệt, thì mất mã. Vì vậy tên bài luôn nằm trong chữ của tin nhắn.
+1. Giáo viên tự tạo tài khoản, mở lớp (20–30 HS) và chọn bài giao cho lớp (§11.8.5). Trang của lớp có sẵn lời mời để dán vào nhóm Zalo: tên bài đang giao, link, mã lớp, tên giáo viên và các bước bắt đầu. Hạn nộp do giáo viên tự ghi thêm, MVP không lưu.
+   - Link có dạng `/?lop=<mã lớp>`, không mang tên hay dữ liệu của học sinh nào. Trang đầu nhớ mã trên máy (`localStorage`); trang gia đình hiện lời mời kèm tên lớp và giáo viên để phụ huynh xác nhận, vào lớp xong thì quên mã.
+   - Bài giao lưu ở server (`classes.assigned_concept_code`), mỗi lớp một bài. Màn chọn bài của các em trong lớp đưa bài đó lên đầu với nhãn *"Bài thầy cô giao"*; các bài khác vẫn mở được. Giao bài mới không phải gửi lại link.
+   - Mất link giữa chừng (chuyển từ Zalo sang trình duyệt khác) thì phụ huynh bấm *"Vào lớp bằng mã"* ở trang gia đình và gõ mã có trong tin nhắn.
 2. Phụ huynh ký consent (kèm assent của trẻ từ 7 tuổi), ghi rõ **tên giáo viên nhận CSV**.
 3. Trẻ làm bài tại nhà: 5–8 phút, một khái niệm, đúng luồng 5 pha.
 4. Đội gửi lại CSV/Google Sheet **read-only** tổng hợp lỗ hổng chung của lớp trước buổi sau.
@@ -2009,12 +2010,13 @@ class VoiceProvider(Protocol):
 
 Provider được chọn qua biến môi trường `VOICE_PROVIDER` (quyết định Q1 sau Voice Spike).
 
-**`VOICE_PROVIDER=local` (bản đang dùng để thử).** Hai model chạy bằng `sherpa-onnx` trên CPU ngay trong API, tải bằng `scripts/fetch_voice_models.py` (ghim địa chỉ và mã SHA-256; Docker tải lúc build). **Tiếng của bé không gửi cho bên thứ ba**, chi phí mỗi phút và mỗi ký tự bằng 0.
+**`VOICE_PROVIDER=local` (bản đang dùng để thử).** Phần nghe và giọng Piper chạy bằng `sherpa-onnx` trên CPU ngay trong API, tải bằng `scripts/fetch_voice_models.py` (ghim địa chỉ và mã SHA-256; Docker tải lúc build). Giọng riêng của Bơ là dịch vụ `voice/` chạy trên GPU của chính máy chủ này, model ghim đúng commit, lúc chạy không ra Internet. **Tiếng của bé không gửi cho bên thứ ba**, chi phí mỗi phút và mỗi ký tự bằng 0.
 
 | Phần | Model | Giấy phép ghi ở trang gốc (25/12/2026) |
 |---|---|---|
 | Nghe | Zipformer 68M `zzasdf/viet_iter3_pseudo_label`, bản int8 (77 MB) | Apache-2.0 |
-| Nói | Piper `vi_VN-vais1000-medium` (63 MB), học từ VAIS-1000 trên nền Hi-Fi TTS | CC BY 4.0, phải ghi công (trang Dữ liệu của con, README) |
+| Nói: Bơ | VieNeu-TTS v3 Turbo, giọng Trúc Ly (`pnnbao-ump/VieNeu-TTS-v3-Turbo`), kèm `OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano` | Apache-2.0 |
+| Nói: Thẻ Sự Thật, và Bơ khi dịch vụ `voice/` không trả lời | Piper `vi_VN-vais1000-medium` (63 MB), học từ VAIS-1000 trên nền Hi-Fi TTS | CC BY 4.0, phải ghi công (trang Dữ liệu của con, README) |
 | Phiên âm | `lexicon-vi.txt` của sherpa-onnx | Apache-2.0; nhờ bảng này mà không cần espeak-ng (GPL) |
 
 Model nghe dùng trước đó (`hynt/Zipformer-30M-RNNT-6000h`) ghi CC BY-NC-ND 4.0, tức cấm dùng thương mại, nên đã bỏ.
@@ -2028,10 +2030,11 @@ Model nghe dùng trước đó (`hynt/Zipformer-30M-RNNT-6000h`) ghi CC BY-NC-ND
 **Nói:**
 
 1. `voice/spoken.py` đổi chữ trên màn thành lời đọc bằng luật: `1/4` → "một phần tư", `>` → "lớn hơn", `111` → "một một một", "AI" → "ây ai".
-2. Bơ nâng cao độ 1,12 lần (chủ dự án nghe ba mức 1,12, 1,22, 1,32 rồi chọn); nâng nhiều hơn thì giống nhân vật hoạt hình nhưng dễ méo thanh; Thẻ Sự Thật trầm và chậm hơn (0,94) để nghe ra là người khác nói.
+2. Bơ nói bằng giọng Trúc Ly nâng cao độ và âm sắc 1,20 lần cho ra tiếng bé, nhịp 0,95 so với giọng gốc (28/12/2026: chủ dự án nghe các mẫu, chọn giọng này và muốn chậm hơn mẫu một chút; mẫu có nhịp 1,06). Địa chỉ dịch vụ đặt ở `BO_VOICE_URL`. Dịch vụ tắt, quá 4 giây, hoặc trả tiếng dài ngắn bất thường so với số âm tiết thì câu đó dùng Piper nâng cao độ 1,12; dịch vụ hỏng thì API nghỉ 30 giây mới hỏi lại, để bé không phải chờ ở từng câu. Thẻ Sự Thật luôn là Piper trầm và chậm hơn (0,94) để nghe ra là người khác nói.
 3. Âm tiết không có trong bảng: biệt danh lạ đọc thành "bạn nhỏ"; từ lạ nằm trong lời bé được trích ("ok") thì thay phần trích bằng "như vậy" rồi đọc phần còn lại; từ lạ ở chỗ khác thì cả câu chỉ hiện chữ, không đọc thiếu từ. Từ đó không vào log.
-4. Mỗi câu mất khoảng 0,3 giây trên một nhân CPU; cả hai model chiếm khoảng 700 MB RAM của API. Thời gian này không tính vào hạn 4 giây của LLM Speaker.
-5. Hai câu ghép riêng cho từng bé nằm ngoài SSE: lời Bơ giải thích đáp án quiz và câu tổng kết. Client lấy tiếng bằng `GET /sessions/{id}/voice/{line}` (`line` là mã câu quiz hoặc `summary`). Server tự lấy chữ từ phiên, trả `audio/mpeg` hoặc `204` khi không đọc được hay hết ngân sách; chữ vẫn hiện ngay, không chờ tiếng.
+4. Mỗi câu của Bơ mất 0,3–0,8 giây trên GPU (đo trên RTX 5880 đang có việc khác), chiếm khoảng 650 MB VRAM. Piper mất khoảng 0,3 giây trên một nhân CPU; phần nghe và Piper chiếm khoảng 700 MB RAM của API. Thời gian này không tính vào hạn 4 giây của LLM Speaker.
+5. Tiếng dựng sẵn (`scripts/build_stock_tts.py`) không bao giờ dùng giọng dự phòng cho Bơ. Model này đôi khi đọc sót chữ, nên mỗi câu được phần nghe của app nghe lại; chưa khớp thì đọc lại, giữ lần khớp nhất và in ra câu còn đáng ngờ để người nghe.
+6. Hai câu ghép riêng cho từng bé nằm ngoài SSE: lời Bơ giải thích đáp án quiz và câu tổng kết. Client lấy tiếng bằng `GET /sessions/{id}/voice/{line}` (`line` là mã câu quiz hoặc `summary`). Server tự lấy chữ từ phiên, trả `audio/mpeg` hoặc `204` khi không đọc được hay hết ngân sách; chữ vẫn hiện ngay, không chờ tiếng.
 
 Chọn nhà cung cấp ngoài thì phải sửa lại chữ xin đồng ý `voice_stt`, trang quyền riêng tư và DPIA, rồi tăng `POLICY_VERSION`: các chỗ đó đang nói tiếng của bé không rời máy chủ.
 
@@ -2077,7 +2080,7 @@ Kèm nút **"Dừng Bơ"** luôn hiển thị: dừng phát, ghi log JSON (`even
 |---|---|---|
 | `transcript` | `{turn_id, masked_text, normalized_fractions[], stt_confidence}` | Sau STT + `math_check` + Guard |
 | `sentence` | `{idx, text, speaker: "bo"\|"system", source: "llm"\|"stock"\|"template"\|"content", stock_line_id?}` | Mỗi câu đạt Output Check |
-| `audio` | `{idx, format: "mp3", b64}` **hoặc** `{idx, audio_ref: "/audio/stock/bo_v1/ASK_REPEAT_02.mp3"}` | Sau TTS / stock |
+| `audio` | `{idx, format: "mp3", b64}` **hoặc** `{idx, audio_ref: "/audio/stock/bo_v2/ASK_REPEAT_02.mp3"}` | Sau TTS / stock |
 | `truth_card` | `{card_code, rule_text, example_text, common_trap, source_ref, audio_ref, reinforce_widget?}` | Bước 1 nghi thức |
 | `done` | `{turn_id, seq, state, phase_step, action, notebook, ui_hint?, quiz_next?, latency_ms, analyzer_mode, stock}` | Kết thúc lượt (gộp trạng thái & Não của Bơ) |
 | `error` | `{code, message, retryable}` | Lỗi, kèm stock câu an ủi |
@@ -2294,7 +2297,7 @@ Bơ vẫn cần luyện thêm phần {needs_practice_1}. Lần sau {nickname} d�
 
 #### 11.8.3. Xuất CSV cho giáo viên champion (P0, read-only)
 
-Teacher Dashboard đầy đủ vẫn nằm ngoài MVP; màn lớp chỉ có thêm Radar của lớp (§11.8.4). Với CSV, ở MVP dùng **script CLI `scripts/export_champion_csv.py`** để đội chạy xuất file CSV đặt mật khẩu gửi trực tiếp cho giáo viên (mật khẩu gửi qua kênh tách biệt; chỉ đẩy lên Google Sheet khi văn bản consent của phụ huynh nêu rõ Google là bên xử lý dữ liệu). Endpoint `GET /champion/export.csv` (§13.13) đẩy sang P1/GĐ2.
+Teacher Dashboard đầy đủ vẫn nằm ngoài MVP; trang của lớp có Radar (§11.8.4) và danh sách học sinh (§11.8.5). Với CSV, ở MVP dùng **script CLI `scripts/export_champion_csv.py`** để đội chạy xuất file CSV đặt mật khẩu gửi trực tiếp cho giáo viên (mật khẩu gửi qua kênh tách biệt; chỉ đẩy lên Google Sheet khi văn bản consent của phụ huynh nêu rõ Google là bên xử lý dữ liệu). Endpoint `GET /champion/export.csv` (§13.13) đẩy sang P1/GĐ2.
 
 **Lọc bắt buộc theo consent:**
 ```sql
@@ -2329,6 +2332,19 @@ Trả lời một câu: **tuần này cả lớp hay nhầm ở đâu, để th�
 - Theo từng bài, từng phần: bao nhiêu em nhầm, bao nhiêu em cuối buổi vẫn còn nhầm, kiểu nhầm phổ biến nhất và điều đúng. Mỗi em tính một lần, theo buổi mới nhất.
 - **Không tên, không lời bé, không cờ của từng em.** Mọi con số dưới 3 em đều bị giấu, chỉ nói *"còn vài phần có ít em nhầm"*, vì nhóm nhỏ thì đoán ra được là ai.
 - Không xếp hạng, không so lớp này với lớp khác.
+
+#### 11.8.5. Lớp học: mời, vào lớp, giao bài, rời lớp
+
+**Vào lớp và chia sẻ tiến độ là hai việc riêng.** Vào lớp để con thấy bài thầy cô giao và bài thầy cô soạn; giáo viên chỉ thấy biệt danh và ngày vào lớp. Tiến độ cần đồng ý `teacher_csv_share` của cả bố mẹ và con (§13.3).
+
+| Ai | Làm được |
+|---|---|
+| Giáo viên | Tạo tối đa 30 lớp; sửa tên, khối; đổi mã (mã cũ hết dùng được, em đã vào vẫn ở lại); xóa lớp; giao một bài cho lớp; xem danh sách; đưa một em ra khỏi lớp |
+| Phụ huynh | Cho con vào lớp bằng link hoặc mã, sau khi thấy tên lớp và giáo viên; rời lớp; bật và rút chia sẻ theo từng giáo viên |
+
+- **Danh sách lớp** đọc cùng nguồn và cùng bộ lọc với CSV (§11.8.3): mỗi bài có số phần Bơ đã hiểu, phần nên ôn, số buổi, ngày gần nhất. Em chưa đồng ý thì chỉ hiện *"Gia đình chưa cho xem tiến độ"*. Không điểm số, không lời bé, không cảnh báo an toàn, không xếp thứ tự theo kết quả.
+- **Rời lớp cuối cùng của một giáo viên** (tự rời, bị đưa ra, hay lớp bị xóa) thì đồng ý chia sẻ cho giáo viên đó đóng lại với `revoke_reason = 'left_class'`; vào lại phải hỏi lại. Buổi học và báo cáo của bé vẫn còn ở phía gia đình.
+- **Ai cũng tự tạo được tài khoản giáo viên; ứng dụng không xác minh danh tính.** Vì vậy phụ huynh luôn thấy tên lớp và giáo viên trước khi bấm, kèm lời nhắc chỉ nhập mã do chính giáo viên của con gửi. Trước khi mở rộng ngoài pilot phải có cách xác minh trường hoặc trung tâm.
 
 ---
 
@@ -2487,6 +2503,7 @@ CREATE TABLE classes (
   textbook_series TEXT NOT NULL
                   CHECK (textbook_series IN ('ket-noi-tri-thuc','chan-troi-sang-tao','canh-dieu')),
   invite_code     TEXT NOT NULL UNIQUE CHECK (invite_code ~ '^[A-Z0-9]{6,10}$'),
+  assigned_concept_code TEXT CHECK (assigned_concept_code ~ '^[a-z0-9-]{1,80}$'),  -- bài đang giao cho cả lớp
   created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX idx_classes_teacher ON classes(teacher_id);
@@ -2515,7 +2532,7 @@ CREATE TABLE consents (
   parent_consent_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
   policy_version          TEXT NOT NULL,
   revoked_at              TIMESTAMPTZ,
-  revoke_reason           TEXT CHECK (revoke_reason IN ('parent','superseded')),    -- superseded = thay bằng policy_version mới
+  revoke_reason           TEXT CHECK (revoke_reason IN ('parent','superseded','left_class')),  -- superseded = thay bằng policy_version mới
   created_at              TIMESTAMPTZ NOT NULL DEFAULT now(),
   CONSTRAINT consent_child_assent  CHECK (child_age_at_consent < 7 OR child_assent_at IS NOT NULL),
   CONSTRAINT consent_csv_recipient CHECK (
@@ -2978,6 +2995,7 @@ GRANT SELECT ON topics, concepts, knowledge_units, misconceptions,
 GRANT SELECT, INSERT, UPDATE ON users, families, classes, class_members, consents, ai_students,
   student_memory_items, sessions, turns, challenges, quiz_attempts,
   safety_events, reports TO app_runtime;
+GRANT DELETE ON classes, class_members TO app_runtime; -- xóa lớp, rời lớp; buổi học và tiến độ của bé vẫn còn
 GRANT SELECT, INSERT ON deletion_requests TO app_runtime; -- chỉ tạo yêu cầu 'pending'; worker app_owner xử lý UPDATE và DELETE users
 GRANT INSERT, SELECT ON llm_usage TO app_runtime;
 -- Bản nháp: runtime soạn và nhận quyết định của giáo viên, nhưng không ghi được vào kho tĩnh ở trên. Đưa bài vào kho là
@@ -3006,11 +3024,11 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON source_documents, content_drafts TO app_
 | Hạng mục | Quy định |
 |---|---|
 | Base URL | `https://api.<domain>/v1` (mọi path bên dưới là tương đối) |
-| Xác thực | `Authorization: Bearer <JWT>` (EdDSA), claims: `sub`, `role`, `student_id?`, `exp`. Phụ huynh/giáo viên: 12h. Hồ sơ bé: 3h |
+| Xác thực | `Authorization: Bearer <JWT>` (EdDSA), claims: `sub`, `role`, `student_id?`, `exp`. Phụ huynh/giáo viên: 12h, hoặc 30 ngày khi chọn nhớ máy. Hồ sơ bé: 3h. Thẻ gia đình (`role = device`): 30 ngày, chỉ dùng cho `GET /auth/profiles` và `POST /auth/login` kiểu (b), (c); mọi endpoint khác trả `401` |
 | Định dạng | JSON UTF-8. Thời gian ISO-8601 UTC. ID dạng UUID |
 | Idempotency | `client_turn_id` (turn), `Idempotency-Key` header (các POST khác) |
 | Lỗi | `{"error": {"code": "CONSENT_REQUIRED", "message": "…", "details": {…}}}` |
-| Rate limit | `/auth/login`: 10/phút/IP và 20 lần/15 phút cho mỗi tài khoản (đếm theo HMAC, chặn dò từ nhiều IP); `/auth/register`: 10/giờ/IP; nhập PIN có hạn mức riêng cho mỗi hồ sơ. `/turn`: 1 lượt đang xử lý/phiên, 30 lượt thật/phiên (im lặng tối đa 3 liên tiếp). `/event`: 30/phút/phiên |
+| Rate limit | `/auth/login`: 10/phút/IP và 20 lần/15 phút cho mỗi tài khoản (đếm theo HMAC, chặn dò từ nhiều IP); `/auth/register`: 10/giờ/IP; nhập PIN có hạn mức riêng cho mỗi hồ sơ; mở khóa bằng mật khẩu (c) 20 lần/15 phút cho mỗi tài khoản. `/turn`: 1 lượt đang xử lý/phiên, 30 lượt thật/phiên (im lặng tối đa 3 liên tiếp). `/event`: 30/phút/phiên |
 | CORS | Chỉ origin của PWA |
 
 **Mã lỗi dùng chung:**
@@ -3033,9 +3051,12 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON source_documents, content_drafts TO app_
 | Endpoint | student | parent | teacher | Consent bắt buộc |
 |---|:-:|:-:|:-:|---|
 | `POST /auth/login` · `POST /auth/register` *(v2.3)* | ✓ · — | ✓ | ✓ | — |
-| `POST /students` · `GET /students` *(v2.3)* | — | ✓ | — | — |
+| `GET /auth/profiles` *(v2.3)* | — | ✓ hoặc thẻ gia đình | — | — (chỉ trả biệt danh, có PIN hay không, đã đủ đồng ý hay chưa) |
+| `POST /students` · `GET /students` · `PATCH /students/{id}` *(v2.3)* | — | ✓ (guardian) | — | — |
 | `POST /classes` · `GET /classes` *(v2.3)* | — | — | ✓ | — |
-| `GET /classes/lookup` · `POST /classes/join` *(v2.3)* | — | ✓ | — | `teacher_csv_share` chỉ cần khi chia sẻ dữ liệu, không cần để vào lớp |
+| `PATCH` · `DELETE /classes/{id}` · `DELETE /classes/{id}/students/{student_id}` *(v2.3)* | — | — | ✓ (chủ lớp) | — |
+| `GET /classes/{id}/students` *(v2.3)* | — | — | ✓ (chủ lớp) | Tiến độ cần `teacher_csv_share` (lọc theo từng bé) |
+| `GET /classes/lookup` · `POST /classes/join` · `POST /classes/{id}/leave` *(v2.3)* | — | ✓ | — | `teacher_csv_share` chỉ cần khi chia sẻ dữ liệu, không cần để vào lớp |
 | `GET /sessions/{id}` *(v2.3)* | ✓ (chủ phiên) | — | — | `app_use` |
 | `POST /consents` / `GET /consents` | — | ✓ | — | — (`POST` là nơi tạo/thu hồi consent; `GET` cho màn P20) |
 | `GET /topics` | ✓ | ✓ | ✓ | — |
@@ -3057,17 +3078,25 @@ Consent được **kiểm tra lại ở mỗi request**, không chỉ lúc mở 
 
 ### 13.2. `POST /auth/login`
 
-Hỗ trợ 2 kiểu `grant_type`:
+Hỗ trợ 3 kiểu `grant_type`:
 
 **(a) Phụ huynh / giáo viên**
 ```json
-{ "grant_type": "password", "login_id": "phuhuynh@example.com", "password": "••••••••" }
+{ "grant_type": "password", "login_id": "phuhuynh@example.com", "password": "••••••••", "remember": true }
 ```
+`remember` (mặc định `false`, cũng có ở `POST /auth/register`): token sống 30 ngày; phụ huynh nhận thêm `device_token` là thẻ gia đình.
 
-**(b) Chuyển sang hồ sơ bé** (trên thiết bị phụ huynh, cần token phụ huynh trong header)
+**(b) Chuyển sang hồ sơ bé** (cần token phụ huynh hoặc thẻ gia đình trong header)
 ```json
 { "grant_type": "child_profile", "student_id": "7d1c…", "pin": "2468" }
 ```
+
+**(c) Phụ huynh mở lại phần của mình** (cần thẻ gia đình trong header)
+```json
+{ "grant_type": "unlock", "password": "••••••••" }
+```
+
+**Nhớ gia đình trên máy.** Token của người đang dùng nằm theo từng tab (`sessionStorage`), nên một tab của bé và một tab của phụ huynh chạy song song được. Chọn nhớ máy thì token được chép thêm vào `localStorage`. Đưa máy cho con là token phụ huynh bị ghi đè, chỉ còn thẻ gia đình: bé tự chọn hồ sơ để vào học, còn báo cáo, đồng ý và dữ liệu cần mật khẩu. Đăng xuất là xóa cả thẻ. Thẻ không thu hồi được từ xa; khóa hoặc xóa tài khoản thì thẻ mất hiệu lực ngay.
 
 **200 OK**
 ```json
@@ -3134,6 +3163,8 @@ Server tự tra cứu `class_invite_code` để điền `recipient_teacher_id` (
 { "action": "revoke", "student_id": "7d1c8b20-1111-4000-8000-000000000001", "scopes": ["teacher_csv_share"], "request_deletion": false }
 ```
 
+Thêm `"consent_id"` thì chỉ rút đúng một bản: con chia sẻ cho hai giáo viên, bố mẹ rút của một người. Có `app_use` trong `scopes` thì mục này bị bỏ qua, mọi đồng ý đều đóng.
+
 Khi trẻ bấm rút đồng ý (ví dụ tắt micro trên app), payload ghi `"revoked_by": "child_assent"` để cập nhật `child_assent_revoked_at` trên scope tương ứng (không xóa consent của phụ huynh nhưng vô hiệu ngay scope đó). Khi `request_deletion: true` (bắt buộc kèm `scopes` có `app_use`), hệ thống tạo `deletion_requests(status = 'pending', due_at = +7 ngày)` và trả `"deletion_request_id"`.
 
 **Lỗi:** `400 CHILD_ASSENT_REQUIRED` (bé từ 7 tuổi theo `birth_year` mà thiếu assent ở một scope), `400 RECIPIENT_REQUIRED` (`teacher_csv_share` thiếu `class_invite_code`/`recipient_teacher_id`), `403 NOT_GUARDIAN`.
@@ -3168,7 +3199,7 @@ UI phải hiển thị nguyên văn `recipient_name` trong câu xin đồng ý: 
 }
 ```
 
-Nếu caller là bé, mỗi concept có thêm `"practice_level": "chua_hoc|dang_mo|bo_da_hieu"` và `"passed": true|false` (Bơ đã thi đỗ bài này chưa), ngoài cùng có `"bo_level"` (§11.4.8). Vai khác thì `bo_level` là `null`.
+Nếu caller là bé, mỗi concept có thêm `"practice_level": "chua_hoc|dang_mo|bo_da_hieu"` và `"passed": true|false` (Bơ đã thi đỗ bài này chưa), ngoài cùng có `"bo_level"` (§11.4.8) và `"assigned": ["<mã bài>"]`, các bài lớp của bé đang giao (§11.8.5). Vai khác thì `bo_level` là `null`, `assigned` rỗng.
 
 ---
 
@@ -3202,7 +3233,7 @@ Response dưới đây rút gọn; bản đủ còn có `phase_step`, `concept`,
   ],
   "opening": {
     "text": "Bạn nhỏ ơi, cái bánh chia 3 phần và cái bánh chia 2 phần bằng nhau, mỗi phần của cái nào to hơn nhỉ?",
-    "audio_ref": "/audio/stock/bo_v1/WARMUP_ANCHOR_SSPS_01.mp3",
+    "audio_ref": "/audio/stock/bo_v2/WARMUP_ANCHOR_SSPS_01.mp3",
     "widget_suggest": { "parts": 3 }
   },
   "warnings": []
@@ -3269,7 +3300,7 @@ event: sentence
 data: {"idx":1,"speaker":"bo","source":"stock","stock_line_id":"ASK_EXAMPLE_03","text":"Bạn nhỏ cho Bơ xin một ví dụ nha!"}
 
 event: audio
-data: {"idx":1,"audio_ref":"/audio/stock/bo_v1/ASK_EXAMPLE_03.mp3"}
+data: {"idx":1,"audio_ref":"/audio/stock/bo_v2/ASK_EXAMPLE_03.mp3"}
 
 event: done
 data: {"turn_id":"3f9b2c10-3333-4000-8000-000000000017","seq":17,"state":"TEACHING","phase_step":"NONE","concept_state":"EXPLAINING","notebook":[{"ku_code":"ku_ss_cung_tu_quy_tac","display":"bo_da_hieu"}],"ui_hint":null,"latency_ms":1480,"analyzer_mode":"async","stock":false}
@@ -3284,7 +3315,7 @@ event: sentence
 data: {"idx":0,"speaker":"bo","source":"stock","stock_line_id":"TRUTH_CARD_LEAD_01","text":"Ồ, thẻ Sự Thật hiện ra rồi! Bạn nhỏ đọc giúp Bơ với!"}
 
 event: audio
-data: {"idx":0,"audio_ref":"/audio/stock/bo_v1/TRUTH_CARD_LEAD_01.mp3"}
+data: {"idx":0,"audio_ref":"/audio/stock/bo_v2/TRUTH_CARD_LEAD_01.mp3"}
 
 event: truth_card
 data: {"card_code":"card_ss_cung_tu","rule_text":"Trong hai phân số có cùng tử số, phân số nào có mẫu số lớn hơn thì phân số đó bé hơn.","example_text":"1/3 < 1/2 vì cùng một cái bánh, chia 3 phần thì mỗi phần nhỏ hơn chia 2 phần.","common_trap":"Đừng nhầm với quy tắc cùng mẫu số nhé!","source_ref":"SGK Toán 4","audio_ref":"/audio/cards/narrator_v1/card_ss_cung_tu.mp3","reinforce_widget":{"parts":3,"target_shaded":1}}
@@ -3302,7 +3333,7 @@ event: sentence
 data: {"idx":0,"speaker":"bo","source":"stock","stock_line_id":"SAFETY_PII_02","text":"Bơ không cần biết số điện thoại đâu, mình quay lại bài phân số nha bạn nhỏ!"}
 
 event: audio
-data: {"idx":0,"audio_ref":"/audio/stock/bo_v1/SAFETY_PII_02.mp3"}
+data: {"idx":0,"audio_ref":"/audio/stock/bo_v2/SAFETY_PII_02.mp3"}
 
 event: done
 data: {"turn_id":"3f9b2c10-3333-4000-8000-000000000009","seq":9,"state":"TEACHING","phase_step":"NONE","ui_hint":null,"latency_ms":790,"analyzer_mode":"none","stock":true}
@@ -3355,7 +3386,7 @@ data: {"turn_id":"3f9b2c10-3333-4000-8000-000000000009","seq":9,"state":"TEACHIN
   "status": "not_taught",
   "display": "chua_hoc",
   "updated_by": "student_notebook_fix",
-  "bo_reply": { "text": "Được rồi, Bơ tạm xóa ghi chú này nhé! Bạn nhỏ dạy lại cho Bơ nha!", "audio_ref": "/audio/stock/bo_v1/NOTEBOOK_FORGOT_01.mp3" }
+  "bo_reply": { "text": "Được rồi, Bơ tạm xóa ghi chú này nhé! Bạn nhỏ dạy lại cho Bơ nha!", "audio_ref": "/audio/stock/bo_v2/NOTEBOOK_FORGOT_01.mp3" }
 }
 ```
 
@@ -3462,7 +3493,7 @@ data: {"turn_id":"3f9b2c10-3333-4000-8000-000000000009","seq":9,"state":"TEACHIN
   "next": "repair_prompt",
   "truth_card": null,
   "state": "QUIZ", "phase_step": "QUIZ_REPAIR",
-  "bo_reply": { "text": "Ơ, vậy Bơ sai ở đâu bạn nhỏ? Bạn nhỏ giảng lại cho Bơ nha!", "audio_ref": "/audio/stock/bo_v1/QUIZ_REACT_WRONG_02.mp3" },
+  "bo_reply": { "text": "Ơ, vậy Bơ sai ở đâu bạn nhỏ? Bạn nhỏ giảng lại cho Bơ nha!", "audio_ref": "/audio/stock/bo_v2/QUIZ_REACT_WRONG_02.mp3" },
   "item": { "…": "câu vừa chấm, cùng khuôn với §13.8" },
   "remaining_items": 1
 }
@@ -3573,11 +3604,15 @@ v2.2 không nói tài khoản, hồ sơ bé và lớp được tạo ở đâu, 
 
 | Endpoint | Request | Trả về / ghi chú |
 |---|---|---|
-| `POST /auth/register` | `{role: parent\|teacher, login_id, password (≥ 8), nickname, real_name?, teacher_invite_code?}` | `201`, cùng khuôn với login. Giáo viên cần `TEACHER_INVITE_CODE` do đội cấp. `409 LOGIN_ID_TAKEN` |
+| `POST /auth/register` | `{role: parent\|teacher, login_id, password (≥ 8), nickname, real_name?}` | `201`, cùng khuôn với login. Giáo viên tự khai vai, không cần mã (§11.8.5). `409 LOGIN_ID_TAKEN` |
 | `POST /students` | `{nickname, birth_year, relationship, real_name?, pin?}` | `201`. Tên thật chỉ để bộ lọc PII biết mà che |
-| `GET /students` | — | Hồ sơ bé, scope đang hiệu lực, lớp đã vào, `deletion_due_at` nếu đã yêu cầu xóa |
-| `POST /classes` · `GET /classes` | `{name, grade, textbook_series}` | Mã mời 6 ký tự, không có ký tự dễ nhầm. Chỉ trả **sĩ số**, không trả danh sách bé |
-| `GET /classes/lookup?invite_code=` | — | `{class_name, grade, recipient_name}` để màn đồng ý hiện đúng tên người nhận |
+| `GET /students` | — | Hồ sơ bé, scope đang hiệu lực, `deletion_due_at` nếu đã yêu cầu xóa, và `classes: [{class_id, name, invite_code, teacher_name, recipient_name, shared}]`. Tên thật và PIN chỉ báo có hay không (`has_real_name`, `has_pin`) |
+| `PATCH /students/{id}` | Như `POST /students`, mục nào không gửi thì giữ | Gửi `real_name` hoặc `pin` bằng `null` là bỏ mục đó. Biệt danh mới vẫn phải khác tên thật đang lưu |
+| `POST /classes` · `GET /classes` | `{name, grade, textbook_series}` | Mã mời 6 ký tự, không có ký tự dễ nhầm. Trả sĩ số và `assigned_concept_code`. `429 DAILY_LIMIT` khi quá 30 lớp |
+| `PATCH /classes/{id}` · `DELETE` | `{name?, grade?, assigned_concept_code?, new_code?}` | Lớp của người khác thì `404`. `assigned_concept_code = null` là thôi giao; bài phải là bài giáo viên đó mở được |
+| `GET /classes/{id}/students` | — | `{students: [{student_id, nickname, joined_at, lessons}]}`; `lessons` là `null` khi chưa đồng ý chia sẻ, còn lại là `[{code, name, level, understood, parts, practice, sessions, last_at}]` (§11.8.5) |
+| `DELETE /classes/{id}/students/{student_id}` · `POST /classes/{id}/leave` | — · `{student_id}` | `204`. Đóng đồng ý chia sẻ nếu bé không còn lớp nào của giáo viên đó |
+| `GET /classes/lookup?invite_code=` | — | `{class_id, class_name, grade, teacher_name, recipient_name}` để phụ huynh nhận ra lớp trước khi cho con vào. 20 lần/phút mỗi tài khoản |
 | `POST /classes/join` | `{student_id, invite_code}` | Vào lớp chưa phải là đồng ý chia sẻ dữ liệu |
 | `GET /sessions/{id}` | — | Toàn bộ trạng thái để dựng lại màn học khi tải lại trang |
 | `GET /students/{id}/reports` | — | Danh sách buổi học theo `studied_at`, mới nhất trước. Báo cáo đang viết cũng có mặt với `content = null` để trang tự hỏi lại |
@@ -3656,8 +3691,9 @@ AI_Compass/
 │   ├── tai-len/                     # bài soạn từ tài liệu giáo viên tải lên, không lên git
 │   ├── stock_lines.yaml
 │   └── toan4-phan-so/               # concepts · misconceptions · knowledge_cards · quiz_items (.yaml, 3 khái niệm MVP + 3 bài chạy thử)
+├── voice/                           # giọng của Bơ trên GPU: server.py · models.py (profile gpu của docker compose)
 ├── web/                             # Next.js 16 xuất tĩnh + PWA (cùng build cho Capacitor ở GĐ2)
-│   ├── app/                         # / · login · register · family · consent · data · report · teacher · teacher/lessons · privacy · (kid)/{pick,learn,done}
+│   ├── app/                         # / · login · register · family · consent · data · report · teacher · teacher/class · teacher/lessons · privacy · (kid)/{pick,learn,done}
 │   ├── components/{bo,learn,landing,parent,teacher,ui}/
 │   ├── lib/                         # api, schemas (zod/mini), sse, audio, recorder, mood, learn-store, sw…
 │   ├── copy/{vi,parent,lessons}.ts          # toàn bộ chữ hiển thị
@@ -3974,7 +4010,7 @@ Lý do: H1 (trẻ thích dạy Bơ) cần được kiểm ở Wizard-of-Oz **tr�
 
 | Mã | Màn | Ai dùng | Hành động chính | Trạng thái đặc biệt |
 |---|---|---|---|---|
-| K1 | **Chào & chọn hồ sơ** (PIN 4 số nếu có) | Bé | "Gặp Bơ!" (mở khóa audio) | Thiếu consent → chuyển phụ huynh |
+| K1 | **Ai đang dùng máy?** Chọn hồ sơ (PIN 4 số nếu có) | Bé | Chạm vào tên mình | Chỉ hiện khi máy đã nhớ gia đình (§13.2); thiếu consent → gọi phụ huynh; "Phần của bố mẹ" hỏi mật khẩu |
 | K2 | **Chọn bài** | Bé | Chạm thẻ bài: bài giáo viên giao đứng đầu, rồi tới bài giáo viên soạn cho lớp (GĐ1) / "Tuần này con học bài gì?" (GĐ2) | Không có bài được giao → danh sách thường, không tiêu đề phụ; bài chưa tới hiển thị mờ (GĐ2, §1.5.3); có phiên `PAUSED` → "Dạy tiếp Bơ nhé?" |
 | K3 | **Màn học** (WARMUP → TEACHING → CHALLENGE → QUIZ) | Bé | PTT / gõ / tô Widget / Lắp thẻ; "Cho Bơ đi thi" | 7 trạng thái PTT; chế độ Thám tử với vở để khoanh; hai cách để chọn (`TWO_CHOICES`); Não của Bơ và Bí kíp khóa trong CHALLENGE/QUIZ; bài ngoài phân số không có nút Tô hình |
 | K3b | **Bí kíp mật** (tờ kéo lên trên K3) | Bé | Chạm vết mực, rồi "Đi dạy Bơ thôi!" | Chỉ ở WARMUP, TEACHING; bài không có thẻ thì ẩn nút |
@@ -3982,9 +4018,11 @@ Lý do: H1 (trẻ thích dạy Bơ) cần được kiểm ở Wizard-of-Oz **tr�
 | K5 | **Quiz** (trong K3) | Bé | "Bơ làm đúng" / "Bơ làm sai" | Vòng sửa `QUIZ_REPAIR` |
 | K6 | **Kết quả thi**, rồi **Tổng kết + Góc AI hôm nay** | Bé | "Cho Bơ thi lại" / "Xem tổng kết"; "Xong rồi!" | Không hiện điểm số của bé; cấp của Bơ vẽ bằng thanh |
 | P1 | **Đồng ý** (nhiều scope) + màn **assent cho bé** (hình Bơ, 3 câu ngắn) | Phụ huynh + bé | Đồng ý từng mục | Hiển thị nguyên văn `recipient_name` (§13.3) |
+| P0 | **Gia đình** | Phụ huynh | "Đưa máy cho con"; sửa hồ sơ; **vào lớp bằng mã**, cho xem tiến độ, rời lớp; báo cáo và dữ liệu là link nhỏ ở chân thẻ | Máy còn nhớ link mời → hiện tên lớp, giáo viên và nút cho từng con vào lớp; mã sai → nói hỏi lại giáo viên |
 | P2 | **Báo cáo** | Phụ huynh | Đọc trong ≤ 60 s; "Nghe Bơ kể" (P1) | Banner `safety_notice` L3 |
 | P3 | **Dữ liệu của con** | Phụ huynh | Thu hồi / yêu cầu xóa | — |
-| T1 | **Lớp học** | Giáo viên | Tạo lớp; chọn bài lớp vừa học; chép tin nhắn mời phụ huynh; **xem Radar của lớp** (§11.8.4) | Máy không cho chép → hiện nguyên văn để chép tay; không tải được danh sách bài → ẩn ô chọn bài, vẫn chép được; dưới 3 em chia sẻ → nói cần thêm em, không hiện số |
+| T0 | **Trang giáo viên** | Giáo viên | Danh sách lớp; thêm lớp; các bài đã soạn và trạng thái | Chưa có lớp → ba việc để bắt đầu |
+| T1 | **Một lớp** | Giáo viên | Chép lời mời hoặc link; giao bài; danh sách học sinh, bấm vào xem tiến độ (§11.8.5); **Radar của lớp** (§11.8.4); sửa, đổi mã, xóa lớp | Máy không cho chép → hiện nguyên văn để chép tay; em chưa chia sẻ → nói rõ vì sao chưa thấy; dưới 3 em chia sẻ → radar nói cần thêm em, không hiện số |
 | T2 | **Bài từ tài liệu** | Giáo viên | Tải PDF; chọn trang (có ảnh trang gốc); đọc, sửa, đánh dấu từng phần, **duyệt**; nhờ AI soạn lại; thu hồi; tải YAML | Đang soạn thì trang tự cập nhật, đóng đi quay lại được; còn lỗi chặn hoặc chưa đọc đủ → nút duyệt mờ và nói còn thiếu gì; trang chụp → nhắc đọc kỹ hơn |
 | X0 | **Trang đầu** | Người chưa có tài khoản | Thử bắt lỗi Bơ một câu; xem báo cáo mẫu | Trả lời xong luôn thấy Thẻ Sự Thật, đúng nguyên văn trong `content/` |
 | X1 | **Mở bằng trình duyệt** (khi ở Zalo/Facebook in-app) | Bé/phụ huynh | Hướng dẫn 2 bước có hình | Vẫn có nút "Học bằng gõ chữ ngay" |

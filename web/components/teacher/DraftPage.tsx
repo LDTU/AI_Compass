@@ -5,11 +5,11 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { lessons as copy } from "@/copy/lessons";
 import { get, patch, post, request } from "@/lib/api";
-import { lessonLink } from "@/lib/assigned";
 import { draftInfo, type DraftInfo, type Lesson } from "@/lib/lessons";
 import { Button, Notice } from "../ui/ui";
-import { Card, Dock, Empty, Field, goTo, Page, Problem } from "../parent/ui";
-import { Status, Sure } from "./LessonsPage";
+import { Card, Dock, Empty, Field, goTo, Page, Problem, Sure } from "../parent/ui";
+import { GiveToClass } from "./GiveToClass";
+import { Status } from "./LessonsPage";
 import { LessonHead, PartCard } from "./PartCard";
 import { SourcePages } from "./SourcePages";
 
@@ -62,7 +62,8 @@ export function DraftPage({ id }: { id: string }) {
         </>
       )}
       {status === "approved" && <Notice tone="done">{t.approved}</Notice>}
-      {status === "published" && <Published code={data.concept_code} />}
+      {status === "published" && <Notice tone="done">{t.published}</Notice>}
+      {status === "published" && data.concept_code && <GiveToClass lesson={data.concept_code} />}
       {status === "withdrawn" && draft && (
         <>
           <Notice>{t.withdrawn}</Notice>
@@ -76,16 +77,6 @@ export function DraftPage({ id }: { id: string }) {
       {["approved", "published"].includes(status) && <Sure label={t.withdraw} sure={t.withdrawSure} onPress={() => void act("withdraw")} />}
       {["failed", "audit_failed", "pending_review", "withdrawn"].includes(status) && <Sure label={copy.removeDraft} sure={copy.removeSure} onPress={() => void remove()} />}
     </Page>
-  );
-}
-
-function Published({ code }: { code?: string | null }) {
-  const link = code && lessonLink(location.origin, code);
-  return (
-    <>
-      <Notice tone="done">{t.published}</Notice>
-      {link && <p className="break-all select-all">{link}</p>}
-    </>
   );
 }
 

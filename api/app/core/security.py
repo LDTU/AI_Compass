@@ -23,6 +23,8 @@ from app.core.errors import ApiError
 
 ADULT_TTL = timedelta(hours=12)
 CHILD_TTL = timedelta(hours=3)
+REMEMBER_TTL = timedelta(days=30)  # người lớn chọn "nhớ trên máy này"
+DEVICE = "device"  # thẻ gia đình: chỉ mở được hồ sơ bé, không thay được phụ huynh
 ISSUER = "hoc-tro-ai"
 _hasher = PasswordHasher()
 # Băm sẵn để đăng nhập sai tài khoản tốn thời gian như sai mật khẩu
@@ -74,8 +76,8 @@ class Security:
         return hmac.new(self._hmac, normalize_login(login_id).encode(), hashlib.sha256).digest()
 
     # --- token ---
-    def issue_token(self, user_id: UUID, role: str) -> tuple[str, int]:
-        ttl = CHILD_TTL if role == "student" else ADULT_TTL
+    def issue_token(self, user_id: UUID, role: str, remember: bool = False) -> tuple[str, int]:
+        ttl = CHILD_TTL if role == "student" else REMEMBER_TTL if remember else ADULT_TTL
         now = datetime.now(UTC)
         claims = {"iss": ISSUER, "sub": str(user_id), "role": role, "iat": now, "exp": now + ttl}
         return jwt.encode(claims, self._private, algorithm="EdDSA"), int(ttl.total_seconds())

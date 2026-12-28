@@ -86,7 +86,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - run: python3 scripts/gen_env.py && sed -i '/^TEACHER_INVITE_CODE=/d' .env && echo TEACHER_INVITE_CODE=THU >> .env
+      - run: python3 scripts/gen_env.py
       - run: docker compose build
       - name: Khởi động cả hệ thống
         run: |

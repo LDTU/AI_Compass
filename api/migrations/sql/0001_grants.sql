@@ -6,6 +6,7 @@ GRANT SELECT ON topics, concepts, knowledge_units, misconceptions,
 GRANT SELECT, INSERT, UPDATE ON users, families, classes, class_members, consents, ai_students,
   student_memory_items, sessions, turns, challenges, quiz_attempts,
   safety_events, reports TO app_runtime;
+GRANT DELETE ON classes, class_members TO app_runtime; -- xóa lớp, rời lớp; buổi học và tiến độ của bé vẫn còn
 GRANT SELECT, INSERT ON deletion_requests TO app_runtime; -- chỉ tạo yêu cầu 'pending'; worker app_owner xử lý UPDATE và DELETE users
 GRANT INSERT, SELECT ON llm_usage TO app_runtime;
 -- Bản nháp: runtime soạn và nhận quyết định của giáo viên, nhưng không ghi được vào kho tĩnh ở trên. Đưa bài vào kho là

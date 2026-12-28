@@ -56,9 +56,9 @@ export function Button({ tone, size, icon, wide, children, className, onPress, i
   );
 }
 
-export function ButtonLink({ href, tone, wide, children }: Look & { href: string; children: ReactNode }) {
+export function ButtonLink({ href, tone, size, wide, children }: Look & { href: string; children: ReactNode }) {
   return (
-    <Link href={href} className={shape({ tone, wide })}>
+    <Link href={href} className={shape({ tone, size, wide })}>
       {children}
     </Link>
   );

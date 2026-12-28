@@ -20,7 +20,6 @@ class Settings(BaseSettings):
     enc_key: SecretStr  # 32 byte base64, AES-256-GCM cho tên thật và liên hệ
     hmac_key: SecretStr  # 32 byte base64, tra cứu đăng nhập
     jwt_private_key: SecretStr  # hạt giống Ed25519 32 byte base64
-    teacher_invite_code: SecretStr | None = None  # trống = không cho tự đăng ký giáo viên
     cors_origins: str = ""  # các origin của PWA, cách nhau bởi dấu phẩy
     policy_version: str = "privacy-2027-01"
 
@@ -48,7 +47,8 @@ class Settings(BaseSettings):
 
     voice_provider: Literal["mock", "local", "zen", "commercial"] = "mock"
     voice_models: Path = REPO_ROOT / "api" / ".models"  # cho VOICE_PROVIDER=local
-    voice_id: str = "bo_v1"
+    bo_voice_url: str = ""  # dịch vụ voice/; trống thì Bơ nói bằng Piper
+    voice_id: str = "bo_v2"
     stt_vnd_per_minute: float = 0
     tts_vnd_per_1k_chars: float = 0
     voice_note_enabled: bool = True

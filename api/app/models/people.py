@@ -46,6 +46,7 @@ class SchoolClass(Base):
     grade: Mapped[int] = mapped_column(SmallInteger)
     textbook_series: Mapped[str] = mapped_column(Text)
     invite_code: Mapped[str] = mapped_column(Text)
+    assigned_concept_code: Mapped[str | None] = mapped_column(Text)  # bài đang giao, nằm đầu màn chọn bài của bé
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=FetchedValue())
 
 

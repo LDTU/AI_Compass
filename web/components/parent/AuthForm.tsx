@@ -2,15 +2,13 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { adult } from "@/copy/parent";
-import { post } from "@/lib/api";
-import { setAuth } from "@/lib/auth";
-import { auth } from "@/lib/schemas";
-import { Button } from "../ui/ui";
+import { signIn } from "@/lib/home";
+import { Button, cx } from "../ui/ui";
 import { Field, Page, Problem } from "./ui";
 
 const t = adult.auth;
@@ -19,17 +17,18 @@ const form = z.object({
   login_id: z.string().trim().refine((v) => /.@./.test(v) || /^[\d\s+.-]{9,16}$/.test(v), t.needLoginId),
   password: z.string().min(8, t.needPassword),
   nickname: z.string().trim().min(1, t.needNickname).max(40),
-  teacher_invite_code: z.string().trim(),
+  remember: z.boolean(),
 });
 type Values = z.infer<typeof form>;
 
+/** Vào được thì `Door` tự chuyển sang trang chính của vai đó. */
 export function AuthForm({ mode }: { mode: "login" | "register" }) {
-  const router = useRouter();
   const [failure, setFailure] = useState<unknown>(null);
   const signup = mode === "register";
+  const asked = useSearchParams().get("role"); // trang đầu có lối riêng cho giáo viên
   const { register, handleSubmit, control, formState } = useForm<Values>({
     resolver: zodResolver(signup ? form : form.extend({ nickname: z.string() })),
-    defaultValues: { role: "parent", login_id: "", password: "", nickname: "", teacher_invite_code: "" },
+    defaultValues: { role: asked === "teacher" ? "teacher" : "parent", login_id: "", password: "", nickname: "", remember: true },
   });
   const { errors, isSubmitting } = formState;
   const role = useWatch({ control, name: "role" });
@@ -39,29 +38,40 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
     setFailure(null);
     try {
       const body = signup
-        ? { role: v.role, login_id: v.login_id, password: v.password, nickname: v.nickname, teacher_invite_code: teacher ? v.teacher_invite_code : undefined }
+        ? { role: v.role, login_id: v.login_id, password: v.password, nickname: v.nickname }
         : { grant_type: "password", login_id: v.login_id, password: v.password };
-      const result = await post(auth, signup ? "/auth/register" : "/auth/login", body);
-      setAuth(result);
-      router.push(result.role === "teacher" ? "/teacher/" : "/family/");
+      await signIn(signup ? "/auth/register" : "/auth/login", body, v.remember);
     } catch (error) {
       setFailure(error);
     }
   }
 
   return (
-    <Page title={signup ? t.register : t.login} bo="talking" says={signup ? t.registerLead : t.loginLead}>
+    <Page title={signup ? t.register : t.login} bo="talking" says={!signup ? t.loginLead : teacher ? t.registerLeadTeacher : t.registerLead}>
       <form noValidate onSubmit={handleSubmit(submit)} className="flex flex-col gap-5">
         {signup && (
-          <Field id="role" label={t.role} {...register("role")}>
-            <option value="parent">{t.parent}</option>
-            <option value="teacher">{t.teacher}</option>
-          </Field>
+          <fieldset>
+            <legend className="mb-1 font-bold">{t.role}</legend>
+            <div className="grid grid-cols-2 gap-3">
+              {([["parent", t.parent, t.parentHint], ["teacher", t.teacher, t.teacherHint]] as const).map(([value, name, hint]) => (
+                <label key={value} className={cx("flex cursor-pointer items-start gap-2 rounded-panel border-2 p-3", role === value ? "border-bo-600 bg-bo-100" : "border-line-strong bg-white")}>
+                  <input type="radio" value={value} className="mt-1 size-5 shrink-0 accent-bo-600" {...register("role")} />
+                  <span><span className="block font-display text-lg leading-tight font-bold">{name}</span><span className="block leading-snug">{hint}</span></span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
         )}
         {signup && <Field id="nickname" label={t.nickname} hint={teacher ? t.nicknameTeacher : t.nicknameParent} error={errors.nickname?.message} autoComplete="nickname" {...register("nickname")} />}
         <Field id="login_id" label={t.loginId} error={errors.login_id?.message} autoComplete="username" {...register("login_id")} />
         <Field id="password" type="password" label={t.password} hint={signup ? t.passwordHint : undefined} error={errors.password?.message} autoComplete={signup ? "new-password" : "current-password"} {...register("password")} />
-        {teacher && <Field id="teacher_invite_code" label={t.inviteCode} hint={t.inviteCodeHint} {...register("teacher_invite_code")} />}
+        <label className="flex min-h-touch cursor-pointer items-start gap-3">
+          <input type="checkbox" className="mt-0.5 size-6 shrink-0 accent-bo-600" {...register("remember")} />
+          <span>
+            <span className="block font-bold">{t.remember}</span>
+            <span className="block text-ink-soft">{teacher ? t.rememberHintTeacher : t.rememberHint}</span>
+          </span>
+        </label>
         <Problem error={failure} />
         <Button type="submit" isBusy={isSubmitting}>{signup ? t.register : t.login}</Button>
       </form>

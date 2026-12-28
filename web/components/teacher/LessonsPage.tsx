@@ -9,7 +9,7 @@ import { get, request, watchdog } from "@/lib/api";
 import { documentInfo, MAX_MB, shelf, type DraftStatus } from "@/lib/lessons";
 import { useRole } from "@/lib/use-auth";
 import { Button, ButtonLink, cx, HOVER } from "../ui/ui";
-import { Card, day, Field, goTo, Page, Problem } from "../parent/ui";
+import { Card, day, Field, goTo, Page, Problem, Sure } from "../parent/ui";
 import { DraftPage } from "./DraftPage";
 import { PagePicker } from "./PagePicker";
 
@@ -38,7 +38,7 @@ function Shelf() {
     request(path, { method: "DELETE" }).then(() => client.invalidateQueries({ queryKey: ["shelf"] })).catch(setFailure);
   };
   return (
-    <Page title={t.title} back={{ href: "/teacher/", label: t.toClass }}>
+    <Page title={t.title} back={{ href: "/teacher/", label: t.toHome }}>
       <Problem error={error ?? failure} />
       {!data && !error && <p role="status">{t.loading}</p>}
       {!!data?.drafts.length && (
@@ -85,16 +85,6 @@ const LOOK: Partial<Record<DraftStatus, string>> = {
 export const Status = ({ status }: { status: DraftStatus }) => (
   <span className={cx("rounded-full border-2 border-current px-3 py-1 font-semibold", LOOK[status] ?? "bg-paper text-ink-soft")}>{t.status[status]}</span>
 );
-
-/** Việc không lấy lại được thì hỏi lại ngay trên nút, bấm ra ngoài là thôi. */
-export function Sure({ label, sure, onPress }: { label: string; sure: string; onPress: () => void }) {
-  const [asked, setAsked] = useState(false);
-  return (
-    <span className="contents" onBlur={() => setAsked(false)}>
-      <Button tone="quiet" size="flush" className="self-start" onPress={() => { if (asked) onPress(); setAsked(!asked); }}>{asked ? sure : label}</Button>
-    </span>
-  );
-}
 
 function Upload() {
   const router = useRouter();

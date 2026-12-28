@@ -94,16 +94,14 @@ async def test_registration_rules(api):
     await api.call("POST", "/students", child, parent, 400)
     await api.call("POST", "/students", {"nickname": "0912345678", "birth_year": 2016}, parent, 400)
     teacher = {"role": "teacher", "login_id": f"{uuid4().hex}@x.vn", "password": "12345678", "nickname": "Cô Hoa"}
-    await api.call("POST", "/auth/register", teacher, status=403)
-    ok = {**teacher, "teacher_invite_code": "GIAOVIEN"}
-    await api.call("POST", "/auth/register", ok, status=201)
-    assert (await api.call("POST", "/auth/register", ok, status=409))["error"]["code"] == "LOGIN_ID_TAKEN"
+    await api.call("POST", "/auth/register", teacher, status=201)
+    assert (await api.call("POST", "/auth/register", teacher, status=409))["error"]["code"] == "LOGIN_ID_TAKEN"
     bad = {"grant_type": "password", "login_id": teacher["login_id"], "password": "sai-mat-khau"}
     await api.call("POST", "/auth/login", bad, status=401)
 
 
 async def test_teacher_share_names_the_recipient(api):
-    teacher = await api.register("teacher", "Cô Hoa", teacher_invite_code="GIAOVIEN")
+    teacher = await api.register("teacher", "Cô Hoa")
     code = (await api.call("POST", "/classes", {"name": "4A3"}, teacher, 201))["invite_code"]
     kid = await api.kid()
     await api.grant(kid.parent, kid.student_id, "teacher_csv_share", status=400)
@@ -280,6 +278,52 @@ async def test_login_guesses_are_limited_per_account(api, monkeypatch):
         await api.call("POST", "/auth/login", body, status=401)
     accounts = [k for k in keys if k.startswith("account:")]
     assert len(accounts) == 2 and len(set(accounts)) == 1 and "mun" not in accounts[0]
+
+
+async def test_remembered_device_opens_kid_profiles_only(api):
+    """Máy nhớ gia đình: bé chọn được hồ sơ của mình; mọi thứ khác vẫn cần mật khẩu của phụ huynh."""
+    login_id = f"{uuid4().hex}@example.com"
+    body = {"login_id": login_id, "password": "mat-khau-1", "nickname": "Mẹ Mun", "remember": True}
+    signed = await api.call("POST", "/auth/register", body, status=201)
+    assert signed["expires_in"] == 30 * 24 * 3600
+    parent, device = ({"Authorization": f"Bearer {signed[key]}"} for key in ("access_token", "device_token"))
+    child = {"nickname": "Mèo Mun", "birth_year": 2017, "pin": "2468"}
+    student_id = (await api.call("POST", "/students", child, parent, 201))["student_id"]
+
+    listed = await api.call("GET", "/auth/profiles", None, device)
+    assert listed == {"students": [{"student_id": student_id, "nickname": "Mèo Mun", "has_pin": True, "ready": False}]}
+    await api.grant(parent, student_id, "app_use")
+    assert (await api.call("GET", "/auth/profiles", None, device))["students"][0]["ready"]
+
+    for path in (
+        "/students",
+        f"/students/{student_id}/reports",
+        f"/consents?student_id={student_id}",
+        "/topics",
+        "/classes",
+    ):
+        await api.call("GET", path, None, device, 401)
+    await api.call("POST", "/students", child, device, 401)
+
+    enter = {"grant_type": "child_profile", "student_id": student_id}
+    await api.call("POST", "/auth/login", {**enter, "pin": "1111"}, device, 401)
+    kid = await api.call("POST", "/auth/login", {**enter, "pin": "2468"}, device)
+    assert kid["role"] == "student" and "device_token" not in kid
+    stranger = await api.kid()
+    await api.call("POST", "/auth/login", {**enter, "student_id": stranger.student_id}, device, 403)
+
+    unlock = {"grant_type": "unlock", "password": "mat-khau-1"}
+    await api.call("POST", "/auth/login", {**unlock, "password": "sai"}, device, 401)
+    assert (await api.call("POST", "/auth/login", unlock, device))["role"] == "parent"
+    for headers, status in ((stranger.headers, 403), ({}, 401)):
+        await api.call("POST", "/auth/login", unlock, headers, status)
+        await api.call("GET", "/auth/profiles", None, headers, status)
+
+
+async def test_unremembered_login_stays_short(api):
+    body = {"login_id": f"{uuid4().hex}@example.com", "password": "mat-khau-1", "nickname": "Mẹ Mun"}
+    signed = await api.call("POST", "/auth/register", body, status=201)
+    assert signed["expires_in"] == 12 * 3600 and "device_token" not in signed
 
 
 async def test_child_can_only_withdraw_what_the_child_agreed_to(api, database):

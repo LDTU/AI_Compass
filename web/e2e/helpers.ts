@@ -10,7 +10,7 @@ export async function call<T = Json>(method: string, path: string, body?: unknow
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   if (!response.ok) throw new Error(`${method} ${path}: ${response.status} ${await response.text()}`);
-  return response.json() as Promise<T>;
+  return (response.status === 204 ? undefined : response.json()) as Promise<T>;
 }
 
 type Auth = Json & { access_token: string };
@@ -33,6 +33,13 @@ export async function signIn(page: Page, login: string): Promise<void> {
   await page.getByLabel("Email hoặc số điện thoại").fill(login);
   await page.getByLabel("Mật khẩu").fill("mat-khau-1");
   await button(page, "Đăng nhập").click();
+}
+
+/** Máy đang nhớ gia đình: bố mẹ chỉ gõ mật khẩu. */
+export async function unlock(page: Page, password = "mat-khau-1"): Promise<void> {
+  await button(page, "Phần của bố mẹ").click();
+  await page.getByLabel("Mật khẩu").fill(password);
+  await page.getByRole("dialog").getByRole("button", { name: "Đăng nhập" }).click();
 }
 
 /** Mở app với hồ sơ bé đã chọn sẵn. */

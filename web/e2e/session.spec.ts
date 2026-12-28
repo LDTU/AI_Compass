@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { button, call, enter, family, RULES, say, signIn, startLesson, toChallenge } from "./helpers";
+import { button, call, enter, family, RULES, say, signIn, startLesson, toChallenge, unlock } from "./helpers";
 
 test("gia đình mới: đăng ký, đồng ý, học trọn buổi, đọc báo cáo", async ({ page }) => {
   const login = `${crypto.randomUUID()}@example.com`;
@@ -44,9 +44,7 @@ test("gia đình mới: đăng ký, đồng ý, học trọn buổi, đọc báo
   // Bé không vào được trang của bố mẹ: phải đăng nhập lại
   await page.goto("/family/");
   await expect(page).toHaveURL(/login/);
-  await page.getByLabel("Email hoặc số điện thoại").fill(login);
-  await page.getByLabel("Mật khẩu").fill("mat-khau-1");
-  await button(page, "Đăng nhập").click();
+  await unlock(page);
   await page.getByRole("link", { name: "Báo cáo" }).click();
   await expect(page.getByText("Con đã giảng rõ các phần chính của bài")).toBeVisible();
   await expect(page.getByText("con chỉ ra được chỗ sai")).toBeVisible();
@@ -179,7 +177,7 @@ test("phiên trình diễn 3 phút: Bí kíp, dạy sai, chấm vở, thi hỏng
   await expect(page.getByText("hai nửa cái bánh")).toBeVisible();
 
   await button(page, "Cho Bơ đi thi").click();
-  await button(page, /^Khoanh bước 3/).click();
+  await button(page, /^Khoanh bước 3/).click({ timeout: 15_000 }); // vở mở ra khi Bơ nói xong lời dẫn
   await expect(button(page, /^Đã khoanh/)).toHaveCount(0);
   await settled(page);
   await button(page, /^Khoanh bước 1/).click();
@@ -364,7 +362,7 @@ test("trang phụ huynh hết giờ đăng nhập thì về trang đăng nhập,
   await page.route("**/consents*", (route) => route.fulfill({ status: 401, json: { error: { code: "UNAUTHENTICATED", message: "x" } }, headers: { "Access-Control-Allow-Origin": "*" } }));
   await page.getByRole("link", { name: "Dữ liệu và đồng ý" }).click();
   await expect(page).toHaveURL(/login/);
-  await expect(page.getByLabel("Mật khẩu")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Ai đang dùng máy?" })).toBeVisible();
 });
 
 test("đã yêu cầu xóa dữ liệu: hồ sơ hiện hạn xóa, không mời đồng ý lại", async ({ page }) => {
@@ -471,75 +469,6 @@ test("bé bí trên máy nhỏ: lần đầu có gợi ý, lần sau có thanh p
   await endInView();
 });
 
-test("giáo viên tạo lớp rồi chép được tin nhắn giao bài cho phụ huynh", async ({ page, context }) => {
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await page.goto("/register/");
-  await page.getByLabel("Bạn là").selectOption("teacher");
-  await page.getByLabel("Tên hiển thị").fill("Cô Hoa");
-  await page.getByLabel("Email hoặc số điện thoại").fill(`${crypto.randomUUID()}@example.com`);
-  await page.getByLabel("Mật khẩu").fill("mat-khau-1");
-  await page.getByLabel("Mã mời giáo viên").fill("GIAOVIEN");
-  await button(page, "Tạo tài khoản").click();
-  await page.getByLabel("Thêm lớp").fill("4A3");
-  await button(page, "Tạo lớp").click();
-  const copied = async () => {
-    await button(page, "Chép tin nhắn mời phụ huynh").click();
-    await expect(page.getByRole("status")).toContainText("Đã chép");
-    return page.evaluate(() => navigator.clipboard.readText());
-  };
-  const lesson = page.getByLabel("Bài lớp vừa học");
-  await expect(lesson).toHaveValue("");
-  const home = new URL("/", page.url()).href;
-  const code = (await page.locator("strong").textContent())!;
-  const general = await copied();
-  for (const part of ["lớp 4A3", code, "Cô Hoa", `${home} `]) expect(general).toContain(part);
-  await lesson.selectOption("So sánh phân số");
-  await expect(page.getByLabel("Tin nhắn mời")).toHaveCount(0); // tin cũ không còn khớp với bài đang chọn
-  const sent = await copied();
-  for (const part of ["bài “So sánh phân số”", `${home}?bai=so-sanh-phan-so `]) expect(sent).toContain(part);
-  await expect(page.getByText(sent.split("\n")[0]!)).toBeVisible();
-
-  // Máy không cho chép (trình duyệt trong Zalo): vẫn đưa tin nhắn ra để chép tay
-  await page.evaluate(() => Object.defineProperty(navigator, "clipboard", { value: undefined }));
-  await button(page, "Chép tin nhắn mời phụ huynh").click();
-  await expect(page.getByText("Máy không cho chép tự động")).toBeVisible();
-  await expect(page.getByText(sent.split("\n")[0]!)).toBeVisible();
-  const { violations } = await new AxeBuilder({ page }).analyze();
-  expect(violations.map((v) => v.id)).toEqual([]);
-
-  // Radar của lớp: chưa có em nào chia sẻ thì chỉ nói cần bao nhiêu em, không lộ con số
-  await button(page, "Xem radar của lớp").click();
-  await expect(page.getByText("Cần ít nhất 3 em")).toBeVisible();
-
-  // Không tải được danh sách bài: mất ô chọn, tin nhắn chung vẫn chép được
-  await page.route("**/topics*", (route) => route.abort());
-  await page.reload();
-  expect(await copied()).toBe(general);
-  await expect(lesson).toHaveCount(0);
-});
-
-test("mở link giao bài: bài đó đứng đầu màn chọn bài, các bài khác vẫn mở được", async ({ page }) => {
-  const { kid } = await family();
-  const lessons = page.getByRole("listitem");
-  const follow = async (code: string) => {
-    await page.goto(`/?bai=${code}`);
-    await expect.poll(() => page.evaluate(() => localStorage.getItem("hta.lesson"))).toBe(code);
-    await enter(page, kid);
-    await expect(lessons).toHaveCount(6);
-  };
-  await follow("so-sanh-phan-so");
-  await expect(page.getByRole("heading", { level: 2 })).toHaveText(["Bài thầy cô giao", "Bài khác"]);
-  await expect(lessons.nth(0)).toContainText("So sánh phân số");
-  await expect(lessons.nth(1)).toContainText("Khái niệm phân số");
-  for (const lesson of await lessons.getByRole("button").all()) await expect(lesson).toBeEnabled();
-  const { violations } = await new AxeBuilder({ page }).analyze();
-  expect(violations.map((v) => v.id)).toEqual([]);
-
-  await follow("bai-khong-co");
-  await expect(page.getByRole("heading", { level: 2 })).toHaveCount(0);
-  await expect(lessons.nth(0)).toContainText("Khái niệm phân số");
-});
-
 test("trang đầu: trả lời xong thấy Thẻ Sự Thật, xem được báo cáo mẫu khi chưa có tài khoản", async ({ page }) => {
   await page.goto("/");
   for (const answer of ["Bơ nói đúng", "Bơ nói sai"]) {
@@ -557,26 +486,16 @@ test("trang đầu: trả lời xong thấy Thẻ Sự Thật, xem được báo
 
 test("đồng ý: nút luôn bấm được và nói rõ còn thiếu gì", async ({ page }) => {
   const f = await family([]);
-  const login = `${crypto.randomUUID()}@example.com`;
-  const { access_token } = await call<{ access_token: string }>("POST", "/auth/register", { role: "teacher", login_id: login, password: "mat-khau-1", nickname: "Cô Hoa", teacher_invite_code: "GIAOVIEN" });
-  const { invite_code } = await call<{ invite_code: string }>("POST", "/classes", { name: "4A3" }, access_token);
   await signIn(page, f.login);
   await page.getByRole("link", { name: "Xem và đồng ý" }).click();
+  await expect(page.getByText("Con chưa vào lớp nào")).toBeVisible();
+  await expect(page.getByLabel(/^Chia sẻ tiến độ/)).toHaveCount(0); // chưa có ai để chia sẻ
   const submit = button(page, "Đồng ý, đưa máy cho con");
   await submit.click();
   await expect(page.getByText("Con cần mục này để vào học")).toBeVisible();
   const use = page.getByLabel(/^Dùng Học Trò AI/);
   await expect(use).toBeFocused();
   await use.check();
-  await page.getByLabel(/^Chia sẻ tiến độ/).check();
-  await submit.click();
-  const code = page.getByLabel("Mã lớp giáo viên gửi");
-  await expect(code).toBeFocused();
-  await expect(code).toHaveAccessibleDescription(/Nhập mã lớp gồm 6 ký tự/);
-  await code.fill(invite_code);
-  await submit.click(); // chưa thấy tên người nhận thì chưa được đi tiếp
-  await expect(page.getByText("Người nhận dữ liệu: Cô Hoa")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Bơ hỏi con nè" })).toHaveCount(0);
   await submit.click();
   await expect(page.getByRole("heading", { name: "Bơ hỏi con nè" })).toBeVisible();
 });

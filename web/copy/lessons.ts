@@ -3,9 +3,7 @@ import type { DraftStatus } from "@/lib/lessons";
 
 export const lessons = {
   title: "Bài từ tài liệu của bạn",
-  link: "Soạn bài từ tài liệu của bạn",
-  linkLead: "Tải lên một file PDF giáo trình. AI soạn nháp, bạn đọc và duyệt, rồi lớp của bạn học được.",
-  toClass: "Về lớp của bạn",
+  toHome: "Về trang giáo viên",
   toList: "Về danh sách bài",
   loading: "Đang tải…",
 

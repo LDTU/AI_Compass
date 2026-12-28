@@ -38,7 +38,6 @@ class TestDb:
             "HMAC_KEY": key(2),
             "JWT_PRIVATE_KEY": key(3),
             "ALLOW_DRAFT_CONTENT": "true",
-            "TEACHER_INVITE_CODE": "GIAOVIEN",
             "DEMO_MODE": "true",
             "CORS_ORIGINS": "http://localhost:3000",
         }

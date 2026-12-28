@@ -16,6 +16,7 @@ from app.routers.deps import AnyUser, App, Student
 from app.routers.schemas import EndBody, EventBody, MemoryBody, SessionBody, TurnBody, VerifyBody
 from app.services import progress, sessions, turns, views
 from app.services.access import lesson_owners, require_guardian
+from app.services.classes import assigned_lessons
 from app.services.state import load_memory
 
 router = APIRouter()
@@ -27,6 +28,7 @@ async def topics(app: App, who: AnyUser, grade: int | None = None):
     memory, passed = {}, set()
     async with app.sessionmaker() as db:
         owners = await lesson_owners(db, who.user_id, who.role)
+        assigned = await assigned_lessons(db, who.user_id, who.role)
         if who.role == "student":
             query = select(LearningSession.ai_student_id).where(LearningSession.student_id == who.user_id).limit(1)
             if ai_id := await db.scalar(query):
@@ -42,6 +44,7 @@ async def topics(app: App, who: AnyUser, grade: int | None = None):
 
     return {
         "bo_level": progress.bo_level(passed) if who.role == "student" else None,
+        "assigned": assigned,
         "topics": [
             {
                 "code": t.code,

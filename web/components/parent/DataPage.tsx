@@ -18,7 +18,7 @@ export function DataPage() {
   const client = useQueryClient();
   const student = useSearchParams().get("student") ?? "";
   const { data, error } = useQuery({ queryKey: ["consents", student], queryFn: () => get(consentList, `/consents?student_id=${student}`), enabled: !!me && !!student });
-  const [confirm, setConfirm] = useState<{ scopes: string[]; deletion: boolean } | null>(null);
+  const [confirm, setConfirm] = useState<{ scopes: string[]; consent?: string; deletion: boolean } | null>(null);
   const [failure, setFailure] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   if (!me) return null;
@@ -28,7 +28,7 @@ export function DataPage() {
     setFailure(null);
     setBusy(true);
     try {
-      await post(z.unknown(), "/consents", { action: "revoke", student_id: student, scopes: confirm.scopes, request_deletion: confirm.deletion });
+      await post(z.unknown(), "/consents", { action: "revoke", student_id: student, scopes: confirm.scopes, consent_id: confirm.consent, request_deletion: confirm.deletion });
       await client.invalidateQueries();
     } catch (e) {
       setFailure(e);
@@ -46,7 +46,7 @@ export function DataPage() {
           <h2 className="text-xl">{SCOPES[c.scope as Scope]?.title ?? c.scope}</h2>
           {c.recipient_name && <p>{t.recipient(c.recipient_name)}</p>}
           <p className="text-ink-soft">{t.agreed(day(c.parent_consent_at), c.child_assent_at ? day(c.child_assent_at) : undefined)}</p>
-          <Button tone="quiet" size="flush" className="self-start" onPress={() => setConfirm({ scopes: [c.scope], deletion: false })}>{t.revoke}</Button>
+          <Button tone="quiet" size="flush" className="self-start" onPress={() => setConfirm({ scopes: [c.scope], consent: c.scope === "teacher_csv_share" ? c.id : undefined, deletion: false })}>{t.revoke}</Button>
         </Card>
       ))}
       {data && data.consents.length === 0 && !data.deletion_due_at && <p>{t.empty}</p>}

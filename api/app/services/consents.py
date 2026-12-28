@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.errors import ApiError
 from app.models import Consent, DeletionRequest, User
 from app.services.access import active_consents, pending_deletion, require_guardian
-from app.services.accounts import find_class
+from app.services.classes import find
 from app.services.container import Container
 from app.services.state import now
 
@@ -58,7 +58,7 @@ async def grant(
             if item.scope == "teacher_csv_share":
                 if not item.class_invite_code:
                     raise ApiError("RECIPIENT_REQUIRED")
-                school_class, recipient = await find_class(db, item.class_invite_code)
+                school_class, recipient = await find(db, item.class_invite_code)
                 teacher_id = school_class.teacher_id
             await _supersede(db, student_id, item.scope, teacher_id)
             row = Consent(
@@ -88,7 +88,13 @@ async def _supersede(db: AsyncSession, student_id: UUID, scope: str, teacher_id:
 
 
 async def revoke(
-    app: Container, parent_id: UUID, student_id: UUID, scopes: list[str], by_child: bool, request_deletion: bool
+    app: Container,
+    parent_id: UUID,
+    student_id: UUID,
+    scopes: list[str],
+    by_child: bool,
+    request_deletion: bool,
+    consent_id: UUID | None = None,
 ) -> dict[str, Any]:
     if request_deletion and "app_use" not in scopes:
         raise ApiError("VALIDATION_ERROR", {"field": "scopes", "reason": "app_use_required_for_deletion"})
@@ -98,6 +104,8 @@ async def revoke(
         for row in await active_consents(db, student_id):
             # Rút app_use thì mọi mục đích khác cũng hết căn cứ
             if row.scope not in scopes and "app_use" not in scopes:
+                continue
+            if consent_id and "app_use" not in scopes and row.id != consent_id:  # chỉ rút phần chia sẻ cho một giáo viên
                 continue
             if by_child:
                 if row.child_assent_at is None:

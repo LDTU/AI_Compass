@@ -44,6 +44,7 @@ CREATE TABLE classes (
   textbook_series TEXT NOT NULL
                   CHECK (textbook_series IN ('ket-noi-tri-thuc','chan-troi-sang-tao','canh-dieu')),
   invite_code     TEXT NOT NULL UNIQUE CHECK (invite_code ~ '^[A-Z0-9]{6,10}$'),
+  assigned_concept_code TEXT CHECK (assigned_concept_code ~ '^[a-z0-9-]{1,80}$'),  -- bài đang giao cho cả lớp
   created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX idx_classes_teacher ON classes(teacher_id);
@@ -72,7 +73,7 @@ CREATE TABLE consents (
   parent_consent_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
   policy_version          TEXT NOT NULL,
   revoked_at              TIMESTAMPTZ,
-  revoke_reason           TEXT CHECK (revoke_reason IN ('parent','superseded')),    -- superseded = thay bằng policy_version mới
+  revoke_reason           TEXT CHECK (revoke_reason IN ('parent','superseded','left_class')),  -- superseded = thay bằng policy_version mới
   created_at              TIMESTAMPTZ NOT NULL DEFAULT now(),
   CONSTRAINT consent_child_assent  CHECK (child_age_at_consent < 7 OR child_assent_at IS NOT NULL),
   CONSTRAINT consent_csv_recipient CHECK (

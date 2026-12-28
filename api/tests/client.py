@@ -100,7 +100,7 @@ class Api:
     async def call(self, method: str, path: str, body: Any = None, headers: dict | None = None, status: int = 200) -> Any:
         response = await self.http.request(method, path, json=body, headers=headers or {})
         assert response.status_code == status, f"{method} {path}: {response.status_code} {response.text}"
-        return response.json()
+        return response.json() if response.content else None
 
     async def register(self, role: str = "parent", nickname: str = "Mẹ Mun", **kw) -> dict[str, str]:
         body = {"role": role, "login_id": f"{uuid4().hex}@example.com", "password": "mat-khau-1", "nickname": nickname, **kw}

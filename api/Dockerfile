@@ -10,6 +10,8 @@ RUN python /srv/scripts/fetch_voice_models.py
 COPY content /srv/content
 COPY scripts /srv/scripts
 COPY api /srv/api
+# API dùng khuôn và bộ kiểm toán bài học ở /srv/content
+ENV PYTHONPATH=/srv
 RUN useradd --system --no-create-home app
 USER app
 EXPOSE 8000

@@ -73,7 +73,7 @@ async def test_child_screen_never_gets_the_radar_except_on_stage(api):
 
 
 async def test_class_radar_counts_only_shared_children_and_hides_small_groups(api, database):
-    teacher = await api.register("teacher", "Cô Hoa", teacher_invite_code="GIAOVIEN")
+    teacher = await api.register("teacher", "Cô Hoa")
     made = await api.call("POST", "/classes", {"name": "4A3"}, teacher, 201)
     path, code = f"/classes/{made['class_id']}/radar", made["invite_code"]
 
@@ -107,6 +107,6 @@ async def test_class_radar_counts_only_shared_children_and_hides_small_groups(ap
     dump = json.dumps(out, ensure_ascii=False)
     assert "3/10" not in dump and "Mèo Mun" not in dump and last.student_id not in dump
 
-    other = await api.register("teacher", "Thầy Nam", teacher_invite_code="GIAOVIEN")
+    other = await api.register("teacher", "Thầy Nam")
     await api.call("GET", path, None, other, status=404)
     await api.call("GET", path, None, last.parent, status=403)

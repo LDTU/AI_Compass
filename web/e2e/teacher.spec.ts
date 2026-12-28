@@ -6,7 +6,7 @@ const PDF = "../api/tests/fixtures/giao-trinh-mau.pdf";
 const LESSON = "Chu vi hình chữ nhật (bài mẫu)";
 
 async function teacher(page: Page): Promise<Auth> {
-  const auth = await call<Auth>("POST", "/auth/register", { login_id: `${crypto.randomUUID()}@example.com`, password: "mat-khau-1", nickname: "Cô Hoa", role: "teacher", teacher_invite_code: "GIAOVIEN" });
+  const auth = await call<Auth>("POST", "/auth/register", { login_id: `${crypto.randomUUID()}@example.com`, password: "mat-khau-1", nickname: "Cô Hoa", role: "teacher" });
   await page.addInitScript((a) => sessionStorage.setItem("hta.auth", JSON.stringify({ ...a, expires_at: Date.now() + 9e6 })), auth);
   return auth;
 }
@@ -19,7 +19,7 @@ test("PDF → chọn trang → sửa → duyệt → bé trong lớp học đư�
   await call("POST", "/classes/join", { student_id: home.studentId, invite_code }, home.parent);
 
   await page.goto("/teacher/");
-  await page.getByRole("link", { name: "Soạn bài từ tài liệu của bạn" }).click();
+  await page.getByRole("link", { name: "Tải tài liệu" }).click();
   await button(page, "Tải lên").click();
   await expect(page.getByText("Chọn một file PDF.")).toBeVisible();
   await page.getByLabel("File PDF").setInputFiles(PDF);
@@ -52,11 +52,12 @@ test("PDF → chọn trang → sửa → duyệt → bé trong lớp học đư�
   for (const tick of await page.getByRole("checkbox").all()) await tick.check();
   await approve.click();
   await expect(page.getByText("Học sinh trong lớp của bạn đã thấy bài này")).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByText(/\?bai=chu-vi-.*-gv[0-9a-f]{8}$/)).toBeVisible();
+  await button(page, "Giao cho lớp 3A").click();
+  await expect(page.getByText("Lớp 3A đang được giao bài này.")).toBeVisible();
 
   const kid = await (await browser.newContext()).newPage();
   await enter(kid, home.kid);
-  await expect(kid.getByRole("heading", { name: "Bài giáo viên soạn cho lớp bạn" })).toBeVisible();
+  await expect(kid.getByRole("heading", { name: "Bài thầy cô giao" })).toBeVisible();
   await button(kid, new RegExp(LESSON.replace(/[()]/g, "\\$&"))).click();
   await kid.waitForURL("**/learn/");
   await say(kid, "mình không biết");

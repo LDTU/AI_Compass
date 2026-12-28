@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { vi } from "@/copy/vi";
 import { ApiError, DEMO, get } from "@/lib/api";
-import { splitAssigned, useAssigned } from "@/lib/assigned";
 import { unlockAudio } from "@/lib/audio";
 import { setAuth } from "@/lib/auth";
 import { openSession, resetLearn, whyNot, type OpenOptions } from "@/lib/learn-store";
@@ -37,7 +36,6 @@ export function PickScreen() {
   const [busy, setBusy] = useState(false);
   const [conflict, setConflict] = useState<{ wanted: OpenOptions; code: string; name: string; cards: TruthCardData[] } | null>(null);
   const [seen, setSeen] = useState(-1); // đang xem thẻ thứ mấy của bài cũ; -1 là còn ở hộp thoại
-  const lesson = useAssigned();
   const { data, isError, refetch } = useQuery({ queryKey: ["topics", auth?.profile.user_id], queryFn: () => get(topicsSchema, "/topics"), enabled: !!auth, staleTime: 0 });
   if (!auth) return null;
   const voice = auth.consents_active?.includes("voice_stt") ?? false;
@@ -68,8 +66,9 @@ export function PickScreen() {
   const mine = data?.topics.filter((x) => x.from_teacher).flatMap((x) => x.concepts) ?? [];
   const level = data?.bo_level ?? 1;
   const all = data?.topics.flatMap((x) => x.concepts) ?? [];
-  const { assigned } = splitAssigned(all, lesson);
-  const others = (list: typeof all) => splitAssigned(list, lesson).others;
+  const given = (c: { code: string }) => !!data?.assigned.includes(c.code);
+  const assigned = all.filter(given);
+  const others = (list: typeof all) => list.filter((c) => !given(c));
   const draft = library.some((x) => x.is_draft) && <Notice>{t.draft}</Notice>; // chỉ nói về thư viện chung: bài giáo viên soạn thì đã duyệt rồi
   const groups = [
     { title: t.assigned, lessons: assigned, note: null },

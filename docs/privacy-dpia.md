@@ -16,10 +16,10 @@
 |---|---|---|---|---|
 | Tên thật của bé (không bắt buộc) | Để bộ lọc nhận ra và che | Mã hóa AES-256-GCM | Tới khi xóa tài khoản | Không |
 | Email/SĐT phụ huynh | Đăng nhập | Mã hóa; tra cứu bằng HMAC | Tới khi xóa tài khoản | Không |
-| Biệt danh, năm sinh | Gọi bé; biết có cần bé tự đồng ý | Bản rõ | Tới khi xóa | Biệt danh gửi cho LLM. Giọng Bơ đọc ngay trên máy chủ |
+| Biệt danh, năm sinh | Gọi bé; biết có cần bé tự đồng ý | Bản rõ | Tới khi xóa | Biệt danh gửi cho LLM. Giọng Bơ đọc ngay trên máy chủ. Bố mẹ cho con vào lớp thì giáo viên của lớp thấy biệt danh và ngày vào lớp |
 | Giọng nói | Chuyển thành chữ | **Không lưu**, chỉ ở RAM vài giây | — | Không. Nghe ngay trên máy chủ (`VOICE_PROVIDER=local`), chỉ khi có `voice_stt` |
 | Lời bé (đã che thông tin riêng) | Bơ trả lời, trích trong Não của Bơ và báo cáo của phụ huynh (kể cả câu dạy sai mà code tự kiểm được; giáo viên không bao giờ thấy) | Bản rõ trong DB | 12 tháng, hoặc kết thúc pilot + 3 tháng nếu sớm hơn; buổi có tín hiệu nguy cấp thì giữ tới khi người phụ trách đóng mục | LLM |
-| Tín hiệu luyện tập, báo cáo | Cho phụ huynh, giáo viên | Bản rõ | Tới khi xóa | CSV và radar của lớp cho đúng giáo viên được đồng ý; radar chỉ có số đếm, nhóm dưới 3 em thì giấu |
+| Tín hiệu luyện tập, báo cáo | Cho phụ huynh, giáo viên | Bản rõ | Tới khi xóa | CSV, trang lớp (tiến độ từng bài của em có đồng ý) và radar cho đúng giáo viên được đồng ý; rời lớp là hết; radar chỉ có số đếm, nhóm dưới 3 em thì giấu |
 | Tài liệu PDF giáo viên tải lên, bản nháp bài học | Soạn bài cho lớp | Bản rõ trong DB; chỉ người tải mở được | File gốc 30 ngày; bản nháp tới khi giáo viên xóa | Các trang được chọn gửi cho LLM. SĐT, email trong phần chữ được che; **ảnh trang thì không che được** |
 | Sự kiện an toàn | Bảo vệ trẻ | Chỉ mã luật | Tới khi xóa | Không |
 
@@ -43,10 +43,11 @@ Không thu ảnh, vị trí, danh bạ, định danh quảng cáo. Không có SD
 | Lộ cơ sở dữ liệu | Cao | Tên và liên hệ mã hóa; tiến trình API không có quyền xóa người dùng hay sửa nội dung | Biệt danh và lời bé là bản rõ; dựa vào mã hóa đĩa của nơi đặt máy chủ |
 | Phụ huynh gây hại đọc được lời bé kể | Cao | `abuse_signal` không vào báo cáo, CSV | Cần người thật xem hàng đợi ([safeguarding-runbook](./safeguarding-runbook.md)) |
 | CSV gửi nhầm | Trung bình | Chỉ gồm bé có đồng ý cho đúng giáo viên; nhóm dưới 3 em bị ẩn số | Người gửi vẫn có thể nhầm |
+| Người lạ tự nhận là giáo viên rồi gửi mã lớp cho gia đình | Trung bình | Phụ huynh thấy tên lớp và giáo viên trước khi bấm, kèm lời nhắc chỉ nhận mã từ chính giáo viên của con; vào lớp chỉ lộ biệt danh; tiến độ cần cả bố mẹ và con đồng ý; giới hạn số lần tra mã; rời lớp bất cứ lúc nào | **Ứng dụng không xác minh danh tính giáo viên.** Bài do người đó tự soạn sẽ hiện cho bé trong lớp mà không qua giáo viên cố vấn. Phải có cách xác minh trước khi mở rộng ngoài pilot |
 | Giáo viên tải nhầm tài liệu có thông tin học sinh (bảng điểm, danh sách lớp) | Trung bình | Màn tải lên nhắc không dùng file có thông tin học sinh; che SĐT, email; file tự xóa sau 30 ngày | Tên học sinh trong tài liệu không tự nhận ra được |
 | Bé tin điều Bơ nói sai | Trung bình | Báo trước, chỉ câu đã duyệt, luôn kết thúc bằng Thẻ Sự Thật | Cần quan sát ở pilot |
 | Dữ liệu dùng để xếp loại bé | Trung bình | Không có điểm số; báo cáo ghi rõ là tín hiệu của một buổi | Phụ thuộc cách giáo viên dùng |
-| Máy dùng chung trong nhà | Thấp | Đăng nhập theo tab, hồ sơ bé 3 giờ, PIN tùy chọn, không lưu dữ liệu API trên máy | — |
+| Máy dùng chung trong nhà | Thấp | Hồ sơ bé 3 giờ, PIN tùy chọn, không lưu dữ liệu API trên máy. Phụ huynh chọn nhớ máy (30 ngày) thì sau khi đưa máy cho con chỉ còn thẻ mở hồ sơ bé, phần của phụ huynh cần mật khẩu; đăng xuất là quên. Bỏ chọn thì đóng tab là hết phiên | — |
 
 ## Quyền của gia đình
 Xem, tắt từng mục, xóa toàn bộ ngay trong mục "Dữ liệu của con". Yêu cầu xóa được thực hiện trong 7 ngày bằng `scripts/process_deletions.py`. Bé muốn dừng thì bố mẹ tắt trong cùng trang đó. API đã phân biệt được bé tự rút (`revoked_by: child_assent`), nhưng **chưa có nút riêng cho bé** trên giao diện.

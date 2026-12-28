@@ -1,14 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import type { ComponentProps, ReactNode } from "react";
+import { useState, type ComponentProps, type ReactNode } from "react";
 import { adult } from "@/copy/parent";
 import { shared } from "@/copy/shared";
 import { ApiError } from "@/lib/api";
-import { setAuth } from "@/lib/auth";
+import { signOut as leave } from "@/lib/home";
 import { Bo, type Mood } from "../bo/Bo";
-import { Icon, type IconName } from "../ui/Icon";
-import { cx, HOVER, Notice } from "../ui/ui";
+import { Icon } from "../ui/Icon";
+import { Button, cx, Notice } from "../ui/ui";
 
 /** Khung chung phía người lớn: chữ 17 px. `bo`: Bơ đứng ở đầu trang và nói `says`; không đặt Bơ giữa phần cần đọc.
  * Điện thoại: thanh trên dính lại khi cuộn, lối về luôn trong tầm tay. */
@@ -18,7 +18,7 @@ export function Page({ title, back, signOut, bo, says, children }: { title: stri
       <nav className="sticky top-0 z-10 -mx-4 flex min-h-touch items-center justify-between border-b-2 border-line bg-bg px-4 pt-[env(safe-area-inset-top)] font-semibold md:static md:mx-0 md:border-0 md:px-0">
         <Link href={back?.href ?? "/"} className={cx("flex items-center gap-1 py-3", back ? "-ml-1.5" : "font-display text-xl font-bold")}>{back && <Icon name="back" />}{back?.label ?? shared.brand}</Link>
         {signOut && (
-          <button type="button" className="min-h-touch underline underline-offset-4" onClick={() => setAuth(null)}>
+          <button type="button" className="min-h-touch underline underline-offset-4" onClick={leave}>
             {adult.signOut}
           </button>
         )}
@@ -58,13 +58,13 @@ export const Card = ({ children, className, chosen }: { children: ReactNode; cla
   <section className={cx("rounded-panel border-2 bg-white p-5", chosen ? "border-bo-600" : "border-line", className)}>{children}</section>
 );
 
-/** Ô lớn có hình, đứng cặp trong lưới hai cột. */
-export function TileLink({ href, icon, children }: { href: string; icon: IconName; children: ReactNode }) {
+/** Việc không lấy lại được thì hỏi lại ngay trên nút, bấm ra ngoài là thôi. */
+export function Sure({ label, sure, onPress }: { label: string; sure: string; onPress: () => void }) {
+  const [asked, setAsked] = useState(false);
   return (
-    <Link href={href} className={cx("flex min-h-24 flex-col items-center justify-center gap-1.5 rounded-panel border-2 border-line-strong bg-paper px-2 py-3 text-center font-display text-lg font-bold leading-tight text-balance shadow-press active:translate-y-1 active:shadow-none", HOVER)}>
-      <Icon name={icon} className="size-7 text-bo-600" />
-      {children}
-    </Link>
+    <span className="contents" onBlur={() => setAsked(false)}>
+      <Button tone="quiet" size="flush" className="self-start" onPress={() => { if (asked) onPress(); setAsked(!asked); }}>{asked ? sure : label}</Button>
+    </span>
   );
 }
 
